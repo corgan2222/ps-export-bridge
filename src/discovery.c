@@ -115,10 +115,19 @@ static void add_text(Buf* b, const char* text, bool escaped)
 	}
 }
 
+static char g_device_name[65] = "PS5";
+
+void discovery_set_device_name(const char* name)
+{
+	snprintf(g_device_name, sizeof(g_device_name), "%s", name && name[0] ? name : "PS5");
+}
+
 /* The device and origin blocks every entity ends with, and the closing brace. */
 static void add_device(Buf* b, const char* id, const readings* r, const char* version)
 {
-	buf_addf(b, "\"device\":{\"identifiers\":[\"ps5_%s\"],\"name\":\"PS5\",\"manufacturer\":\"Sony Interactive Entertainment\",", id);
+	buf_addf(b, "\"device\":{\"identifiers\":[\"ps5_%s\"],\"name\":\"", id);
+	add_text(b, g_device_name, false);
+	buf_addf(b, "\",\"manufacturer\":\"Sony Interactive Entertainment\",");
 	buf_addf(b, "\"model\":\"");
 	add_text(b, r->model[0] ? r->model : "PlayStation 5", true);
 	buf_addf(b, "\",\"sw_version\":\"");

@@ -6,6 +6,7 @@
  * host is a name or an IPv4 address; port 1-65535; username up to 64 bytes and password up to 128 (both may
  * be empty, and may not hold a quote or backslash); interval 5-300 seconds while a game runs, interval_idle
  * 5-600 seconds while none runs (default 60; the same value for both gives a fixed rate). The password is stored as given: MQTT sends it as given too.
+ * device_name (default "PS5", 1-64 bytes, no quote or backslash) is the device's name in Home Assistant.
  * power_actions (default false) lets Home Assistant put the console in rest mode or turn it off.
  * detail is "basic" (default) or "extended": extended also sends every temperature sensor, CPU core, power rail,
  * network interface and the memory pools. */
@@ -25,6 +26,7 @@ typedef struct {
 	char host[254];
 	int port;
 	char username[65];
+	char device_name[65]; /* the device's name in Home Assistant, default "PS5" */
 	char password[129];
 	int interval;      /* seconds between state messages while a game runs */
 	int interval_idle; /* the same while none runs */

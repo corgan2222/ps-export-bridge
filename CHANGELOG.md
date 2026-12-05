@@ -1,3 +1,8 @@
+## ps5-ha 0.8.0
+
+- Device name in Home Assistant as a field on the web page (`device_name`, default `PS5`). Entity IDs stay as they
+  are; Home Assistant shows the new name in front of the entity names.
+
 ## ps5-ha 0.7.0
 
 - Dynamic publish rate: every 10 seconds while a game runs (`interval`), every 60 seconds without one

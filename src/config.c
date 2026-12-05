@@ -15,6 +15,7 @@ void config_defaults(config* out)
 	out->port = 1883;
 	out->interval = 10;
 	out->interval_idle = 60;
+	snprintf(out->device_name, sizeof(out->device_name), "PS5");
 	out->measure = MEASURE_SAFE;
 }
 
@@ -74,6 +75,11 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 		if (n->type != JSON_NUMBER || n->number < 1 || n->number > 65535)
 			return fail(error, error_size, "port: 1-65535");
 		c.port = (int)n->number;
+	}
+	if ((n = json_member(&doc, root, "device_name")) != NULL) {
+		if (!copy_string(n, c.device_name, sizeof(c.device_name)) || !c.device_name[0] ||
+		    !printable(c.device_name, strlen(c.device_name)))
+			return fail(error, error_size, "device_name: 1-64 bytes, without quotes or backslashes");
 	}
 	if ((n = json_member(&doc, root, "username")) != NULL) {
 		if (!copy_string(n, c.username, sizeof(c.username)) || !printable(c.username, strlen(c.username)))
@@ -144,8 +150,9 @@ static void json_string(char* out, size_t cap, const char* text)
 
 bool config_save(const config* c, char* error, size_t error_size)
 {
-	char host[300], user[150], pass[280], measure[400];
+	char host[300], user[150], pass[280], name[150], measure[400];
 	measure_csv(c->measure, measure, sizeof(measure));
+	json_string(name, sizeof(name), c->device_name);
 	json_string(host, sizeof(host), c->host);
 	json_string(user, sizeof(user), c->username);
 	json_string(pass, sizeof(pass), c->password);
@@ -157,9 +164,9 @@ bool config_save(const config* c, char* error, size_t error_size)
 	char host_line[340] = "";
 	if (c->host[0]) snprintf(host_line, sizeof(host_line), "\n  \"host\": %s,", host);
 	int written = fprintf(f,
-	                      "{%s\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
+	                      "{%s\n  \"device_name\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
 	                      "  \"power_actions\": %s,\n  \"detail\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
-	                      host_line, c->port, user, pass, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
+	                      host_line, name, c->port, user, pass, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
 	                      c->extended ? "extended" : "basic", measure);
 	int closed = fclose(f);
 	if (written < 0 || closed != 0 || rename(temporary, CONFIG_PATH) != 0) {
@@ -172,12 +179,13 @@ bool config_save(const config* c, char* error, size_t error_size)
 
 void config_public_json(const config* c, char* out, size_t cap)
 {
-	char host[300], user[150], measure[400];
+	char host[300], user[150], name[150], measure[400];
 	json_string(host, sizeof(host), c->host);
+	json_string(name, sizeof(name), c->device_name);
 	json_string(user, sizeof(user), c->username);
 	measure_csv(c->measure, measure, sizeof(measure));
-	snprintf(out, cap, "{\"host\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,"
+	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,"
 	                   "\"detail\":\"%s\",\"measure\":\"%s\"}",
-	         host, c->port, user, c->password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
+	         host, name, c->port, user, c->password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
 	         c->extended ? "extended" : "basic", measure);
 }

@@ -214,7 +214,16 @@ static void test_discovery(void)
 	ok("discovery: topic", strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/temperature/config") == 0);
 	ok("discovery: unique id and state topic", strstr(storage, "\"unique_id\":\"ps5_aabbccddeeff_temperature\"") &&
 	                                               strstr(storage, "\"state_topic\":\"ps5/aabbccddeeff/state\""));
-	ok("discovery: device with the model", strstr(storage, "\"model\":\"CFI-7121\"") != NULL);
+	ok("discovery: device with the model", strstr(storage, "\"model\":\"CFI-7121\"") != NULL &&
+	                                         strstr(storage, "\"name\":\"PS5\",\"manufacturer\"") != NULL);
+	discovery_set_device_name("Wohnzimmer");
+	buf_init(&b, storage, sizeof(storage));
+	discovery_message(0, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+	ok("discovery: the device name from the config", strstr(storage, "\"name\":\"Wohnzimmer\",\"manufacturer\"") != NULL);
+	discovery_set_device_name("");
+	buf_init(&b, storage, sizeof(storage));
+	discovery_message(0, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+	ok("discovery: an empty name is PS5", strstr(storage, "\"name\":\"PS5\",\"manufacturer\"") != NULL);
 	ok("discovery: default_entity_id, not object_id", strstr(storage, "\"default_entity_id\":\"sensor.ps5_temperature\"") &&
 	                                                     strstr(storage, "object_id") == NULL);
 	for (int i = 0; i < discovery_count(); i++) {
@@ -363,6 +372,7 @@ static void test_config(void)
 	config_defaults(&c);
 	ok("config: defaults are not ready", !config_ready(&c) && c.port == 1883 && c.interval == 10 && !c.power_actions);
 	ok("config: 60 s between messages without a game", c.interval_idle == 60);
+	ok("config: the device is called PS5", strcmp(c.device_name, "PS5") == 0);
 	const char* good = "{\"host\":\"192.168.1.10\",\"username\":\"ps5\",\"password\":\"s3cret!\",\"interval\":15}";
 	ok("config: a valid config", config_parse(good, strlen(good), &c, error, sizeof(error)) && config_ready(&c) &&
 	                                 c.interval == 15 && strcmp(c.password, "s3cret!") == 0);
@@ -371,7 +381,7 @@ static void test_config(void)
 	   config_parse(no_password, strlen(no_password), &c, error, sizeof(error)) && strcmp(c.password, "s3cret!") == 0 &&
 	       strcmp(c.host, "homeassistant.local") == 0);
 	const char* bad[] = {
-		"{\"host\":\"evil host\"}", "{\"host\":\"\"}", "{\"port\":0}", "{\"port\":70000}", "{\"interval\":1}", "{\"interval_idle\":601}", "{\"interval_idle\":\"60\"}",
+		"{\"host\":\"evil host\"}", "{\"host\":\"\"}", "{\"port\":0}", "{\"port\":70000}", "{\"interval\":1}", "{\"interval_idle\":601}", "{\"device_name\":\"\"}", "{\"device_name\":\"a\\\"b\"}", "{\"interval_idle\":\"60\"}",
 		"{\"password\":\"with \\\"quote\"}", "{\"username\":5}", "[]", "not json",
 		"{\"power_actions\":1}", "{\"power_actions\":\"true\"}", "{\"detail\":\"full\"}", "{\"detail\":true}",
 	};
@@ -389,6 +399,9 @@ static void test_config(void)
 	                                           c.power_actions && strcmp(c.password, "s3cret!") == 0);
 	ok("config: measurements default to the safe set", c.measure == MEASURE_SAFE);
 	ok("config: basic by default", !c.extended);
+	const char* named = "{\"device_name\":\"Wohnzimmer PS5\"}";
+	ok("config: the device name", config_parse(named, strlen(named), &c, error, sizeof(error)) &&
+	                               strcmp(c.device_name, "Wohnzimmer PS5") == 0);
 	const char* idle = "{\"interval_idle\":120}";
 	ok("config: the rate without a game", config_parse(idle, strlen(idle), &c, error, sizeof(error)) &&
 	                                          c.interval_idle == 120 && c.interval == 15);
@@ -425,6 +438,7 @@ static void test_config(void)
 	ok("config: the public view says whether power actions are on", strstr(text, "\"power_actions\":true") != NULL);
 	ok("config: the public view lists the measurements", strstr(text, "\"measure\":\"info,cpu_load,fps\"") != NULL);
 	ok("config: the public view says the detail", strstr(text, "\"detail\":\"extended\"") != NULL);
+	ok("config: the public view has the device name", strstr(text, "\"device_name\":\"Wohnzimmer PS5\"") != NULL);
 	ok("config: the public view has both rates", strstr(text, "\"interval\":15,\"interval_idle\":120") != NULL);
 	remove(CONFIG_PATH);
 }
