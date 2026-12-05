@@ -16,14 +16,14 @@ Changes from the page need the `X-PS5-HA` header and, when the browser sends one
 the stored password is never sent back. The page has no login: anyone on your network can open it and change the
 broker settings.
 
-Run either ps5-ha or ps5-homeassistant, not both: they share the config (`/data/ps5-homeassistant/config.json`),
-the local API port 9160 and the MQTT client ID.
+The config lives in `/data/ps5-ha/config.json`; the first start copies an existing `/data/ps5-homeassistant/`.
+Do not run the original payload at the same time: both use the local API port 9160 and the same MQTT client ID.
 
 `make` builds `ps5-ha.elf`; `node tools/preview.mjs` shows the web interface with made-up values, without a console.
 
 ---
 
-# ps5-homeassistant
+# ps5-ha
 
 Your jailbroken PS5 as a device in [Home Assistant](https://www.home-assistant.io/), from inside the console.
 
@@ -48,7 +48,7 @@ it can show a notification on the screen.
 | Game art: the running game's background picture, 480 pixels wide; a dark placeholder while no game runs | image | the console |
 | Free space (extended storage, `/mnt/ext1`), Free space (USB, `/mnt/usb0`); Unknown when the drive is not there | sensor | ps5-exporter |
 | One per payload in the boot chain: whether it runs (diagnostic) | binary_sensor | the console's process table |
-| Start <payload> (not for etaHEN, kstuff or ps5-homeassistant itself) | button | the boot chain, the ELF loader |
+| Start <payload> (not for etaHEN, kstuff or ps5-ha itself) | button | the boot chain, the ELF loader |
 | Game to start (every title ShadowMountPlus lists), Start game | select, button | ShadowMountPlus, the console |
 | IP address (diagnostic; keeps its last value while the console sleeps) | sensor | ps5-exporter 0.3.0 or later |
 | Metrics | binary_sensor (diagnostic) | whether the measurement works |
@@ -149,7 +149,7 @@ Home Assistant names the entities after the device and its area, so `event.ps5_t
 
 ## Payloads and starting a game
 
-**Payloads.** ps5-homeassistant reads the boot chain of ps5-autoloader (`autoload.txt` on a USB drive's
+**Payloads.** ps5-ha reads the boot chain of ps5-autoloader (`autoload.txt` on a USB drive's
 `ps5_autoloader` folder, else `/data/ps5_autoloader`) and shows for each payload whether it runs. It reads the
 console's process table itself, so this also works when ps5-exporter is the payload that stopped. File and process
 names differ (`shadowmountplus_1.7beta5.elf` runs as `shadowmountplus.elf`), so the file name is cut at the first `_`
@@ -190,7 +190,7 @@ The device appears in Home Assistant under Settings, Devices and services, MQTT,
 ## Security
 
 - **No TLS.** MQTT to the broker is plain, as is usual inside a home network. Keep the broker off the internet.
-- **The password** is stored in `/data/ps5-homeassistant/config.json`, readable by its owner only (0600). The API
+- **The password** is stored in `/data/ps5-ha/config.json`, readable by its owner only (0600). The API
   never returns it.
 - **The local API** (`127.0.0.1:9160`) answers on the console only.
 - **Commands** come from anyone who may publish on the broker: give the console's user its own password. Messages
@@ -228,8 +228,8 @@ not verified. Rest mode (with the device back online after waking) and power off
 
 ```sh
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-make           # ps5-homeassistant.elf
-make dev       # ps5-homeassistant-dev.elf: the API also on the network, for testing from a PC; never release it
+make           # ps5-ha.elf
+make dev       # ps5-ha-dev.elf: the API also on the network, for testing from a PC; never release it
 make test      # host tests with AddressSanitizer and UBSan (gcc, no SDK)
 ```
 

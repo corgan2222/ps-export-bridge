@@ -5,7 +5,7 @@ JSON.
 
 | Request | Body | Answer |
 | --- | --- | --- |
-| `GET /status` | | `{"service":"ps5-homeassistant","version":"0.3.0","state":"connected","error":"","events":""}` |
+| `GET /status` | | `{"service":"ps5-ha","version":"0.10.0","state":"connected","error":"","events":""}` |
 | `GET /config` | | `{"host":"...","device_name":"PS5","port":1883,"username":"ps5","password_set":true,"interval":10,"interval_idle":60,"power_actions":false}` |
 | `PUT /config` | any of `host`, `device_name`, `port`, `username`, `password`, `interval`, `interval_idle`, `power_actions` | the config as `GET /config` shows it, or `400` with `{"error":"..."}` |
 | `POST /quit` | | stops the payload |
@@ -28,4 +28,4 @@ grade).
 | `interval_idle` | 5-600 seconds between state messages while none runs (default 60); a game starting or stopping is sent within 5 seconds |
 | `power_actions` | `true` or `false` (default `false`): the Rest mode and Power off buttons in Home Assistant |
 
-A `PUT` is saved to `/data/ps5-homeassistant/config.json` (0600) and the payload connects again with it.
+A `PUT` is saved to `/data/ps5-ha/config.json` (0600) and the payload connects again with it.

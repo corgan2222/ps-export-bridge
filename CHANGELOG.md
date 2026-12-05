@@ -1,3 +1,11 @@
+## ps5-ha 0.10.0
+
+- The config folder is `/data/ps5-ha`; the first start copies the files of `/data/ps5-homeassistant` there and
+  leaves the old folder as it is.
+- The web page shows the version at the top.
+- `POST /api/simulate/trophy` on port 9161 (header `X-PS5-HA: 1`) sends a made-up gold trophy event, to try
+  automations.
+
 ## ps5-ha 0.9.0
 
 - Discovery names ps5-ha as its origin, with a link to github.com/corgan2222/ps5-ha.

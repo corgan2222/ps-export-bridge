@@ -97,6 +97,11 @@ static int notification_event(event_state* s, const notification_row* row, conso
 	return 0;
 }
 
+int events_from_row(event_state* s, const notification_row* row, console_event* out)
+{
+	return notification_event(s, row, out);
+}
+
 int events_from_notifications(event_state* s, const notification_row* rows, int count, long long now_ms,
                               console_event* out, int cap)
 {

@@ -3,6 +3,7 @@
 #include "json.h"
 #include "measure.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -22,6 +23,36 @@ void config_defaults(config* out)
 bool config_ready(const config* c)
 {
 	return c->host[0] != 0;
+}
+
+bool config_migrate(const char* old_directory)
+{
+	if (access(CONFIG_PATH, F_OK) == 0) return false;
+	DIR* d = opendir(old_directory);
+	if (!d) return false;
+	mkdir(CONFIG_DIRECTORY, 0755);
+	bool copied = false;
+	struct dirent* e;
+	while ((e = readdir(d)) != NULL) {
+		char from[320], to[320];
+		snprintf(from, sizeof(from), "%s/%s", old_directory, e->d_name);
+		snprintf(to, sizeof(to), "%s/%s", CONFIG_DIRECTORY, e->d_name);
+		struct stat st;
+		if (e->d_name[0] == '.' || stat(from, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+		FILE* in = fopen(from, "rb");
+		FILE* out = in ? fopen(to, "wb") : NULL;
+		char chunk[4096];
+		size_t n;
+		while (out && (n = fread(chunk, 1, sizeof(chunk), in)) > 0) fwrite(chunk, 1, n, out);
+		if (out) {
+			fclose(out);
+			chmod(to, st.st_mode & 0777); /* config.json keeps 0600, the icon stays readable by all */
+			copied = true;
+		}
+		if (in) fclose(in);
+	}
+	closedir(d);
+	return copied;
 }
 
 static bool fail(char* error, size_t size, const char* text)
