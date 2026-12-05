@@ -33,6 +33,36 @@ static size_t encode(const unsigned char* rgb, int w, int h, unsigned char* out,
 	return 0;
 }
 
+static unsigned long long be64(const unsigned char* p)
+{
+	unsigned long long v = 0;
+	for (int i = 0; i < 8; i++) v = v << 8 | p[i];
+	return v;
+}
+
+int art_ucp_count(const unsigned char* header, size_t len)
+{
+	static const unsigned char MAGIC[4] = { 0xb2, 0x28, 0xc6, 0x0a };
+	if (len < ART_UCP_HEADER || memcmp(header, MAGIC, 4) != 0) return -1;
+	unsigned count = (unsigned)header[0x10] << 24 | (unsigned)header[0x11] << 16 | (unsigned)header[0x12] << 8 | header[0x13];
+	return count > 4096 ? -1 : (int)count;
+}
+
+bool art_ucp_find(const unsigned char* entries, size_t len, const char* name, unsigned long long* offset,
+                  unsigned long long* size)
+{
+	size_t n = strlen(name);
+	if (n == 0 || n >= 32) return false;
+	for (size_t i = 0; i + ART_UCP_ENTRY <= len; i += ART_UCP_ENTRY) {
+		const unsigned char* e = entries + i;
+		if (memcmp(e, name, n) != 0 || e[n] != 0) continue;
+		*offset = be64(e + 32);
+		*size = be64(e + 40);
+		return true;
+	}
+	return false;
+}
+
 size_t art_placeholder(unsigned char* out, size_t cap)
 {
 	enum { H = 270 };

@@ -463,6 +463,17 @@ static void test_events(void)
 	{
 		/* The web interface's test trophy: one row, straight through, no baseline needed. */
 		notification_row t = trophy_row(1, now, "Gold", "Test trophy from ps5-ha");
+		snprintf(t.description, sizeof(t.description), "Your \"journey\" starts");
+		snprintf(t.set_name, sizeof(t.set_name), "EA SPORTS UFC 6");
+		snprintf(t.progress, sizeof(t.progress), "1 %%");
+		static char text[1024];
+		Buf tb;
+		buf_init(&tb, text, sizeof(text));
+		discovery_last_trophy(&t, &tb);
+		ok("last trophy: name, grade, escaped description, game, progress, time",
+		   strstr(text, "\"trophy\":\"Test trophy from ps5-ha\"") && strstr(text, "\"grade\":\"gold\"") &&
+		       strstr(text, "\"description\":\"Your \\\"journey\\\" starts\"") && strstr(text, "\"game\":\"EA SPORTS UFC 6\"") &&
+		       strstr(text, "\"progress\":\"1 %\"") && strstr(text, "\"earned\":\"2027-01-15T08:00:00Z\""));
 		ok("events: a single row gives its trophy", events_from_row(&s, &t, &out[0]) == 1 &&
 		                                               strcmp(out[0].object, "trophy") == 0 &&
 		                                               strstr(out[0].payload, "\"event_type\":\"gold\"") &&
@@ -808,6 +819,26 @@ static void test_art(void)
 	ok("art: too small a buffer gives nothing", png && art_jpeg(png, (size_t)png_len, jpeg, 200) == 0);
 	free(png);
 	ok("art: not a PNG gives nothing", art_jpeg((const unsigned char*)"not a picture", 13, jpeg, sizeof(jpeg)) == 0);
+	{
+		/* A UCP with two entries, laid out as the console's (art.h). */
+		static unsigned char ucp[ART_UCP_HEADER + 2 * ART_UCP_ENTRY];
+		memset(ucp, 0, sizeof(ucp));
+		memcpy(ucp, "\xb2\x28\xc6\x0a", 4);
+		ucp[0x13] = 2;
+		unsigned char* e = ucp + ART_UCP_HEADER;
+		memcpy(e, "icon0_en-US.png", 15);
+		e[39] = 0xa0;
+		e += ART_UCP_ENTRY;
+		memcpy(e, "trop0006.png", 12);
+		e[37] = 0x07, e[38] = 0x5b, e[39] = 0x30;
+		e[45] = 0x04, e[46] = 0xd1, e[47] = 0x17;
+		unsigned long long off = 0, len = 0;
+		ok("ucp: the entry count", art_ucp_count(ucp, sizeof(ucp)) == 2 && art_ucp_count((const unsigned char*)"nope", 4) == -1);
+		ok("ucp: a trophy's PNG by name", art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop0006.png", &off, &len) &&
+		                                      off == 0x75b30 && len == 0x4d117);
+		ok("ucp: a missing name", !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop0007.png", &off, &len) &&
+		                              !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop", &off, &len));
+	}
 	size = art_placeholder(jpeg, sizeof(jpeg));
 	ok("art: the placeholder is a small JPEG", size > 100 && size < 8192 && jpeg[0] == 0xff && jpeg[1] == 0xd8);
 }

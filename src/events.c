@@ -81,6 +81,9 @@ static int notification_event(event_state* s, const notification_row* row, conso
 		add_member(&b, "trophy", row->trophy_name);
 		add_member(&b, "trophy_id", row->trophy_id);
 		add_member(&b, "trophy_set", row->np_comm_id);
+		add_member(&b, "description", row->description);
+		add_member(&b, "trophy_set_name", row->set_name);
+		add_member(&b, "progress", row->progress);
 		/* The notification names only the trophy set; a trophy is earned in the game that runs (from the last
 		   reading of ps5-exporter, so at most one interval old). */
 		const char* title = row->title_id[0] ? row->title_id : s->game_id;

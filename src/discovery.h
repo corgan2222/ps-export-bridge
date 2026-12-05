@@ -8,6 +8,8 @@
  *   ps5/<id>/payloads           {"payload_x": true|false|null, ...}: whether each boot chain payload runs (retained)
  *   ps5/<id>/event/<object>     trophy, download, game, storage: {"event_type": ..., ...} (not retained)
  *   ps5/<id>/details            {"temp_soc0": ..., "cpu_core_0": ..., ...}: only with "detail": "extended" (retained)
+ *   ps5/<id>/last_trophy        the newest trophy: name, grade, description, game, progress (retained)
+ *   ps5/<id>/trophy_icon        its icon, a JPEG (retained)
  *   ps5/<id>/game_art           the running game's art, a JPEG; a placeholder while none runs (retained)
  *   homeassistant/<component>/ps5_<id>/<object>/config   discovery (retained) */
 #ifndef DISCOVERY_H
@@ -18,6 +20,7 @@
 
 #include "buf.h"
 #include "chain.h"
+#include "events.h"
 #include "sources.h"
 
 #define DISCOVERY_PREFIX "homeassistant"
@@ -50,6 +53,9 @@ void discovery_payload_state(const chain_payload* payloads, const int* running, 
 void discovery_detail_topic(const char* object, const char* id, char* topic, size_t topic_cap);
 bool discovery_detail_message(const detail* d, const char* id, const readings* r, const char* version, char* topic,
                               size_t topic_cap, Buf* payload);
+/* {"trophy": ..., "grade": "gold", "description", "game", "progress", "trophy_id", "trophy_set", "earned"} for
+   ps5/<id>/last_trophy. */
+void discovery_last_trophy(const notification_row* trophy, Buf* payload);
 /* {"temp_soc0": 61.0, ...} */
 void discovery_details_state(const detail* details, int count, Buf* payload);
 

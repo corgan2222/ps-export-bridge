@@ -136,6 +136,7 @@ static config g_config;
 static volatile int g_reconfigured; /* the config changed: connect again */
 static volatile int g_quit;
 static volatile int g_simulate_trophy; /* the web interface asked for a made-up trophy event */
+static bool g_trophy_due = true;       /* send the newest trophy: at a session start and after a trophy event */
 static char g_state[48] = "not configured";
 static char g_error[128] = "";
 static char g_events_note[128] = ""; /* why an event source is not read, or what was skipped; "" when all is well */
@@ -288,6 +289,37 @@ static size_t game_art_jpeg(const char* id, unsigned char* out, size_t cap)
 	return size;
 }
 
+/* A trophy's icon from its set's TROPHY.UCP (art.h), shrunk like the game art: its size in out, 0 when there is
+   none. The set and the trophy id come from the notification, so only letters, digits and '_' pass. */
+static size_t trophy_icon_jpeg(const notification_row* t, unsigned char* out, size_t cap)
+{
+	bool valid = t->np_comm_id[0] && t->trophy_id[0] && strlen(t->trophy_id) <= 4;
+	for (const char* c = t->np_comm_id; valid && *c; c++)
+		valid = (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_';
+	for (const char* c = t->trophy_id; valid && *c; c++) valid = *c >= '0' && *c <= '9';
+	if (!valid) return 0;
+	char path[96], name[32];
+	snprintf(path, sizeof(path), "/user/trophy2/nobackup/conf/%s/TROPHY.UCP", t->np_comm_id);
+	snprintf(name, sizeof(name), "trop%04d.png", atoi(t->trophy_id));
+	FILE* f = fopen(path, "rb");
+	if (!f) return 0;
+	size_t size = 0;
+	unsigned char header[ART_UCP_HEADER];
+	int count = fread(header, 1, sizeof(header), f) == sizeof(header) ? art_ucp_count(header, sizeof(header)) : -1;
+	size_t table_len = count > 0 ? (size_t)count * ART_UCP_ENTRY : 0;
+	unsigned char* table = table_len ? malloc(table_len) : NULL;
+	unsigned long long offset = 0, length = 0;
+	if (table && fread(table, 1, table_len, f) == table_len && art_ucp_find(table, table_len, name, &offset, &length) &&
+	    length > 0 && length < 8 * 1024 * 1024 && fseek(f, (long)offset, SEEK_SET) == 0) {
+		unsigned char* png = malloc((size_t)length);
+		if (png && fread(png, 1, (size_t)length, f) == (size_t)length) size = art_jpeg(png, (size_t)length, out, cap);
+		free(png);
+	}
+	free(table);
+	fclose(f);
+	return size;
+}
+
 static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
                        size_t cap, http_response* out)
 {
@@ -348,6 +380,29 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			return;
 		}
 		out->code = handle("PUT", "/config", body, scratch, cap);
+		return;
+	}
+	if ((strcmp(path, "/api/last-trophy") == 0 || strcmp(path, "/api/last-trophy/icon") == 0) && strcmp(method, "GET") == 0) {
+		/* The newest trophy and its icon as MQTT sends them. */
+		static notification_row t;
+		static unsigned char jpeg[60 * 1024];
+		out->code = 404;
+		snprintf(scratch, cap, "{\"error\":\"no trophy\"}");
+		if (!notifications_last_trophy(NOTIFICATIONS_PATH, &t)) return;
+		if (path[16] == 0) {
+			Buf b;
+			buf_init(&b, scratch, cap);
+			discovery_last_trophy(&t, &b);
+			out->code = 200;
+			return;
+		}
+		size_t size = trophy_icon_jpeg(&t, jpeg, sizeof(jpeg));
+		if (size) {
+			out->code = 200;
+			out->type = "image/jpeg";
+			out->data = (const char*)jpeg;
+			out->length = size;
+		}
 		return;
 	}
 	if (strcmp(path, "/api/simulate/trophy") == 0 && strcmp(method, "POST") == 0) {
@@ -470,6 +525,7 @@ static int publish_events(mqtt* m, const console_event* events, int count)
 	char suffix[32];
 	for (int i = 0; i < count; i++) {
 		snprintf(suffix, sizeof(suffix), "event/%s", events[i].object);
+		if (strcmp(events[i].object, "trophy") == 0) g_trophy_due = true;
 		if (publish_text(m, topic(suffix), events[i].payload, 0) != 0) return -1;
 	}
 	return 0;
@@ -731,6 +787,29 @@ static int publish_art(mqtt* m, const readings* r)
 	return size > 0 ? mqtt_publish(m, topic("game_art"), jpeg, size, 1) : 0;
 }
 
+/* ---- the newest trophy, on ps5/<id>/last_trophy and its icon on ps5/<id>/trophy_icon ---- */
+
+static long long g_trophy_sent;  /* the notification id sent last */
+
+static int publish_last_trophy(mqtt* m)
+{
+	if (!g_trophy_due) return 0;
+	g_trophy_due = false;
+	static notification_row t;
+	if (!notifications_last_trophy(NOTIFICATIONS_PATH, &t) || t.id == g_trophy_sent) return 0;
+	static char storage[1024];
+	Buf b;
+	buf_init(&b, storage, sizeof(storage));
+	discovery_last_trophy(&t, &b);
+	if (b.truncated || publish_text(m, topic("last_trophy"), storage, 1) != 0) return b.truncated ? 0 : -1;
+	static unsigned char jpeg[60 * 1024];
+	size_t size = trophy_icon_jpeg(&t, jpeg, sizeof(jpeg));
+	if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
+	if (size > 0 && mqtt_publish(m, topic("trophy_icon"), jpeg, size, 1) != 0) return -1;
+	g_trophy_sent = t.id;
+	return 0;
+}
+
 static int publish_all_discovery(mqtt* m, const readings* r, const config* c)
 {
 	if (publish_discovery(m, r, c->power_actions) != 0 || publish_chain_discovery(m, r) != 0) return -1;
@@ -913,9 +992,11 @@ static int session(const config* c)
 	session_context context = { &m, c };
 	load_chain();
 	g_art_due = true;
+	g_trophy_due = true;
+	g_trophy_sent = 0;
 	if (publish_all_discovery(&m, &r, c) != 0 || publish_text(&m, will, "online", 1) != 0 ||
 	    mqtt_subscribe(&m, topic("command/#")) != 0 || mqtt_subscribe(&m, DISCOVERY_PREFIX "/status") != 0 ||
-	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 ||
+	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 || publish_last_trophy(&m) != 0 ||
 	    (c->extended && publish_details(&m, &r) != 0)) {
 		mqtt_close(&m);
 		set_status("disconnected", "the connection dropped");
@@ -965,7 +1046,7 @@ static int session(const config* c)
 			next_games = now_ms() + GAMES_REFRESH_MS;
 		}
 		if (now_ms() >= next_events) {
-			if (check_events(&m) != 0) break;
+			if (check_events(&m) != 0 || publish_last_trophy(&m) != 0) break;
 			next_events = now_ms() + EVENTS_TICK_MS;
 		}
 	}

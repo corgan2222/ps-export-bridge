@@ -33,5 +33,7 @@ void notifications_init(notifications_reader* r, const char* path);
    ones), oldest first. */
 notifications_result notifications_poll(notifications_reader* r, long long after_id, long long after_updated_ms,
                                         notification_row* rows, int* count, char* error, size_t error_size);
+/* The newest trophy notification into out. False when there is none or the file can't be read. */
+bool notifications_last_trophy(const char* path, notification_row* out);
 
 #endif

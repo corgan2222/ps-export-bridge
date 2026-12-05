@@ -1,3 +1,10 @@
+## ps5-ha 0.11.0
+
+- Last trophy: a sensor with the newest trophy (grade, description, game, progress, when) and an image with its
+  icon, read from the trophy set's `TROPHY.UCP`. `GET /api/last-trophy` and `/api/last-trophy/icon` on port 9161
+  show both.
+- The trophy event also carries `description`, `trophy_set_name` and `progress`.
+
 ## ps5-ha 0.10.0
 
 - The config folder is `/data/ps5-ha`; the first start copies the files of `/data/ps5-homeassistant` there and

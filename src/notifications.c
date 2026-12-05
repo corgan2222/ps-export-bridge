@@ -31,20 +31,45 @@ static void column_text(sqlite3_stmt* q, int column, char* out, size_t cap)
 
 /* json_valid() first: one malformed row would otherwise fail the whole query. The title ID comes from the
    notification's parameters, else from its first npTitleIds entry without the _00 suffix. */
-static const char QUERY[] =
-	"SELECT id, updated_date_time,"
-	" json_extract(raw_data, '$.channelType'),"
-	" json_extract(raw_data, '$.useCaseId'),"
-	" json_extract(raw_data, '$.viewData.message.body'),"
-	" coalesce(json_extract(raw_data, '$.viewData.parameters.titleId'),"
-	"          substr(json_extract(raw_data, '$.viewData.icon.parameters.npTitleIds[0]'), 1, 9)),"
-	" json_extract(raw_data, '$.telemetryData.parameters.trophyGrade'),"
-	" json_extract(raw_data, '$.telemetryData.parameters.trophyName'),"
-	" json_extract(raw_data, '$.telemetryData.parameters.trophyId'),"
-	" json_extract(raw_data, '$.telemetryData.parameters.trophyNpCommId')"
-	" FROM `notification`"
+#define COLUMNS                                                                                  \
+	"id, updated_date_time,"                                                                     \
+	" json_extract(raw_data, '$.channelType'),"                                                  \
+	" json_extract(raw_data, '$.useCaseId'),"                                                    \
+	" json_extract(raw_data, '$.viewData.message.body'),"                                        \
+	" coalesce(json_extract(raw_data, '$.viewData.parameters.titleId'),"                         \
+	"          substr(json_extract(raw_data, '$.viewData.icon.parameters.npTitleIds[0]'), 1, 9))," \
+	" json_extract(raw_data, '$.telemetryData.parameters.trophyGrade'),"                         \
+	" json_extract(raw_data, '$.telemetryData.parameters.trophyName'),"                          \
+	" json_extract(raw_data, '$.telemetryData.parameters.trophyId'),"                            \
+	" json_extract(raw_data, '$.telemetryData.parameters.trophyNpCommId'),"                      \
+	" json_extract(raw_data, '$.viewData.parameters.secondaryText'),"                            \
+	" json_extract(raw_data, '$.viewData.parameters.game.trophySetName'),"                       \
+	" json_extract(raw_data, '$.viewData.parameters.game.progressText')"
+
+static const char QUERY[] = "SELECT " COLUMNS " FROM `notification`"
 	" WHERE (id > ?1 OR updated_date_time > ?2) AND json_valid(raw_data)"
 	" ORDER BY id DESC LIMIT ?3";
+static const char LAST_TROPHY[] = "SELECT " COLUMNS " FROM `notification`"
+	" WHERE json_valid(raw_data) AND json_extract(raw_data, '$.channelType') = 'Trophies'"
+	" ORDER BY id DESC LIMIT 1";
+
+static void fill_row(sqlite3_stmt* q, notification_row* row)
+{
+	memset(row, 0, sizeof(*row));
+	row->id = sqlite3_column_int64(q, 0);
+	row->updated_ms = sqlite3_column_int64(q, 1);
+	column_text(q, 2, row->channel, sizeof(row->channel));
+	column_text(q, 3, row->use_case, sizeof(row->use_case));
+	column_text(q, 4, row->message, sizeof(row->message));
+	column_text(q, 5, row->title_id, sizeof(row->title_id));
+	column_text(q, 6, row->grade, sizeof(row->grade));
+	column_text(q, 7, row->trophy_name, sizeof(row->trophy_name));
+	column_text(q, 8, row->trophy_id, sizeof(row->trophy_id));
+	column_text(q, 9, row->np_comm_id, sizeof(row->np_comm_id));
+	column_text(q, 10, row->description, sizeof(row->description));
+	column_text(q, 11, row->set_name, sizeof(row->set_name));
+	column_text(q, 12, row->progress, sizeof(row->progress));
+}
 
 /* Queries the copy in memory. buffer is SQLite's (sqlite3_malloc64) and freed with the database. */
 static bool query(unsigned char* buffer, long long size, long long after_id, long long after_updated_ms,
@@ -70,18 +95,7 @@ static bool query(unsigned char* buffer, long long size, long long after_id, lon
 	sqlite3_bind_int(q, 3, NOTIFICATIONS_MAX_ROWS);
 	int n = 0, rc;
 	while ((rc = sqlite3_step(q)) == SQLITE_ROW && n < NOTIFICATIONS_MAX_ROWS) {
-		notification_row* row = &rows[n++];
-		memset(row, 0, sizeof(*row));
-		row->id = sqlite3_column_int64(q, 0);
-		row->updated_ms = sqlite3_column_int64(q, 1);
-		column_text(q, 2, row->channel, sizeof(row->channel));
-		column_text(q, 3, row->use_case, sizeof(row->use_case));
-		column_text(q, 4, row->message, sizeof(row->message));
-		column_text(q, 5, row->title_id, sizeof(row->title_id));
-		column_text(q, 6, row->grade, sizeof(row->grade));
-		column_text(q, 7, row->trophy_name, sizeof(row->trophy_name));
-		column_text(q, 8, row->trophy_id, sizeof(row->trophy_id));
-		column_text(q, 9, row->np_comm_id, sizeof(row->np_comm_id));
+		fill_row(q, &rows[n++]);
 	}
 	if (rc != SQLITE_ROW && rc != SQLITE_DONE) {
 		snprintf(error, error_size, "sqlite: %s", sqlite3_errmsg(db));
@@ -99,6 +113,41 @@ done:
 	sqlite3_finalize(q);
 	sqlite3_close(db);
 	return ok;
+}
+
+bool notifications_last_trophy(const char* path, notification_row* out)
+{
+	memset(out, 0, sizeof(*out));
+	struct stat st;
+	if (stat(path, &st) != 0 || st.st_size <= 0 || st.st_size > NOTIFICATIONS_MAX_BYTES) return false;
+	int fd = open(path, O_RDONLY);
+	if (fd < 0) return false;
+	long long size = (long long)st.st_size, done = 0;
+	unsigned char* buffer = sqlite3_malloc64((sqlite3_uint64)size);
+	while (buffer && done < size) {
+		ssize_t n = read(fd, buffer + done, (size_t)(size - done));
+		if (n <= 0) break;
+		done += n;
+	}
+	close(fd);
+	if (!buffer || done != size) {
+		sqlite3_free(buffer);
+		return false;
+	}
+	sqlite3* db = NULL;
+	sqlite3_stmt* q = NULL;
+	bool found = false;
+	if (sqlite3_open_v2(":memory:", &db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK) {
+		sqlite3_free(buffer);
+	} else if (sqlite3_deserialize(db, "main", buffer, size, size,
+	                               SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_READONLY) == SQLITE_OK &&
+	           sqlite3_prepare_v2(db, LAST_TROPHY, -1, &q, NULL) == SQLITE_OK && sqlite3_step(q) == SQLITE_ROW) {
+		fill_row(q, out);
+		found = true;
+	}
+	sqlite3_finalize(q);
+	sqlite3_close(db);
+	return found;
 }
 
 /* Remembers the file as it is, so the same problem is not tried again until the file changes. */
