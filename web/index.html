@@ -149,7 +149,6 @@ button.primary:hover{filter:brightness(1.1)}button.primary:active{transform:scal
 .lbl{display:inline-block;margin:2px 4px 2px 0;padding:2px 7px;border-radius:7px;background:rgba(139,92,246,.14);color:#cdbdff;font-size:11px}
 .lbl b{color:#fff;font-weight:600}
 .empty{color:var(--faint);text-align:center;padding:30px}
-.warnbox{margin:0 0 14px;padding:12px 14px;border-radius:13px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);color:#fde68a;font-size:13px}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 @media (max-width:1100px){.mgrid{grid-template-columns:1fr}}
 .mgroup h3{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
@@ -214,9 +213,6 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="card section fade">
     <h2>Measurements <small>what the payload reads on the console</small></h2>
-    <p class="warnbox">These measurements come from ps5-exporter, which was only checked on a PS5 Pro with firmware 13.60. On other consoles a
-      call can crash the kernel, and the console turns itself off. Switch on one at a time, not while you play, and leave it off if the console
-      turns off.</p>
     <div class="mgrid" id="measure"></div>
     <div class="actions" style="margin-top:14px"><button class="primary" id="saveMeasure" type="button">Apply measurements</button><span class="msg" id="measureMsg"></span></div>
   </div>
@@ -231,7 +227,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
     <div id="families"></div>
   </div>
 
-  <footer>ps5-ha <span id="ver"></span> · based on ps5-homeassistant and ps5-exporter by Marice (GPL-3.0) · values from <a class="mono" href="metrics" style="color:var(--muted)">/metrics</a></footer>
+  <footer>ps5-ha <span id="ver"></span> · © <a href="https://github.com/corgan2222" style="color:var(--muted)">Corgan</a> · values from <a class="mono" href="metrics" style="color:var(--muted)">/metrics</a></footer>
 </div>
 
 <script>
