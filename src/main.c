@@ -1,10 +1,10 @@
-/* ps5-homeassistant: the PS5 as a device in Home Assistant, over MQTT.
+/* ps5-ha: the PS5 as a device in Home Assistant, over MQTT.
  *
  * Measures the console (collect.c, ps5-exporter's collectors), publishes the values with Home Assistant's MQTT
  * discovery, and carries out what HA sends: a notification on the screen, rest mode, power off, starting a game
  * or a payload. It also sends live events: trophies and downloads from
  * the system's notification database, games started and stopped, ShadowMountPlus storage jobs. The broker is set
- * in config.json, by Signal Companion through the local API on 127.0.0.1:9160. */
+ * in config.json, from the web interface on port 9161 or the local API on 127.0.0.1:9160. */
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -44,9 +44,6 @@
 #define API_PORT 9160
 /* The web interface (index page, values, MQTT login) on the network. */
 #define WEB_PORT 9161
-
-/* The version in the file itself, so Signal Companion can tell an older copy from its own. */
-__attribute__((used)) static const volatile char version_marker[] = "PS5HA_VER:" HA_VERSION;
 
 int sceKernelSendNotificationRequest(uint32_t device, void* request, size_t size, int blocking);
 
@@ -157,7 +154,7 @@ static int handle(const char* method, const char* path, const char* request_body
 	if (strcmp(path, "/status") == 0 && strcmp(method, "GET") == 0) {
 		pthread_mutex_lock(&g_lock);
 		snprintf(body, cap,
-		         "{\"service\":\"ps5-homeassistant\",\"version\":\"%s\",\"state\":\"%s\",\"error\":\"%s\",\"events\":\"%s\"}",
+		         "{\"service\":\"ps5-ha\",\"version\":\"%s\",\"state\":\"%s\",\"error\":\"%s\",\"events\":\"%s\"}",
 		         HA_VERSION, g_state, g_error, g_events_note);
 		pthread_mutex_unlock(&g_lock);
 		return 200;
@@ -408,13 +405,7 @@ static int publish_discovery(mqtt* m, const readings* r, bool power_actions)
 		if (!discovery_message(i, g_id, r, power_actions, HA_VERSION, t, sizeof(t), &b) || b.truncated) continue;
 		if (publish_text(m, t, storage, 1) != 0) return -1;
 	}
-	/* What earlier versions sent and this one does not: removed from Home Assistant, with their retained topics. */
-	for (int i = 0; i < discovery_retired_count(); i++) {
-		discovery_retired_topic(i, g_id, t, sizeof(t));
-		if (publish_text(m, t, "", 1) != 0) return -1;
-	}
-	if (publish_text(m, topic("signal"), "", 1) != 0) return -1;
-	return publish_text(m, topic("game_art/available"), "", 1);
+	return 0;
 }
 
 static int publish_state(mqtt* m, const readings* r)

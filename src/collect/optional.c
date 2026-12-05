@@ -1,5 +1,4 @@
-/* Looks libkernel functions up on first use: by name, then by NID (as
- * ps5-signal resolves its ICC calls). Results, misses included, are kept. */
+/* Looks libkernel functions up on first use: by name, then by NID. Results, misses included, are kept. */
 #include "optional.h"
 
 #include <pthread.h>

@@ -17,7 +17,7 @@ the stored password is never sent back. The page has no login: anyone on your ne
 broker settings.
 
 Run either ps5-ha or ps5-homeassistant, not both: they share the config (`/data/ps5-homeassistant/config.json`),
-the local API port 9160 and the MQTT client ID. ps5-ha does not use ps5-signal: no beep, no light.
+the local API port 9160 and the MQTT client ID.
 
 `make` builds `ps5-ha.elf`; `node tools/preview.mjs` shows the web interface with made-up values, without a console.
 
@@ -86,7 +86,7 @@ so it is not shipped with the payload. When that fails, the notification shows w
 
 ## Rest mode and power off
 
-Off by default. Switch them on with `"power_actions": true` in the config (Signal Companion, or the local API).
+Off by default. Switch them on with `"power_actions": true` in the config (the web page, or the local API).
 Two buttons then appear on the device:
 
 - **Rest mode** puts the console in rest mode, as its power menu does. The payloads keep running; Home Assistant
@@ -177,10 +177,8 @@ controller, or with your TV over HDMI-CEC.
 
 1. In Home Assistant, install the **Mosquitto broker** add-on (Settings, Add-ons), and create a user for the console
    (Settings, People, Users), for example `ps5`.
-2. Load `ps5-homeassistant.elf` with your ELF loader, or put it in ps5-autoloader's list between ps5-exporter and
-   ps5-signal. [Signal Companion](https://github.com/Marice/ps5-signal-companion) 00.003.000 does both on its
-   Payloads screen.
-3. Set the broker on Signal Companion's Payloads screen, or from a program on the console:
+2. Load `ps5-ha.elf` with your ELF loader or Payload Manager, or put it in your autoloader's list.
+3. Set the broker on the web page (`http://<console-ip>:9161`), or from a program on the console:
 
    ```sh
    curl -X PUT http://127.0.0.1:9160/config \
