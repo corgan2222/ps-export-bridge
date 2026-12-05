@@ -11,7 +11,6 @@ typedef struct {
 	const char* object;
 	const char* name;
 	const char* members; /* without the leading comma */
-	bool needs_signal;   /* also unavailable while ps5-signal does not answer */
 	bool power;          /* only while power actions are on; otherwise its discovery is removed */
 	bool keeps_value;    /* no availability: keeps its last value while the console sleeps */
 } entity;
@@ -20,104 +19,83 @@ typedef struct {
 
 static const entity ENTITIES[] = {
 	{ "sensor", "temperature", "Temperature",
-	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temperature"), false, false, false },
+	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temperature"), false, false },
 	{ "sensor", "temp_cpu", "CPU temperature",
-	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temp_cpu"), false, false, false },
+	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temp_cpu"), false, false },
 	{ "sensor", "temp_soc_max", "SoC temperature (hottest)",
-	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temp_soc_max"), false, false, false },
+	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temp_soc_max"), false, false },
 	{ "sensor", "temp_soc_avg", "SoC temperature (average)",
-	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\",\"suggested_display_precision\":1," VALUE("temp_soc_avg"), false, false, false },
+	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\",\"suggested_display_precision\":1," VALUE("temp_soc_avg"), false, false },
 	{ "sensor", "cpu_frequency", "CPU clock",
-	  "\"device_class\":\"frequency\",\"unit_of_measurement\":\"MHz\",\"state_class\":\"measurement\"," VALUE("cpu_frequency"), false, false, false },
-	{ "sensor", "net_received", "Network received",
-	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,\"state_class\":\"total_increasing\"," VALUE("net_received"), false, false, false },
-	{ "sensor", "net_sent", "Network sent",
-	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,\"state_class\":\"total_increasing\"," VALUE("net_sent"), false, false, false },
-	/* The running game's art, a small JPEG on ps5/<id>/game_art; unavailable while no game runs (main.c). */
-	{ "image", "game_art", "Game art", "\"content_type\":\"image/jpeg\"", false, false, false },
+	  "\"device_class\":\"frequency\",\"unit_of_measurement\":\"MHz\",\"state_class\":\"measurement\"," VALUE("cpu_frequency"), false, false },
+	/* The game's art, a small JPEG on ps5/<id>/game_art; a placeholder while no game runs (main.c). */
+	{ "image", "game_art", "Game art", "\"content_type\":\"image/jpeg\"", false, false },
 	{ "sensor", "power", "Power",
-	  "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"," VALUE("power"), false, false, false },
+	  "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"," VALUE("power"), false, false },
 	{ "sensor", "gpu_power", "GPU power",
-	  "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"," VALUE("gpu_power"), false, false, false },
+	  "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"," VALUE("gpu_power"), false, false },
 	{ "sensor", "fan", "Fan",
-	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:fan\"," VALUE("fan"), false, false, false },
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:fan\"," VALUE("fan"), false, false },
 	{ "sensor", "cpu_load", "CPU load",
-	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:cpu-64-bit\"," VALUE("cpu_load"), false, false, false },
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:cpu-64-bit\"," VALUE("cpu_load"), false, false },
 	{ "sensor", "gpu_clock", "GPU clock",
-	  "\"device_class\":\"frequency\",\"unit_of_measurement\":\"MHz\",\"state_class\":\"measurement\"," VALUE("gpu_clock"), false, false, false },
+	  "\"device_class\":\"frequency\",\"unit_of_measurement\":\"MHz\",\"state_class\":\"measurement\"," VALUE("gpu_clock"), false, false },
 	{ "sensor", "fps", "Frame rate",
-	  "\"unit_of_measurement\":\"fps\",\"state_class\":\"measurement\",\"icon\":\"mdi:speedometer\"," VALUE("fps"), false, false, false },
-	{ "sensor", "game", "Game", "\"icon\":\"mdi:gamepad-variant\"," VALUE("game"), false, false, false },
-	{ "sensor", "game_id", "Game title ID", "\"icon\":\"mdi:identifier\",\"entity_category\":\"diagnostic\"," VALUE("game_id"), false, false, false },
+	  "\"unit_of_measurement\":\"fps\",\"state_class\":\"measurement\",\"icon\":\"mdi:speedometer\"," VALUE("fps"), false, false },
+	{ "sensor", "game", "Game", "\"icon\":\"mdi:gamepad-variant\"," VALUE("game"), false, false },
+	{ "sensor", "game_id", "Game title ID", "\"icon\":\"mdi:identifier\",\"entity_category\":\"diagnostic\"," VALUE("game_id"), false, false },
 	{ "sensor", "uptime", "Uptime",
-	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"s\",\"entity_category\":\"diagnostic\"," VALUE("uptime"), false, false, false },
+	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"s\",\"entity_category\":\"diagnostic\"," VALUE("uptime"), false, false },
 	{ "sensor", "free_space", "Free space",
-	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"GB\",\"suggested_display_precision\":1,\"state_class\":\"measurement\"," VALUE("free_space"), false, false, false },
+	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"GB\",\"suggested_display_precision\":1,\"state_class\":\"measurement\"," VALUE("free_space"), false, false },
 	{ "sensor", "free_ext", "Free space (extended storage)",
-	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"GB\",\"suggested_display_precision\":1,\"state_class\":\"measurement\"," VALUE("free_ext"), false, false, false },
+	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"GB\",\"suggested_display_precision\":1,\"state_class\":\"measurement\"," VALUE("free_ext"), false, false },
 	{ "sensor", "free_usb", "Free space (USB)",
-	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"GB\",\"suggested_display_precision\":1,\"state_class\":\"measurement\"," VALUE("free_usb"), false, false, false },
+	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"GB\",\"suggested_display_precision\":1,\"state_class\":\"measurement\"," VALUE("free_usb"), false, false },
 	{ "sensor", "ip_address", "IP address",
-	  "\"icon\":\"mdi:ip-network\",\"entity_category\":\"diagnostic\"," VALUE("ip_address"), false, false, true },
+	  "\"icon\":\"mdi:ip-network\",\"entity_category\":\"diagnostic\"," VALUE("ip_address"), false, true },
 	{ "binary_sensor", "game_running", "Game running",
-	  "\"icon\":\"mdi:controller\",\"payload_on\":true,\"payload_off\":false," VALUE("game_running"), false, false, false },
+	  "\"icon\":\"mdi:controller\",\"payload_on\":true,\"payload_off\":false," VALUE("game_running"), false, false },
 	{ "binary_sensor", "exporter", "Metrics",
-	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("exporter"), false, false, false },
-	{ "binary_sensor", "signal", "ps5-signal",
-	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("signal"), false, false, false },
+	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("exporter"), false, false },
 	{ "notify", "notify", "Notification",
-	  "\"icon\":\"mdi:message-text\",\"command_template\":\"{{ {'title': title, 'message': message} | tojson }}\"", false, false, false },
-	{ "button", "beep", "Beep", "\"icon\":\"mdi:volume-high\",\"payload_press\":\"PRESS\"", true, false, false },
-	{ "button", "blink", "Blink the light", "\"icon\":\"mdi:lightbulb-on\",\"payload_press\":\"PRESS\"", true, false, false },
-	{ "select", "colour", "Light colour", "\"icon\":\"mdi:palette\",\"optimistic\":true", true, false, false },
-	{ "button", "rest", "Rest mode", "\"icon\":\"mdi:power-sleep\",\"payload_press\":\"PRESS\"", false, true, false },
-	{ "button", "power_off", "Power off", "\"icon\":\"mdi:power\",\"payload_press\":\"PRESS\"", false, true, false },
-	{ "button", "start_game", "Start game", "\"icon\":\"mdi:play\",\"payload_press\":\"PRESS\"", false, false, false },
+	  "\"icon\":\"mdi:message-text\",\"command_template\":\"{{ {'title': title, 'message': message} | tojson }}\"", false, false },
+	{ "button", "rest", "Rest mode", "\"icon\":\"mdi:power-sleep\",\"payload_press\":\"PRESS\"", true, false },
+	{ "button", "power_off", "Power off", "\"icon\":\"mdi:power\",\"payload_press\":\"PRESS\"", true, false },
+	{ "button", "start_game", "Start game", "\"icon\":\"mdi:play\",\"payload_press\":\"PRESS\"", false, false },
 	/* Live events (ps5/<id>/event/<object>, not retained): events.c makes them. */
 	{ "event", "trophy", "Trophy",
-	  "\"icon\":\"mdi:trophy\",\"event_types\":[\"bronze\",\"silver\",\"gold\",\"platinum\"]", false, false, false },
+	  "\"icon\":\"mdi:trophy\",\"event_types\":[\"bronze\",\"silver\",\"gold\",\"platinum\"]", false, false },
 	{ "event", "download", "Download",
 	  "\"icon\":\"mdi:download\",\"event_types\":[\"installed\",\"ready\",\"addon_ready\",\"update_added\",\"other\"]",
-	  false, false, false },
+	  false, false },
 	{ "event", "game", "Game started or stopped",
-	  "\"icon\":\"mdi:gamepad-variant\",\"event_types\":[\"started\",\"stopped\"]", false, false, false },
+	  "\"icon\":\"mdi:gamepad-variant\",\"event_types\":[\"started\",\"stopped\"]", false, false },
 	{ "event", "storage", "Storage job",
-	  "\"icon\":\"mdi:harddisk\",\"event_types\":[\"completed\",\"failed\",\"cancelled\"]", false, false, false },
+	  "\"icon\":\"mdi:harddisk\",\"event_types\":[\"completed\",\"failed\",\"cancelled\"]", false, false },
 };
 #define ENTITY_COUNT ((int)(sizeof(ENTITIES) / sizeof(ENTITIES[0])))
 
-static const struct {
-	const char* name;
-	int blue, white, amber;
-} COLOURS[] = {
-	{ "System", 0, 0, 0 },     { "Blue", 255, 0, 0 },      { "White", 0, 255, 0 },
-	{ "Orange", 0, 0, 255 },   { "Purple", 255, 80, 200 }, { "Pink", 65, 10, 255 },
-	{ "Off", 0, 0, 0 },
-};
-#define COLOUR_COUNT ((int)(sizeof(COLOURS) / sizeof(COLOURS[0])))
 
 int discovery_count(void)
 {
 	return ENTITY_COUNT;
 }
 
-int discovery_colour_count(void)
+/* Entities earlier versions sent: ps5-signal's light and beeper, the network totals the console does not count. */
+static const char* const RETIRED[][2] = {
+	{ "binary_sensor", "signal" }, { "button", "beep" },      { "button", "blink" },
+	{ "select", "colour" },        { "sensor", "net_received" }, { "sensor", "net_sent" },
+};
+
+int discovery_retired_count(void)
 {
-	return COLOUR_COUNT;
+	return (int)(sizeof(RETIRED) / sizeof(RETIRED[0]));
 }
 
-const char* discovery_colour_name(int index)
+void discovery_retired_topic(int index, const char* id, char* topic, size_t topic_cap)
 {
-	return index >= 0 && index < COLOUR_COUNT ? COLOURS[index].name : "";
-}
-
-void discovery_colour_levels(int index, int* blue, int* white, int* amber)
-{
-	*blue = *white = *amber = 0;
-	if (index <= 0 || index >= COLOUR_COUNT) return;
-	*blue = COLOURS[index].blue;
-	*white = COLOURS[index].white;
-	*amber = COLOURS[index].amber;
+	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/%s/ps5_%s/%s/config", RETIRED[index][0], id, RETIRED[index][1]);
 }
 
 /* Text between JSON quotes: control characters dropped, quotes and backslashes escaped. A label value from
@@ -168,17 +146,10 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 		buf_addf(b, "\"image_topic\":\"ps5/%s/%s\",", id, e->object);
 	else
 		buf_addf(b, "\"command_topic\":\"ps5/%s/command/%s\",", id, e->object);
-	if (strcmp(e->component, "select") == 0) {
-		buf_addf(b, "\"options\":[");
-		for (int i = 0; i < COLOUR_COUNT; i++) buf_addf(b, "%s\"%s\"", i ? "," : "", COLOURS[i].name);
-		buf_addf(b, "],");
-	}
 	if (e->keeps_value) {
 		buf_addf(b, "%s,", e->members);
 	} else {
 		buf_addf(b, "\"availability\":[{\"topic\":\"ps5/%s/availability\"}", id);
-		if (e->needs_signal) buf_addf(b, ",{\"topic\":\"ps5/%s/signal\"}", id);
-		if (image) buf_addf(b, ",{\"topic\":\"ps5/%s/%s/available\"}", id, e->object);
 		buf_addf(b, "],\"availability_mode\":\"all\",%s,", e->members);
 	}
 	add_device(b, id, r, version);
@@ -237,8 +208,6 @@ bool discovery_detail_message(const detail* d, const char* id, const readings* r
 		[DETAIL_TEMPERATURE] = "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"",
 		[DETAIL_LOAD] = "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:cpu-64-bit\"",
 		[DETAIL_POWER] = "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"",
-		[DETAIL_DATA_TOTAL] = "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,"
-		                      "\"state_class\":\"total_increasing\"",
 		[DETAIL_DATA] = "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,"
 		                "\"state_class\":\"measurement\"",
 		[DETAIL_COUNT] = "\"state_class\":\"measurement\",\"icon\":\"mdi:format-list-numbered\"",
@@ -319,11 +288,6 @@ void discovery_state(const readings* r, Buf* b)
 	add_reading(b, "temp_soc_max", &r->temp_soc_max, 0);
 	add_reading(b, "temp_soc_avg", &r->temp_soc_avg, 1);
 	add_reading(b, "cpu_frequency", &r->cpu_frequency, 0);
-	reading received = r->net_received, sent = r->net_sent;
-	received.value /= 1e6;
-	sent.value /= 1e6;
-	add_reading(b, "net_received", &received, 1);
-	add_reading(b, "net_sent", &sent, 1);
 	add_reading(b, "power", &r->power, 1);
 	add_reading(b, "gpu_power", &r->gpu_power, 1);
 	add_reading(b, "fan", &r->fan, 0);
@@ -352,8 +316,8 @@ void discovery_state(const readings* r, Buf* b)
 	}
 	if (r->address[0]) buf_addf(b, "\"ip_address\":\"%s\",", r->address);
 	else buf_addf(b, "\"ip_address\":null,");
-	buf_addf(b, "\"game_running\":%s,\"exporter\":%s,\"signal\":%s}", r->game_running ? "true" : "false",
-	         r->exporter ? "true" : "false", r->signal ? "true" : "false");
+	buf_addf(b, "\"game_running\":%s,\"exporter\":%s}", r->game_running ? "true" : "false",
+	         r->exporter ? "true" : "false");
 }
 
 /* Valid UTF-8 without control characters other than newline. */
@@ -445,17 +409,6 @@ command discovery_command(const char* id, const char* topic, size_t topic_len, c
 		memcpy(c.text, action + 6, len);
 		c.text[len] = 0;
 		c.kind = COMMAND_START_PAYLOAD;
-	} else if (ACTION("beep")) {
-		c.kind = COMMAND_BEEP;
-	} else if (ACTION("blink")) {
-		c.kind = COMMAND_BLINK;
-	} else if (ACTION("colour")) {
-		for (int i = 0; i < COLOUR_COUNT; i++) {
-			if (strlen(COLOURS[i].name) == payload_len && memcmp(COLOURS[i].name, payload, payload_len) == 0) {
-				c.kind = COMMAND_COLOUR;
-				c.colour = i;
-			}
-		}
 	}
 #undef ACTION
 	return c;

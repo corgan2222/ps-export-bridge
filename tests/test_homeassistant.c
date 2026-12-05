@@ -144,7 +144,6 @@ static void test_sources(void)
 	ok("metrics: the network address, not loopback", strcmp(r.address, "192.0.2.25") == 0);
 	ok("metrics: CPU and SoC temperatures", r.temp_cpu.value == 51 && r.temp_soc_max.value == 63 && r.temp_soc_avg.value == 60.5);
 	ok("metrics: CPU clock in MHz", r.cpu_frequency.have && r.cpu_frequency.value == 3500.0);
-	ok("metrics: network summed without loopback", r.net_received.value == 2500000.0 && r.net_sent.value == 1000000.0);
 
 	static detail d[DETAILS_MAX];
 	int n = sources_parse_details(METRICS, strlen(METRICS), d, DETAILS_MAX);
@@ -153,13 +152,12 @@ static void test_sources(void)
 		found += strcmp(d[i].object, "temp_soc1") == 0 && d[i].value == 58 && d[i].kind == DETAIL_TEMPERATURE;
 		found += strcmp(d[i].object, "cpu_core_1") == 0 && d[i].value == 75.0;
 		found += strcmp(d[i].object, "power_rail_0") == 0 && strcmp(d[i].name, "Power rail 0 (gpu_core)") == 0;
-		found += strcmp(d[i].object, "net_eth0_received") == 0 && d[i].value == 2.0 && d[i].kind == DETAIL_DATA_TOTAL;
 		found += strcmp(d[i].object, "memory_direct_used") == 0 && d[i].value == 4000.0;
 		found += strcmp(d[i].object, "processes") == 0 && d[i].value == 120;
-		found += strncmp(d[i].object, "net_lo", 6) == 0 || strcmp(d[i].object, "temp_cpu") == 0; /* must not be there */
+		found += strncmp(d[i].object, "net_", 4) == 0 || strcmp(d[i].object, "temp_cpu") == 0; /* must not be there */
 	}
-	/* soc0, soc1, two cores, two rails, eth0 in and out, wlan0 in, direct memory, processes */
-	ok("details: one per sensor, core, rail and interface", n == 11 && found == 6);
+	/* soc0, soc1, two cores, two rails, direct memory, processes; no network counters */
+	ok("details: one per sensor, core and rail", n == 8 && found == 5);
 	ok("details: a short buffer is not overrun", sources_parse_details(METRICS, strlen(METRICS), d, 3) == 3);
 	memset(&r, 0, sizeof(r));
 	const char* odd = "ps5_network_info{device=\"x\",address=\"999.1.1.1\"} 1\n"
@@ -223,9 +221,9 @@ static void test_discovery(void)
 		buf_init(&b, storage, sizeof(storage));
 		discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
 		if (strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/game_art/config") == 0)
-			ok("discovery: the game art image and its availability",
-			   strstr(storage, "\"image_topic\":\"ps5/aabbccddeeff/game_art\"") &&
-			       strstr(storage, "{\"topic\":\"ps5/aabbccddeeff/game_art/available\"}") && !strstr(storage, "command_topic"));
+			ok("discovery: the game art image, available with the console",
+			   strstr(storage, "\"image_topic\":\"ps5/aabbccddeeff/game_art\"") && !strstr(storage, "game_art/available") &&
+			       !strstr(storage, "command_topic"));
 	}
 	{
 		static detail d[DETAILS_MAX];
@@ -282,6 +280,20 @@ static void test_discovery(void)
 		events_found += strncmp(topic, "homeassistant/event/", 20) == 0;
 	}
 	ok("discovery: four event entities", events_found == 4);
+	int retired = 0, still_sent = 0;
+	for (int i = 0; i < discovery_retired_count(); i++) {
+		discovery_retired_topic(i, "aabbccddeeff", topic, sizeof(topic));
+		retired += strcmp(topic, "homeassistant/select/ps5_aabbccddeeff/colour/config") == 0 ||
+		           strcmp(topic, "homeassistant/binary_sensor/ps5_aabbccddeeff/signal/config") == 0 ||
+		           strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/net_sent/config") == 0;
+		char sent[192];
+		for (int k = 0; k < discovery_count(); k++) {
+			buf_init(&b, storage, sizeof(storage));
+			discovery_message(k, "aabbccddeeff", &r, true, "0.1.0", sent, sizeof(sent), &b);
+			still_sent += strcmp(sent, topic) == 0;
+		}
+	}
+	ok("discovery: ps5-signal and network entities are removed", retired == 3 && still_sent == 0);
 
 	buf_init(&b, storage, sizeof(storage));
 	discovery_state(&r, &b);
@@ -289,9 +301,9 @@ static void test_discovery(void)
 	ok("state: the IP address", strstr(storage, "\"ip_address\":\"192.0.2.25\"") != NULL);
 	ok("state: values", strstr(storage, "\"power\":220.5") && strstr(storage, "\"gpu_clock\":2150") && strstr(storage, "\"free_space\":179.0") &&
 	                         strstr(storage, "\"free_usb\":439.3") && strstr(storage, "\"free_ext\":null"));
-	ok("state: an absent value is null", strstr(storage, "\"signal\":false") && strstr(storage, "\"game_running\":true"));
+	ok("state: no ps5-signal", strstr(storage, "signal") == NULL && strstr(storage, "\"game_running\":true"));
 	ok("state: the basic additions", strstr(storage, "\"temp_cpu\":51") && strstr(storage, "\"temp_soc_avg\":60.5") &&
-	                                     strstr(storage, "\"cpu_frequency\":3500") && strstr(storage, "\"net_received\":2.5"));
+	                                     strstr(storage, "\"cpu_frequency\":3500") && !strstr(storage, "net_"));
 	memset(&r, 0, sizeof(r));
 	buf_init(&b, storage, sizeof(storage));
 	discovery_state(&r, &b);
@@ -325,14 +337,9 @@ static void test_commands(void)
 	ok("notify: JSON without a message refused", cmd("ps5/aabbccddeeff/command/notify", "{\"title\":\"x\"}").kind == COMMAND_NONE);
 	ok("notify: \\u escapes refused", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"\\u0007\"}").kind == COMMAND_NONE);
 	ok("notify: broken JSON refused", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":").kind == COMMAND_NONE);
-	ok("beep", cmd("ps5/aabbccddeeff/command/beep", "PRESS").kind == COMMAND_BEEP);
-	ok("blink", cmd("ps5/aabbccddeeff/command/blink", "PRESS").kind == COMMAND_BLINK);
-	c = cmd("ps5/aabbccddeeff/command/colour", "Purple");
-	int bl, w, a;
-	discovery_colour_levels(c.colour, &bl, &w, &a);
-	ok("colour: a preset", c.kind == COMMAND_COLOUR && bl == 255 && w == 80 && a == 200);
-	ok("colour: System is preset 0", cmd("ps5/aabbccddeeff/command/colour", "System").colour == 0);
-	ok("colour: unknown refused", cmd("ps5/aabbccddeeff/command/colour", "Green").kind == COMMAND_NONE);
+	ok("beep and blink are gone", cmd("ps5/aabbccddeeff/command/beep", "PRESS").kind == COMMAND_NONE &&
+	                              cmd("ps5/aabbccddeeff/command/blink", "PRESS").kind == COMMAND_NONE);
+	ok("the light colour is gone", cmd("ps5/aabbccddeeff/command/colour", "Purple").kind == COMMAND_NONE);
 	ok("rest mode on PRESS", cmd("ps5/aabbccddeeff/command/rest", "PRESS").kind == COMMAND_REST);
 	ok("power off on PRESS", cmd("ps5/aabbccddeeff/command/power_off", "PRESS").kind == COMMAND_POWER_OFF);
 	ok("rest mode: anything but PRESS refused", cmd("ps5/aabbccddeeff/command/rest", "press").kind == COMMAND_NONE &&
@@ -342,7 +349,7 @@ static void test_commands(void)
 	ok("power: refused while switched off", !power_allowed(false, 0, 50000, &why) && strstr(why, "off") != NULL);
 	ok("power: allowed when on", power_allowed(true, 0, 50000, &why) && why[0] == 0);
 	ok("power: one per 10 seconds", !power_allowed(true, 45000, 50000, &why) && power_allowed(true, 40000, 50000, &why));
-	ok("another console's topic ignored", cmd("ps5/000000000000/command/beep", "PRESS").kind == COMMAND_NONE);
+	ok("another console's topic ignored", cmd("ps5/000000000000/command/rest", "PRESS").kind == COMMAND_NONE);
 	ok("unknown action ignored", cmd("ps5/aabbccddeeff/command/reboot", "PRESS").kind == COMMAND_NONE);
 	ok("the prefix alone ignored", cmd("ps5/aabbccddeeff/command/", "x").kind == COMMAND_NONE);
 }
@@ -785,6 +792,8 @@ static void test_art(void)
 	ok("art: too small a buffer gives nothing", png && art_jpeg(png, (size_t)png_len, jpeg, 200) == 0);
 	free(png);
 	ok("art: not a PNG gives nothing", art_jpeg((const unsigned char*)"not a picture", 13, jpeg, sizeof(jpeg)) == 0);
+	size = art_placeholder(jpeg, sizeof(jpeg));
+	ok("art: the placeholder is a small JPEG", size > 100 && size < 8192 && jpeg[0] == 0xff && jpeg[1] == 0xd8);
 }
 
 int main(void)

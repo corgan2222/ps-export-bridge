@@ -126,11 +126,6 @@ void sources_parse_metrics(const char* text, size_t length, readings* out)
 						}
 					} else if (is(line, name_len, "ps5_cpu_frequency_hertz")) {
 						set(&out->cpu_frequency, v / 1e6);
-					} else if ((is(line, name_len, "ps5_network_receive_bytes_total") ||
-					            is(line, name_len, "ps5_network_transmit_bytes_total")) &&
-					           label(labels, labels_len, "device", tmp, sizeof(tmp)) && strncmp(tmp, "lo", 2) != 0) {
-						reading* total = line[12] == 'r' ? &out->net_received : &out->net_sent;
-						set(total, (total->have ? total->value : 0.0) + v);
 					} else if (is(line, name_len, "ps5_power_watts")) {
 						set(&out->power, v);
 					} else if (is(line, name_len, "ps5_power_rail_watts") && label(labels, labels_len, "rail", tmp, sizeof(tmp)) &&
@@ -239,15 +234,6 @@ int sources_parse_details(const char* text, size_t length, detail* out, int cap)
 					else
 						snprintf(d->name, sizeof(d->name), "Power rail %s", part);
 				}
-			} else if ((is(line, s.name_len, "ps5_network_receive_bytes_total") ||
-			            is(line, s.name_len, "ps5_network_transmit_bytes_total")) &&
-			           label(s.labels, s.labels_len, "device", a, sizeof(a)) && strncmp(a, "lo", 2) != 0) {
-				object_part(a, part, sizeof(part));
-				const bool received = line[12] == 'r';
-				if ((d = add_detail(out, cap, &count, DETAIL_DATA_TOTAL, s.value / 1e6))) {
-					snprintf(d->object, sizeof(d->object), "net_%s_%s", part, received ? "received" : "sent");
-					snprintf(d->name, sizeof(d->name), "Network %s %s", part, received ? "received" : "sent");
-				}
 			} else if (is(line, s.name_len, "ps5_direct_memory_bytes")) {
 				set(&direct, s.value);
 			} else if (is(line, s.name_len, "ps5_direct_memory_largest_free_bytes")) {
@@ -293,8 +279,6 @@ void sources_read(readings* out)
 		sources_parse_metrics(metrics, (size_t)length, out);
 	}
 	pthread_mutex_unlock(&lock);
-	char answer[2048];
-	out->signal = http_request(SIGNAL_PORT, "GET", "/status", NULL, answer, sizeof(answer), 1000) == 200;
 }
 
 /* ShadowMountPlus' answer holds fractions (progress_percent), which the small JSON reader refuses on purpose; the

@@ -1,5 +1,4 @@
-/* What the bridge publishes: measured in this payload (collect.c, the collectors of ps5-exporter) and read from
-   ps5-signal (127.0.0.1:9150). */
+/* What the bridge publishes: measured in this payload (collect.c, the collectors of ps5-exporter). */
 #ifndef SOURCES_H
 #define SOURCES_H
 
@@ -7,7 +6,6 @@
 #include <stddef.h>
 
 #define EXPORTER_PORT 9100
-#define SIGNAL_PORT 9150
 
 /* A value with have = false is published as null (HA shows it as unknown), never as 0. */
 typedef struct {
@@ -17,14 +15,11 @@ typedef struct {
 
 typedef struct {
 	bool exporter;          /* the measurement worked (collect.c; formerly: ps5-exporter answered) */
-	bool signal;            /* ps5-signal answered */
 	reading temperature;    /* hottest sensor, C */
 	reading temp_cpu;       /* the CPU sensor, C */
 	reading temp_soc_max;   /* hottest of the SoC sensors (soc0, soc1, ...), C */
 	reading temp_soc_avg;   /* their average, C */
 	reading cpu_frequency;  /* MHz */
-	reading net_received;   /* bytes, summed over the interfaces other than loopback */
-	reading net_sent;
 	reading power;          /* ps5_power_watts */
 	reading gpu_power;      /* rail 0 */
 	reading fan;            /* percent */
@@ -72,7 +67,6 @@ typedef enum {
 	DETAIL_TEMPERATURE, /* C */
 	DETAIL_LOAD,        /* percent */
 	DETAIL_POWER,       /* W */
-	DETAIL_DATA_TOTAL,  /* MB, counting up since boot */
 	DETAIL_DATA,        /* MB */
 	DETAIL_COUNT
 } detail_kind;
@@ -86,13 +80,12 @@ typedef struct {
 	double value;
 } detail;
 
-/* Every SoC temperature sensor, CPU core, power rail, network interface (not loopback), the direct memory and swap
-   pools and the process count, in the order of the text (pure; tested on the host). The count. */
+/* Every SoC temperature sensor, CPU core and power rail, the direct memory and swap pools and the process count, in the order of the text (pure; tested on the host). The count. */
 int sources_parse_details(const char* text, size_t length, detail* out, int cap);
 
 /* Reads ShadowMountPlus' storage status answer into out (pure; tested on the host). */
 void sources_parse_storage(const char* text, storage_status* out);
-/* Asks both services. */
+/* Measures (collect.c). */
 void sources_read(readings* out);
 /* Asks ShadowMountPlus for its storage job; out->have is false when it does not answer or has had no job. */
 void sources_read_storage(storage_status* out);

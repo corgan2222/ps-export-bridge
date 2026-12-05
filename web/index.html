@@ -204,7 +204,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <label class="f">Username<input type="text" id="user" spellcheck="false" autocomplete="off"></label>
         <label class="f">Password<div class="pw"><input type="password" id="pass" autocomplete="new-password"><button type="button" id="peek">SHOW</button></div></label>
         <label class="f">Publish every <b id="intVal" style="color:var(--text)">10 s</b><input type="range" id="interval" min="5" max="300" step="5" value="10"></label>
-        <div class="switch"><div><b>Extended values</b><small>Off: Live, Now playing, the three temperatures, the CPU as a whole, storage and network. On: also every SoC sensor, CPU core, power rail, interface and memory pool</small></div><input type="checkbox" id="extended"></div>
+        <div class="switch"><div><b>Extended values</b><small>Off: Live, Now playing, the three temperatures, the CPU as a whole and storage. On: also every SoC sensor, CPU core, power rail and memory pool</small></div><input type="checkbox" id="extended"></div>
         <div class="switch"><div><b>Power actions</b><small>Rest mode and power off buttons in Home Assistant</small></div><input type="checkbox" id="power"></div>
         <div class="actions"><button class="primary" id="save" type="submit">Save &amp; connect</button><span class="msg" id="saveMsg"></span></div>
         <div class="status-box" id="statusBox"></div>
@@ -336,7 +336,6 @@ function renderHeader() {
   $("ver").textContent = s.version ? "v" + s.version : "";
   var chips = [];
   if (r.ip_address) chips.push("IP <b class='mono'>" + esc(r.ip_address) + "</b>");
-  chips.push("Signal <b>" + (r.signal ? "on" : "off") + "</b>");
   if (c.id) chips.push("ID <b class='mono'>" + esc(c.id) + "</b>");
   $("chips").innerHTML = chips.map(function (x) { return '<span class="chip">' + x + "</span>"; }).join("");
   var st = s.state || "unknown", pill = $("mqttPill");

@@ -17,7 +17,7 @@ the stored password is never sent back. The page has no login: anyone on your ne
 broker settings.
 
 Run either ps5-ha or ps5-homeassistant, not both: they share the config (`/data/ps5-homeassistant/config.json`),
-the local API port 9160 and the MQTT client ID. ps5-signal stays optional (beep and light).
+the local API port 9160 and the MQTT client ID. ps5-ha does not use ps5-signal: no beep, no light.
 
 `make` builds `ps5-ha.elf`; `node tools/preview.mjs` shows the web interface with made-up values, without a console.
 
@@ -27,10 +27,10 @@ the local API port 9160 and the MQTT client ID. ps5-signal stays optional (beep 
 
 Your jailbroken PS5 as a device in [Home Assistant](https://www.home-assistant.io/), from inside the console.
 
-A payload that runs next to [ps5-exporter](https://github.com/Marice/ps5-exporter) and
-[ps5-signal](https://github.com/Marice/ps5-signal). It publishes the console's values over MQTT, with Home
+A payload that measures the console itself (the collectors of
+[ps5-exporter](https://github.com/Marice/ps5-exporter)). It publishes the console's values over MQTT, with Home
 Assistant's discovery, so a "PS5" device appears by itself. Home Assistant can send a notification to the TV,
-beep, blink the light or change its colour, and, when you switch it on, put the console in rest mode or turn it
+start a game or a payload, and, when you switch it on, put the console in rest mode or turn it
 off.
 
 Other integrations (such as ps5-mqtt) run on a PC and talk to the console over PSN. They know whether it is on and
@@ -45,31 +45,28 @@ it can show a notification on the screen.
 | Game (its name from ShadowMountPlus, else the title ID), Game title ID, Game running | sensor, binary_sensor | ps5-exporter |
 | Uptime, Free space (internal storage) | sensor | ps5-exporter |
 | CPU temperature, SoC temperature (hottest), SoC temperature (average), CPU clock | sensor | ps5-exporter |
-| Network received, Network sent (all interfaces but loopback, since boot) | sensor | ps5-exporter |
-| Game art: the running game's background picture, 480 pixels wide; unavailable while no game runs | image | the console |
+| Game art: the running game's background picture, 480 pixels wide; a dark placeholder while no game runs | image | the console |
 | Free space (extended storage, `/mnt/ext1`), Free space (USB, `/mnt/usb0`); Unknown when the drive is not there | sensor | ps5-exporter |
 | One per payload in the boot chain: whether it runs (diagnostic) | binary_sensor | the console's process table |
 | Start <payload> (not for etaHEN, kstuff or ps5-homeassistant itself) | button | the boot chain, the ELF loader |
 | Game to start (every title ShadowMountPlus lists), Start game | select, button | ShadowMountPlus, the console |
 | IP address (diagnostic; keeps its last value while the console sleeps) | sensor | ps5-exporter 0.3.0 or later |
-| ps5-exporter, ps5-signal | binary_sensor (diagnostic) | whether each answers |
+| Metrics | binary_sensor (diagnostic) | whether the measurement works |
 | Notification | notify | the console |
-| Beep, Blink the light | button | ps5-signal |
-| Light colour (System, Blue, White, Orange, Purple, Pink, Off) | select | ps5-signal |
 | Rest mode, Power off (only when power actions are on) | button | the console |
 | Trophy, Download, Game started or stopped, Storage job | event | the console, ps5-exporter, ShadowMountPlus (see [Live events](#live-events)) |
 
 **Extended values** (`"detail": "extended"` in the config, a switch on the web page; off by default): also a
-diagnostic sensor per SoC temperature sensor, CPU core, power rail and network interface, plus direct memory used,
+diagnostic sensor per SoC temperature sensor, CPU core and power rail, plus direct memory used,
 swap used and the process count. Switched off again, their entities are removed.
 
-A value the console does not report shows as *Unknown*, never as 0. Without ps5-signal the light and beep entities
-show as unavailable. When the console sleeps (rest mode) or the payload stops, the whole device shows as
+A value the console does not report shows as *Unknown*, never as 0. The console keeps no network byte counters,
+so there are no network traffic entities. When the console sleeps (rest mode) or the payload stops, the whole device shows as
 unavailable, and it comes back after waking.
 
 ## A notification on the TV
 
-A notification starts with a beep (when ps5-signal runs), then shows the title, the message and Home Assistant's
+A notification shows the title, the message and Home Assistant's
 icon. Emoji work.
 
 ```yaml
@@ -97,7 +94,7 @@ Two buttons then appear on the device:
 - **Power off** turns the console off. **This ends the jailbreak:** nothing of the homebrew runs until you start the
   exploit again.
 
-The console beeps (when ps5-signal runs) and shows a notification first ("Rest mode", "Turning off"). One power action per 10 seconds. Both use the
+The console shows a notification first ("Rest mode", "Turning off"). One power action per 10 seconds. Both use the
 system's own services (`sceSystemStateMgrEnterStandby`, `sceSystemStateMgrTurnOff`), not a raw reboot call.
 
 ## Live events
@@ -123,7 +120,7 @@ How they work:
 - The trophy fields are based on one trophy notification seen on a PS5 Pro (13.60). The other grades are expected in
   the same form.
 
-An automation that flashes the lights for a gold or platinum trophy and blinks the console's light:
+An automation that flashes the lights for a gold or platinum trophy and shows it on the TV:
 
 ```yaml
 automation:
@@ -140,9 +137,6 @@ automation:
           entity_id: light.living_room
         data:
           flash: short
-      - action: button.press
-        target:
-          entity_id: button.ps5_blink_the_light
       - action: notify.send_message
         target:
           entity_id: notify.ps5_notification
@@ -202,7 +196,7 @@ The device appears in Home Assistant under Settings, Devices and services, MQTT,
   never returns it.
 - **The local API** (`127.0.0.1:9160`) answers on the console only.
 - **Commands** come from anyone who may publish on the broker: give the console's user its own password. Messages
-  are checked (length, UTF-8, known colours), and ps5-signal limits beeps and light changes.
+  are checked (length, UTF-8), and notifications are limited to one every 2 seconds.
 - **Power actions** are off unless you switch them on, take only `PRESS`, and run at most once per 10 seconds.
 - **Live events** send the names of trophies and installed games to your broker. The notification database is only
   read, from a copy; the payload never writes or locks it.
@@ -214,16 +208,12 @@ For a console with id `<id>` (its MAC address without colons):
 | Topic | |
 | --- | --- |
 | `ps5/<id>/availability` | `online` / `offline`, retained; `offline` is also the last will |
-| `ps5/<id>/signal` | `online` / `offline`: whether ps5-signal answers |
 | `ps5/<id>/state` | one JSON object with every value, every 10 seconds (5-300, `interval` in the config) |
 | `ps5/<id>/command/notify` | `{"title": ..., "message": ...}` or plain text |
-| `ps5/<id>/command/beep`, `/blink` | any payload |
-| `ps5/<id>/command/colour` | a colour name from the list above |
 | `ps5/<id>/command/rest`, `/power_off` | `PRESS`; only while power actions are on |
 | `ps5/<id>/event/trophy`, `/download`, `/game`, `/storage` | `{"event_type": ..., ...}`, not retained |
 | `ps5/<id>/details` | the extended values, `{"temp_soc0": ..., "cpu_core_0": ..., ...}`, retained; only with `"detail": "extended"` |
-| `ps5/<id>/game_art` | the running game's art as a JPEG (at most 60 KB), retained, sent when the game changes |
-| `ps5/<id>/game_art/available` | `online` while a game runs and its art was sent, else `offline` |
+| `ps5/<id>/game_art` | the running game's art as a JPEG (at most 60 KB), retained, sent at every change; a dark placeholder while no game runs |
 | `ps5/<id>/payloads` | `{"payload_<name>": true/false/null, ...}`, retained, every reading |
 | `ps5/<id>/command/start/payload_<name>`, `/start_game` | `PRESS` |
 | `ps5/<id>/command/game_select` | an option of the select, `Name (TITLEID)` |
@@ -249,8 +239,7 @@ make test      # host tests with AddressSanitizer and UBSan (gcc, no SDK)
 
 - The rich notification follows the payload SDK's `notify` sample by LightningMods, and
   [phantomptr/ps5upload](https://github.com/phantomptr/ps5upload) for showing it in use.
-- The values come from [ps5-exporter](https://github.com/Marice/ps5-exporter); the light and beeper from
-  [ps5-signal](https://github.com/Marice/ps5-signal).
+- The values come from [ps5-exporter](https://github.com/Marice/ps5-exporter).
 - MQTT 3.1.1 is written from the OASIS specification.
 
 ## Licence

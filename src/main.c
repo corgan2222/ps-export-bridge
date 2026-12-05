@@ -1,8 +1,8 @@
 /* ps5-homeassistant: the PS5 as a device in Home Assistant, over MQTT.
  *
- * Reads ps5-exporter (127.0.0.1:9100) and ps5-signal (127.0.0.1:9150) on the console, publishes the values
- * with Home Assistant's MQTT discovery, and carries out what HA sends: a notification on the screen, a beep,
- * a blink or a colour of the light (through ps5-signal). It also sends live events: trophies and downloads from
+ * Measures the console (collect.c, ps5-exporter's collectors), publishes the values with Home Assistant's MQTT
+ * discovery, and carries out what HA sends: a notification on the screen, rest mode, power off, starting a game
+ * or a payload. It also sends live events: trophies and downloads from
  * the system's notification database, games started and stopped, ShadowMountPlus storage jobs. The broker is set
  * in config.json, by Signal Companion through the local API on 127.0.0.1:9160. */
 #include <dlfcn.h>
@@ -310,7 +310,8 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		/* The same picture as Home Assistant gets it, to check the shrinking without a broker. */
 		static unsigned char jpeg[60 * 1024];
 		size_t size = game_art_jpeg(path + 19, jpeg, sizeof(jpeg));
-		out->code = size ? 200 : 404;
+		if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
+		out->code = size ? 200 : 500;
 		out->type = size ? "image/jpeg" : "application/json";
 		if (size) {
 			out->data = (const char*)jpeg;
@@ -407,7 +408,13 @@ static int publish_discovery(mqtt* m, const readings* r, bool power_actions)
 		if (!discovery_message(i, g_id, r, power_actions, HA_VERSION, t, sizeof(t), &b) || b.truncated) continue;
 		if (publish_text(m, t, storage, 1) != 0) return -1;
 	}
-	return 0;
+	/* What earlier versions sent and this one does not: removed from Home Assistant, with their retained topics. */
+	for (int i = 0; i < discovery_retired_count(); i++) {
+		discovery_retired_topic(i, g_id, t, sizeof(t));
+		if (publish_text(m, t, "", 1) != 0) return -1;
+	}
+	if (publish_text(m, topic("signal"), "", 1) != 0) return -1;
+	return publish_text(m, topic("game_art/available"), "", 1);
 }
 
 static int publish_state(mqtt* m, const readings* r)
@@ -420,8 +427,7 @@ static int publish_state(mqtt* m, const readings* r)
 	if (publish_text(m, topic("state"), storage, 1) != 0) return -1;
 	/* online again with every state: an "offline" that arrived late (the broker's last will for a connection
 	   that rest mode broke, or the one sent before a power action) is undone within one interval. */
-	if (publish_text(m, topic("availability"), "online", 1) != 0) return -1;
-	return publish_text(m, topic("signal"), r->signal ? "online" : "offline", 1);
+	return publish_text(m, topic("availability"), "online", 1);
 }
 
 static long long now_ms(void)
@@ -699,9 +705,10 @@ static int publish_art(mqtt* m, const readings* r)
 	g_art_due = false;
 	snprintf(g_art_for, sizeof(g_art_for), "%s", id);
 	static unsigned char jpeg[60 * 1024];
+	/* Every change is sent: no game, or a game without art, gets the placeholder, so the old picture goes. */
 	size_t size = game_art_jpeg(id, jpeg, sizeof(jpeg));
-	if (size > 0 && mqtt_publish(m, topic("game_art"), jpeg, size, 1) != 0) return -1;
-	return publish_text(m, topic("game_art/available"), size > 0 ? "online" : "offline", 1);
+	if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
+	return size > 0 ? mqtt_publish(m, topic("game_art"), jpeg, size, 1) : 0;
 }
 
 static int publish_all_discovery(mqtt* m, const readings* r, const config* c)
@@ -780,7 +787,7 @@ static void start_game(void)
 	tell(text);
 }
 
-/* Rest mode or power off, when allowed: beeps, says so on the TV, marks the device offline (the session will not
+/* Rest mode or power off, when allowed: says so on the TV, marks the device offline (the session will not
    say goodbye from rest mode), then asks the system. */
 static void power_action(const command* c, mqtt* m, const config* conf)
 {
@@ -792,9 +799,6 @@ static void power_action(const command* c, mqtt* m, const config* conf)
 		return;
 	}
 	last = now_ms();
-	/* A beep first, as for a notification, so it is heard even with the TV off (when ps5-signal runs). */
-	char answer[256];
-	http_request(SIGNAL_PORT, "POST", "/beep", "{\"pattern\":[{\"tone\":1}]}", answer, sizeof(answer), 1000);
 	notify_rich("Home Assistant", rest ? "Rest mode" : "Turning off", access(ICON_PATH, R_OK) == 0 ? ICON_URL : NULL);
 	char will[64];
 	snprintf(will, sizeof(will), "ps5/%s/availability", g_id);
@@ -813,39 +817,16 @@ typedef struct {
 	const config* conf;
 } session_context;
 
-/* Carries out a command. Notifications at most one per 2 seconds; ps5-signal limits the rest itself. */
+/* Carries out a command. Notifications at most one per 2 seconds. */
 static void run(const command* c, const session_context* s)
 {
 	static long long last_notify;
-	char answer[512];
 	switch (c->kind) {
 	case COMMAND_NOTIFY:
 		if (now_ms() - last_notify < 2000) return;
 		last_notify = now_ms();
-		/* A beep first, so the message is heard before it is read (when ps5-signal runs). */
-		http_request(SIGNAL_PORT, "POST", "/beep", "{\"pattern\":[{\"tone\":1}]}", answer, sizeof(answer), 1000);
 		notify_rich(c->title[0] ? c->title : "Home Assistant", c->text, access(ICON_PATH, R_OK) == 0 ? ICON_URL : NULL);
 		break;
-	case COMMAND_BEEP:
-		http_request(SIGNAL_PORT, "POST", "/beep", "{\"pattern\":[{\"tone\":1}]}", answer, sizeof(answer), 1000);
-		break;
-	case COMMAND_BLINK:
-		http_request(SIGNAL_PORT, "POST", "/led",
-		             "{\"pattern\":[{\"color\":\"orange\",\"ms\":400},{\"color\":\"off\",\"ms\":400}],\"repeat\":3}", answer,
-		             sizeof(answer), 1000);
-		break;
-	case COMMAND_COLOUR: {
-		char body[96];
-		if (c->colour == 0) {
-			snprintf(body, sizeof(body), "{\"system\":true}");
-		} else {
-			int b, w, a;
-			discovery_colour_levels(c->colour, &b, &w, &a);
-			snprintf(body, sizeof(body), "{\"blue\":%d,\"white\":%d,\"amber\":%d}", b, w, a);
-		}
-		http_request(SIGNAL_PORT, "POST", "/color", body, answer, sizeof(answer), 1000);
-		break;
-	}
 	case COMMAND_REST:
 	case COMMAND_POWER_OFF:
 		power_action(c, s->m, s->conf);
