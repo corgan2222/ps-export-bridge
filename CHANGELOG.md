@@ -1,3 +1,9 @@
+## ps5-ha 0.12.0
+
+- Play time: "Playing for" (the running game without a break) and "Played today" (that game today in total), on
+  the web page and as sensors. Counted every 5 seconds whether or not the broker is connected; today's totals
+  survive a restart in `playtime.txt`.
+
 ## ps5-ha 0.11.0
 
 - Last trophy: a sensor with the newest trophy (grade, description, game, progress, when) and an image with its

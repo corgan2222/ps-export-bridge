@@ -27,6 +27,8 @@ typedef struct {
 	reading gpu_clock;      /* MHz */
 	reading fps;
 	reading uptime;         /* seconds */
+	reading play_run;       /* seconds the running game has run without a break (main.c, playtime.c) */
+	reading play_today;     /* seconds it ran today in total */
 	reading free_space;     /* bytes free on /user */
 	reading free_ext;       /* bytes free on the extended storage, /mnt/ext1 */
 	reading free_usb;       /* bytes free on the first USB drive, /mnt/usb0 */
