@@ -342,7 +342,7 @@ function renderHeader() {
   $("mqttText").textContent = "MQTT " + st;
   $("gameName").textContent = r.game || "Nothing running";
   $("gameId").textContent = r.game_id ? r.game_id : "Start a game to see it here";
-  $("playTime").textContent = r.play_run != null ? "playing for " + fmtDur(r.play_run) + " · today " + fmtDur(r.play_today || 0) : "";
+  $("playTime").textContent = r.play_run != null ? "playing for " + fmtDur(r.play_run * 60) + " · today " + fmtDur((r.play_today || 0) * 60) : "";
   $("gameBadge").innerHTML = r.game_running ? '<span class="badge"><span class="dot" style="background:var(--green)"></span>In game</span>' : '<span class="badge idle">Idle</span>';
   $("fpsBig").textContent = r.fps != null ? Math.round(r.fps) : "–";
   renderArt(r.game_running ? r.game_id : null);

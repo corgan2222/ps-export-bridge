@@ -1,3 +1,7 @@
+## ps5-ha 0.12.1
+
+- Play time in minutes: Home Assistant showed the seconds as they were.
+
 ## ps5-ha 0.12.0
 
 - Play time: "Playing for" (the running game without a break) and "Played today" (that game today in total), on
