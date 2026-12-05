@@ -48,6 +48,10 @@ static const entity ENTITIES[] = {
 	{ "sensor", "fps", "Frame rate",
 	  "\"unit_of_measurement\":\"fps\",\"state_class\":\"measurement\",\"icon\":\"mdi:speedometer\"," VALUE("fps"), false, false },
 	{ "sensor", "game", "Game", "\"icon\":\"mdi:gamepad-variant\"," VALUE("game"), false, false },
+	{ "sensor", "play_run", "Playing for",
+	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"s\",\"suggested_unit_of_measurement\":\"min\",\"icon\":\"mdi:timer-play\"," VALUE("play_run"), false, false },
+	{ "sensor", "play_today", "Played today",
+	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"s\",\"suggested_unit_of_measurement\":\"min\",\"icon\":\"mdi:calendar-clock\"," VALUE("play_today"), false, false },
 	{ "sensor", "game_id", "Game title ID", "\"icon\":\"mdi:identifier\",\"entity_category\":\"diagnostic\"," VALUE("game_id"), false, false },
 	{ "sensor", "uptime", "Uptime",
 	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"s\",\"entity_category\":\"diagnostic\"," VALUE("uptime"), false, false },
@@ -326,6 +330,8 @@ void discovery_state(const readings* r, Buf* b)
 	add_reading(b, "gpu_clock", &r->gpu_clock, 0);
 	add_reading(b, "fps", &r->fps, 0);
 	add_reading(b, "uptime", &r->uptime, 0);
+	add_reading(b, "play_run", &r->play_run, 0);
+	add_reading(b, "play_today", &r->play_today, 0);
 	const struct {
 		const char* key;
 		const reading* bytes;

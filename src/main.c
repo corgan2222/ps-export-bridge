@@ -31,6 +31,7 @@
 #include "launch.h"
 #include "mqtt.h"
 #include "notifications.h"
+#include "playtime.h"
 #include "power.h"
 #include "procs.h"
 #include "sources.h"
@@ -232,10 +233,78 @@ static bool same_site(const char* head)
 	return o && strcmp(o + 3, host) == 0;
 }
 
+/* ---- play time: a thread counts it whether or not the broker is connected ---- */
+
+#define PLAYTIME_PATH CONFIG_DIRECTORY "/playtime.txt"
+#define PLAYTIME_TICK_S 5
+
+static playtime g_playtime;
+static pthread_mutex_t g_playtime_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* Today on the console's clock, YYYY-MM-DD. */
+static void today(char* out, size_t cap)
+{
+	time_t now = time(NULL);
+	struct tm local;
+	localtime_r(&now, &local);
+	strftime(out, cap, "%Y-%m-%d", &local);
+}
+
+/* Adds the play time of the game r says runs; null while none runs. */
+static void fill_playtime(readings* r)
+{
+	r->play_run.have = r->play_today.have = false;
+	if (!r->game_running || !r->game_id[0]) return;
+	pthread_mutex_lock(&g_playtime_lock);
+	if (strcmp(g_playtime.game_id, r->game_id) == 0) {
+		r->play_run.have = r->play_today.have = true;
+		r->play_run.value = g_playtime.run_s;
+		r->play_today.value = playtime_today(&g_playtime, r->game_id);
+	}
+	pthread_mutex_unlock(&g_playtime_lock);
+}
+
+static void* count_playtime(void* unused)
+{
+	(void)unused;
+	char day[16];
+	today(day, sizeof(day));
+	pthread_mutex_lock(&g_playtime_lock);
+	playtime_init(&g_playtime);
+	playtime_load(&g_playtime, PLAYTIME_PATH, day);
+	pthread_mutex_unlock(&g_playtime_lock);
+	struct timespec last;
+	clock_gettime(CLOCK_MONOTONIC, &last);
+	int since_save = 0;
+	while (!g_quit) {
+		sleep(PLAYTIME_TICK_S);
+		static readings r;
+		sources_read(&r);
+		struct timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		double elapsed = (double)(now.tv_sec - last.tv_sec) + (double)(now.tv_nsec - last.tv_nsec) / 1e9;
+		last = now;
+		today(day, sizeof(day));
+		pthread_mutex_lock(&g_playtime_lock);
+		bool changed = strcmp(g_playtime.game_id, r.game_running ? r.game_id : "") != 0;
+		playtime_tick(&g_playtime, r.game_running ? r.game_id : "", elapsed, day);
+		/* Saved once a minute while a game runs, and when it changes. */
+		since_save += PLAYTIME_TICK_S;
+		if (changed || (g_playtime.game_id[0] && since_save >= 60)) {
+			mkdir(CONFIG_DIRECTORY, 0755);
+			playtime_save(&g_playtime, PLAYTIME_PATH);
+			since_save = 0;
+		}
+		pthread_mutex_unlock(&g_playtime_lock);
+	}
+	return NULL;
+}
+
 static void web_state(char* out, size_t cap)
 {
 	readings r;
 	sources_read(&r);
+	fill_playtime(&r);
 	char conf[512];
 	Buf b;
 	buf_init(&b, out, cap);
@@ -984,6 +1053,7 @@ static int session(const config* c)
 	}
 	readings r;
 	sources_read(&r);
+	fill_playtime(&r);
 	if (reading_events(&m, &r) != 0) {
 		mqtt_close(&m);
 		set_status("disconnected", "the connection dropped");
@@ -1034,6 +1104,7 @@ static int session(const config* c)
 		}
 		if (now_ms() >= next) {
 			sources_read(&r);
+			fill_playtime(&r);
 			if (publish_state(&m, &r) != 0 || reading_events(&m, &r) != 0 || publish_art(&m, &r) != 0) break;
 			if (c->extended && publish_details(&m, &r) != 0) break;
 			if (load_chain() && publish_chain_discovery(&m, &r) != 0) break;
@@ -1079,6 +1150,9 @@ int main(void)
 	pthread_t api, web;
 	pthread_create(&api, NULL, serve_api, NULL);
 	pthread_create(&web, NULL, serve_web, NULL);
+	pthread_t counter;
+	pthread_create(&counter, NULL, count_playtime, NULL);
+	pthread_detach(counter);
 	int backoff = 1;
 	while (!g_quit) {
 		pthread_mutex_lock(&g_lock);

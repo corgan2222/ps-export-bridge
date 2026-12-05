@@ -174,6 +174,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
       <h2>Now playing <span class="right" id="gameBadge"></span></h2>
       <div class="title" id="gameName">—</div>
       <div class="sub mono" id="gameId">No game running</div>
+      <div class="sub" id="playTime"></div>
       <div class="fps"><div class="big num" id="fpsBig">–</div><span>frames per second</span></div>
       <svg class="fpschart" id="fpsChart" viewBox="0 0 400 70" preserveAspectRatio="none"></svg>
       <div class="fpsstats" id="fpsStats"></div>
@@ -341,6 +342,7 @@ function renderHeader() {
   $("mqttText").textContent = "MQTT " + st;
   $("gameName").textContent = r.game || "Nothing running";
   $("gameId").textContent = r.game_id ? r.game_id : "Start a game to see it here";
+  $("playTime").textContent = r.play_run != null ? "playing for " + fmtDur(r.play_run) + " · today " + fmtDur(r.play_today || 0) : "";
   $("gameBadge").innerHTML = r.game_running ? '<span class="badge"><span class="dot" style="background:var(--green)"></span>In game</span>' : '<span class="badge idle">Idle</span>';
   $("fpsBig").textContent = r.fps != null ? Math.round(r.fps) : "–";
   renderArt(r.game_running ? r.game_id : null);

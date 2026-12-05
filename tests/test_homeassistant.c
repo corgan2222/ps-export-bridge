@@ -15,6 +15,7 @@
 #include "../src/measure.h"
 #include "../src/mqtt.h"
 #include "../src/notifications.h"
+#include "../src/playtime.h"
 #include "../src/power.h"
 #include "../src/sources.h"
 #include "../third_party/sqlite/sqlite3.h"
@@ -785,6 +786,38 @@ static void test_chain(void)
 	ok("command: a start needs PRESS", cmd("ps5/aabbccddeeff/command/start/payload_x", "go").kind == COMMAND_NONE);
 }
 
+/* -------------------------------------------------------------- playtime */
+
+static void test_playtime(void)
+{
+	playtime p;
+	playtime_init(&p);
+	playtime_tick(&p, "PPSA00001", 5, "2026-12-06"); /* the game starts: the run begins here */
+	for (int i = 0; i < 12; i++) playtime_tick(&p, "PPSA00001", 5, "2026-12-06");
+	ok("playtime: a run of one minute", p.run_s == 60 && playtime_today(&p, "PPSA00001") == 60);
+	playtime_tick(&p, "PPSA00001", 3600, "2026-12-06");
+	ok("playtime: a long gap counts as 30 s at most", p.run_s == 90);
+	playtime_tick(&p, "", 5, "2026-12-06");
+	playtime_tick(&p, "PPSA00001", 5, "2026-12-06");
+	playtime_tick(&p, "PPSA00001", 5, "2026-12-06");
+	ok("playtime: a new run, today goes on", p.run_s == 5 && playtime_today(&p, "PPSA00001") == 95);
+	playtime_tick(&p, "PPSA00002", 5, "2026-12-06");
+	ok("playtime: another game has its own run", p.run_s == 0 && playtime_today(&p, "PPSA00002") == 0 &&
+	                                                 playtime_today(&p, "PPSA00001") == 95);
+	ok("playtime: saved", playtime_save(&p, "build/config/playtime.txt"));
+	playtime back;
+	playtime_init(&back);
+	playtime_load(&back, "build/config/playtime.txt", "2026-12-06");
+	ok("playtime: today's totals load again", playtime_today(&back, "PPSA00001") == 95 && back.count == 1);
+	playtime_init(&back);
+	playtime_load(&back, "build/config/playtime.txt", "2026-12-07");
+	ok("playtime: yesterday's file starts at zero", back.count == 0 && strcmp(back.day, "2026-12-07") == 0);
+	playtime_tick(&p, "PPSA00002", 5, "2026-12-07");
+	ok("playtime: a new day starts at zero, the run goes on", playtime_today(&p, "PPSA00001") == 0 &&
+	                                                              playtime_today(&p, "PPSA00002") == 5 && p.run_s == 5);
+	remove("build/config/playtime.txt");
+}
+
 /* ------------------------------------------------------------------- art */
 
 /* In stb_image_write's implementation (stb.o), not in its header. */
@@ -854,6 +887,7 @@ int main(void)
 	test_notifications();
 	test_chain();
 	test_art();
+	test_playtime();
 	printf("\n%s (%d failure%s)\n", g_failures ? "FAIL" : "PASS", g_failures, g_failures == 1 ? "" : "s");
 	return g_failures != 0;
 }
