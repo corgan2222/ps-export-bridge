@@ -37,7 +37,7 @@
 /* ps5-ha: the display driver is only asked while a game runs in the foreground: an eboot.bin whose app info the
    system hands out (a suspended game in the background has none). Querying /dev/dce with a suspended game in the
    background is the likely cause of a kernel crash seen on a CFI-1216A with firmware 12.20. After a failed query
-   the next one waits longer, 5 seconds doubling up to 60, as erickdavestech/ps5-hud-dualsense-overlay does. */
+   the next one waits longer, 5 seconds doubling up to 20, as erickdavestech/ps5-hud-dualsense-overlay does. */
 static int game_in_foreground(void)
 {
 	int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC };
@@ -156,7 +156,7 @@ static void* sample(void* unused)
 			fd = -1;
 			last_at = 0.0;
 			sleep(backoff);
-			backoff = backoff * 2 > 60 ? 60 : backoff * 2;
+			backoff = backoff * 2 > 20 ? 20 : backoff * 2;
 			continue;
 		}
 		backoff = 5;
