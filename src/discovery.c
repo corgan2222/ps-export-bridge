@@ -4,6 +4,7 @@
 
 #include "json.h"
 #include <string.h>
+#include <time.h>
 
 /* One entity: its component and object id, and the JSON members that differ per entity. */
 typedef struct {
@@ -30,6 +31,10 @@ static const entity ENTITIES[] = {
 	  "\"device_class\":\"frequency\",\"unit_of_measurement\":\"MHz\",\"state_class\":\"measurement\"," VALUE("cpu_frequency"), false, false },
 	/* The game's art, a small JPEG on ps5/<id>/game_art; a placeholder while no game runs (main.c). */
 	{ "image", "game_art", "Game art", "\"content_type\":\"image/jpeg\"", false, false },
+	/* The newest trophy, from the notification database (main.c): on ps5/<id>/last_trophy and its icon on
+	   ps5/<id>/trophy_icon. Both keep their value while the console sleeps. */
+	{ "sensor", "last_trophy", "Last trophy", "\"icon\":\"mdi:trophy-award\"," VALUE("trophy"), false, true },
+	{ "image", "trophy_icon", "Last trophy icon", "\"content_type\":\"image/jpeg\"", false, true },
 	{ "sensor", "power", "Power",
 	  "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"," VALUE("power"), false, false },
 	{ "sensor", "gpu_power", "GPU power",
@@ -132,7 +137,9 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"%s.ps5_%s\",", e->name, id, e->object,
 	         e->component, e->object);
 	const bool image = strcmp(e->component, "image") == 0;
-	if (strcmp(e->component, "sensor") == 0 || strcmp(e->component, "binary_sensor") == 0)
+	if (strcmp(e->object, "last_trophy") == 0)
+		buf_addf(b, "\"state_topic\":\"ps5/%s/last_trophy\",\"json_attributes_topic\":\"ps5/%s/last_trophy\",", id, id);
+	else if (strcmp(e->component, "sensor") == 0 || strcmp(e->component, "binary_sensor") == 0)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/state\",", id);
 	else if (strcmp(e->component, "event") == 0)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/event/%s\",", id, e->object);
@@ -216,6 +223,36 @@ bool discovery_detail_message(const detail* d, const char* id, const readings* r
 	         id, d->object, d->object, id, d->object, MEMBERS[d->kind], id);
 	add_device(b, id, r, version);
 	return true;
+}
+
+void discovery_last_trophy(const notification_row* t, Buf* b)
+{
+	static const char* const GRADES[][2] = {
+		{ "Bronze", "bronze" }, { "Silver", "silver" }, { "Gold", "gold" }, { "Platinum", "platinum" },
+	};
+	const char* grade = "";
+	for (size_t i = 0; i < sizeof(GRADES) / sizeof(GRADES[0]); i++)
+		if (strcmp(t->grade, GRADES[i][0]) == 0) grade = GRADES[i][1];
+	const struct {
+		const char* key;
+		const char* text;
+	} members[] = {
+		{ "trophy", t->trophy_name }, { "grade", grade },           { "description", t->description },
+		{ "game", t->set_name },      { "progress", t->progress }, { "trophy_id", t->trophy_id },
+		{ "trophy_set", t->np_comm_id },
+	};
+	buf_addf(b, "{");
+	for (size_t i = 0; i < sizeof(members) / sizeof(members[0]); i++) {
+		buf_addf(b, "%s\"%s\":\"", i ? "," : "", members[i].key);
+		add_text(b, members[i].text, false);
+		buf_addf(b, "\"");
+	}
+	/* When it was earned, as the notification's update time (UTC). */
+	time_t seconds = (time_t)(t->updated_ms / 1000);
+	struct tm utc;
+	char when[32] = "";
+	if (t->updated_ms > 0 && gmtime_r(&seconds, &utc)) strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &utc);
+	buf_addf(b, ",\"earned\":\"%s\"}", when);
 }
 
 void discovery_details_state(const detail* details, int count, Buf* b)
