@@ -1,3 +1,12 @@
+## ps5-ha 0.5.0
+
+- MQTT detail: basic (default) or extended, as a switch on the web page (`"detail"` in the config). Basic adds the
+  CPU temperature, the hottest and average SoC temperature, the CPU clock and the network totals; extended also sends
+  every SoC sensor, CPU core, power rail and interface, direct memory, swap and the process count.
+- Game art as an MQTT image: the running game's picture, shrunk to 480 pixels wide (stb_image, public domain).
+- Discovery sets `default_entity_id`; Home Assistant ignores `object_id` since 2026.4.
+- The web page asks the Dark Reader extension to leave it alone (`darkreader-lock`).
+
 ## ps5-ha 0.4.0
 
 - The ps5-exporter collectors run inside the payload (`src/collect/`, `src/collect.c`); ps5-exporter is no longer needed.

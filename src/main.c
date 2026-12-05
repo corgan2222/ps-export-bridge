@@ -11,6 +11,7 @@
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -20,6 +21,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 
+#include "art.h"
 #include "buf.h"
 #include "chain.h"
 #include "config.h"
@@ -255,6 +257,23 @@ static void web_state(char* out, size_t cap)
 	buf_addf(&b, "}");
 }
 
+/* A game's background art (else its icon) from the system's copy of its metadata, into out. Only a title ID
+   (capital letters and digits) is accepted, so nothing else can be read. False when there is none. */
+static bool art_path(const char* id, char* out, size_t cap)
+{
+	size_t n = strlen(id);
+	bool valid = n >= 4 && n <= 12;
+	for (size_t i = 0; valid && i < n; i++) valid = (id[i] >= 'A' && id[i] <= 'Z') || (id[i] >= '0' && id[i] <= '9');
+	static const char* const candidates[] = { "/user/appmeta/%s/pic1.png", "/user/appmeta/%s/pic0.png",
+		"/user/app/%s/sce_sys/pic1.png", "/user/app/%s/sce_sys/pic0.png", "/user/appmeta/%s/icon0.png" };
+	for (size_t i = 0; valid && i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+		struct stat st;
+		snprintf(out, cap, candidates[i], id);
+		if (stat(out, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) return true;
+	}
+	return false;
+}
+
 static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
                        size_t cap, http_response* out)
 {
@@ -274,24 +293,13 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	if (strncmp(path, "/api/game-art/", 14) == 0 && strcmp(method, "GET") == 0) {
 		/* The game's background art (else its icon) from the system's copy of its metadata. Only a title ID
 		   (letters and digits) is accepted, so nothing else can be read. */
-		const char* id = path + 14;
-		size_t n = strlen(id);
-		bool valid = n >= 4 && n <= 12;
-		for (size_t i = 0; valid && i < n; i++) valid = (id[i] >= 'A' && id[i] <= 'Z') || (id[i] >= '0' && id[i] <= '9');
-		static const char* const candidates[] = { "/user/appmeta/%s/pic1.png", "/user/appmeta/%s/pic0.png",
-			"/user/app/%s/sce_sys/pic1.png", "/user/app/%s/sce_sys/pic0.png", "/user/appmeta/%s/icon0.png" };
 		static char art[96];
 		out->code = 404;
 		snprintf(scratch, cap, "{\"error\":\"no art\"}");
-		for (size_t i = 0; valid && i < sizeof(candidates) / sizeof(candidates[0]); i++) {
-			struct stat st;
-			snprintf(art, sizeof(art), candidates[i], id);
-			if (stat(art, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
-				out->code = 200;
-				out->type = "image/png";
-				out->file = art;
-				break;
-			}
+		if (art_path(path + 14, art, sizeof(art))) {
+			out->code = 200;
+			out->type = "image/png";
+			out->file = art;
 		}
 		return;
 	}
@@ -573,9 +581,116 @@ static int refresh_games(mqtt* m, const readings* r)
 	return publish_games_discovery(m, r);
 }
 
-static int publish_all_discovery(mqtt* m, const readings* r, bool power_actions)
+/* ---- "detail": "extended": a sensor per SoC sensor, core, rail and interface, on ps5/<id>/details ---- */
+
+#define PUBLISHED_DETAILS CONFIG_DIRECTORY "/details.txt" /* object ids with discovery sent, to remove them later */
+
+static detail g_details[DETAILS_MAX];
+static int g_details_count;
+static unsigned g_details_sent; /* hash of the object ids whose discovery went out; 0: none yet */
+
+static void read_details(void)
 {
-	if (publish_discovery(m, r, power_actions) != 0 || publish_chain_discovery(m, r) != 0) return -1;
+	static char text[256 * 1024];
+	long n = collect_snapshot(text, sizeof(text), 2000);
+	g_details_count = n < 0 ? 0 : sources_parse_details(text, (size_t)n, g_details, DETAILS_MAX);
+}
+
+static unsigned details_hash(void)
+{
+	unsigned h = 2166136261u;
+	for (int i = 0; i < g_details_count; i++)
+		for (const char* p = g_details[i].object; *p; p++) h = (h ^ (unsigned char)*p) * 16777619u;
+	return h ? h : 1;
+}
+
+/* Sends the discovery of the current details, removes those sent before that are gone (or all of them, with
+   "detail": "basic"), using the list kept from the last time. */
+static int publish_details_discovery(mqtt* m, const readings* r, bool extended)
+{
+	static char storage[2048];
+	char t[192];
+	if (!extended) g_details_count = 0;
+	FILE* f = fopen(PUBLISHED_DETAILS, "r");
+	char line[64];
+	while (f && fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		bool kept = !line[0];
+		for (int i = 0; i < g_details_count && !kept; i++) kept = strcmp(line, g_details[i].object) == 0;
+		if (kept) continue;
+		discovery_detail_topic(line, g_id, t, sizeof(t));
+		if (publish_text(m, t, "", 1) != 0) {
+			fclose(f);
+			return -1;
+		}
+	}
+	if (f) fclose(f);
+	mkdir(CONFIG_DIRECTORY, 0755);
+	f = fopen(PUBLISHED_DETAILS, "w");
+	for (int i = 0; i < g_details_count; i++) {
+		if (f) fprintf(f, "%s\n", g_details[i].object);
+		Buf b;
+		buf_init(&b, storage, sizeof(storage));
+		if (!discovery_detail_message(&g_details[i], g_id, r, HA_VERSION, t, sizeof(t), &b) || b.truncated) continue;
+		if (publish_text(m, t, storage, 1) != 0) {
+			if (f) fclose(f);
+			return -1;
+		}
+	}
+	if (f) fclose(f);
+	g_details_sent = details_hash();
+	/* basic: the retained values go too */
+	return extended ? 0 : publish_text(m, topic("details"), "", 1);
+}
+
+/* Every interval with "detail": "extended": the values, and the discovery again when the set changed (a USB
+   network adapter, a sensor that started answering). */
+static int publish_details(mqtt* m, const readings* r)
+{
+	read_details();
+	if (details_hash() != g_details_sent && publish_details_discovery(m, r, true) != 0) return -1;
+	static char storage[8192];
+	Buf b;
+	buf_init(&b, storage, sizeof(storage));
+	discovery_details_state(g_details, g_details_count, &b);
+	if (b.truncated) return 0;
+	return publish_text(m, topic("details"), storage, 1);
+}
+
+/* ---- the running game's art, shrunk (art.c), on ps5/<id>/game_art ---- */
+
+static char g_art_for[16]; /* the title whose art was sent, "" for none */
+static bool g_art_due = true;
+
+static int publish_art(mqtt* m, const readings* r)
+{
+	const char* id = r->game_running ? r->game_id : "";
+	if (!g_art_due && strcmp(id, g_art_for) == 0) return 0;
+	g_art_due = false;
+	snprintf(g_art_for, sizeof(g_art_for), "%s", id);
+	static unsigned char jpeg[60 * 1024];
+	size_t size = 0;
+	char path[96];
+	FILE* f = id[0] && art_path(id, path, sizeof(path)) ? fopen(path, "rb") : NULL;
+	if (f) {
+		struct stat st;
+		unsigned char* png = fstat(fileno(f), &st) == 0 && st.st_size > 0 && st.st_size < 32 * 1024 * 1024
+		                         ? malloc((size_t)st.st_size)
+		                         : NULL;
+		if (png && fread(png, 1, (size_t)st.st_size, f) == (size_t)st.st_size)
+			size = art_jpeg(png, (size_t)st.st_size, jpeg, sizeof(jpeg));
+		free(png);
+		fclose(f);
+	}
+	if (size > 0 && mqtt_publish(m, topic("game_art"), jpeg, size, 1) != 0) return -1;
+	return publish_text(m, topic("game_art/available"), size > 0 ? "online" : "offline", 1);
+}
+
+static int publish_all_discovery(mqtt* m, const readings* r, const config* c)
+{
+	if (publish_discovery(m, r, c->power_actions) != 0 || publish_chain_discovery(m, r) != 0) return -1;
+	if (c->extended) read_details();
+	if (publish_details_discovery(m, r, c->extended) != 0) return -1;
 	return g_games_count >= 0 ? publish_games_discovery(m, r) : 0;
 }
 
@@ -769,9 +884,11 @@ static int session(const config* c)
 	}
 	session_context context = { &m, c };
 	load_chain();
-	if (publish_all_discovery(&m, &r, c->power_actions) != 0 || publish_text(&m, will, "online", 1) != 0 ||
+	g_art_due = true;
+	if (publish_all_discovery(&m, &r, c) != 0 || publish_text(&m, will, "online", 1) != 0 ||
 	    mqtt_subscribe(&m, topic("command/#")) != 0 || mqtt_subscribe(&m, DISCOVERY_PREFIX "/status") != 0 ||
-	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0) {
+	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 ||
+	    (c->extended && publish_details(&m, &r) != 0)) {
 		mqtt_close(&m);
 		set_status("disconnected", "the connection dropped");
 		return -1;
@@ -796,11 +913,12 @@ static int session(const config* c)
 		if (mqtt_poll(&m, 500, on_message, &context) != 0) break;
 		if (g_rediscover) {
 			g_rediscover = 0;
-			if (publish_all_discovery(&m, &r, c->power_actions) != 0) break;
+			if (publish_all_discovery(&m, &r, c) != 0) break;
 		}
 		if (now_ms() >= next) {
 			sources_read(&r);
-			if (publish_state(&m, &r) != 0 || reading_events(&m, &r) != 0) break;
+			if (publish_state(&m, &r) != 0 || reading_events(&m, &r) != 0 || publish_art(&m, &r) != 0) break;
+			if (c->extended && publish_details(&m, &r) != 0) break;
 			if (load_chain() && publish_chain_discovery(&m, &r) != 0) break;
 			if (publish_chain_state(&m) != 0) break;
 			next = now_ms() + (long long)c->interval * 1000;

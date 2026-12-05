@@ -44,6 +44,9 @@ it can show a notification on the screen.
 | Temperature (hottest sensor), Power (SoC and memory), GPU power, Fan, CPU load, GPU clock, Frame rate | sensor | ps5-exporter 0.3.0 or later |
 | Game (its name from ShadowMountPlus, else the title ID), Game title ID, Game running | sensor, binary_sensor | ps5-exporter |
 | Uptime, Free space (internal storage) | sensor | ps5-exporter |
+| CPU temperature, SoC temperature (hottest), SoC temperature (average), CPU clock | sensor | ps5-exporter |
+| Network received, Network sent (all interfaces but loopback, since boot) | sensor | ps5-exporter |
+| Game art: the running game's background picture, 480 pixels wide; unavailable while no game runs | image | the console |
 | Free space (extended storage, `/mnt/ext1`), Free space (USB, `/mnt/usb0`); Unknown when the drive is not there | sensor | ps5-exporter |
 | One per payload in the boot chain: whether it runs (diagnostic) | binary_sensor | the console's process table |
 | Start <payload> (not for etaHEN, kstuff or ps5-homeassistant itself) | button | the boot chain, the ELF loader |
@@ -55,6 +58,10 @@ it can show a notification on the screen.
 | Light colour (System, Blue, White, Orange, Purple, Pink, Off) | select | ps5-signal |
 | Rest mode, Power off (only when power actions are on) | button | the console |
 | Trophy, Download, Game started or stopped, Storage job | event | the console, ps5-exporter, ShadowMountPlus (see [Live events](#live-events)) |
+
+**Extended values** (`"detail": "extended"` in the config, a switch on the web page; off by default): also a
+diagnostic sensor per SoC temperature sensor, CPU core, power rail and network interface, plus direct memory used,
+swap used and the process count. Switched off again, their entities are removed.
 
 A value the console does not report shows as *Unknown*, never as 0. Without ps5-signal the light and beep entities
 show as unavailable. When the console sleeps (rest mode) or the payload stops, the whole device shows as
@@ -214,6 +221,9 @@ For a console with id `<id>` (its MAC address without colons):
 | `ps5/<id>/command/colour` | a colour name from the list above |
 | `ps5/<id>/command/rest`, `/power_off` | `PRESS`; only while power actions are on |
 | `ps5/<id>/event/trophy`, `/download`, `/game`, `/storage` | `{"event_type": ..., ...}`, not retained |
+| `ps5/<id>/details` | the extended values, `{"temp_soc0": ..., "cpu_core_0": ..., ...}`, retained; only with `"detail": "extended"` |
+| `ps5/<id>/game_art` | the running game's art as a JPEG (at most 60 KB), retained, sent when the game changes |
+| `ps5/<id>/game_art/available` | `online` while a game runs and its art was sent, else `offline` |
 | `ps5/<id>/payloads` | `{"payload_<name>": true/false/null, ...}`, retained, every reading |
 | `ps5/<id>/command/start/payload_<name>`, `/start_game` | `PRESS` |
 | `ps5/<id>/command/game_select` | an option of the select, `Name (TITLEID)` |

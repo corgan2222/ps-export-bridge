@@ -19,6 +19,12 @@ typedef struct {
 	bool exporter;          /* the measurement worked (collect.c; formerly: ps5-exporter answered) */
 	bool signal;            /* ps5-signal answered */
 	reading temperature;    /* hottest sensor, C */
+	reading temp_cpu;       /* the CPU sensor, C */
+	reading temp_soc_max;   /* hottest of the SoC sensors (soc0, soc1, ...), C */
+	reading temp_soc_avg;   /* their average, C */
+	reading cpu_frequency;  /* MHz */
+	reading net_received;   /* bytes, summed over the interfaces other than loopback */
+	reading net_sent;
 	reading power;          /* ps5_power_watts */
 	reading gpu_power;      /* rail 0 */
 	reading fan;            /* percent */
@@ -61,6 +67,29 @@ typedef struct {
 
 /* Reads the subset of Prometheus text the bridge needs into out (pure; tested on the host). */
 void sources_parse_metrics(const char* text, size_t length, readings* out);
+/* The extended values: one Home Assistant sensor each, on ps5/<id>/details. */
+typedef enum {
+	DETAIL_TEMPERATURE, /* C */
+	DETAIL_LOAD,        /* percent */
+	DETAIL_POWER,       /* W */
+	DETAIL_DATA_TOTAL,  /* MB, counting up since boot */
+	DETAIL_DATA,        /* MB */
+	DETAIL_COUNT
+} detail_kind;
+
+#define DETAILS_MAX 96
+
+typedef struct {
+	char object[40]; /* [a-z0-9_], the key in the state and the entity's object id */
+	char name[64];
+	detail_kind kind;
+	double value;
+} detail;
+
+/* Every SoC temperature sensor, CPU core, power rail, network interface (not loopback), the direct memory and swap
+   pools and the process count, in the order of the text (pure; tested on the host). The count. */
+int sources_parse_details(const char* text, size_t length, detail* out, int cap);
+
 /* Reads ShadowMountPlus' storage status answer into out (pure; tested on the host). */
 void sources_parse_storage(const char* text, storage_status* out);
 /* Asks both services. */
