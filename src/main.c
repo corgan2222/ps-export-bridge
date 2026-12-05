@@ -274,6 +274,22 @@ static bool art_path(const char* id, char* out, size_t cap)
 	return false;
 }
 
+/* The game's art as MQTT sends it (art.c): its size in out, 0 when there is none. */
+static size_t game_art_jpeg(const char* id, unsigned char* out, size_t cap)
+{
+	char path[96];
+	size_t size = 0;
+	FILE* f = id[0] && art_path(id, path, sizeof(path)) ? fopen(path, "rb") : NULL;
+	if (!f) return 0;
+	struct stat st;
+	unsigned char* png =
+		fstat(fileno(f), &st) == 0 && st.st_size > 0 && st.st_size < 32 * 1024 * 1024 ? malloc((size_t)st.st_size) : NULL;
+	if (png && fread(png, 1, (size_t)st.st_size, f) == (size_t)st.st_size) size = art_jpeg(png, (size_t)st.st_size, out, cap);
+	free(png);
+	fclose(f);
+	return size;
+}
+
 static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
                        size_t cap, http_response* out)
 {
@@ -288,6 +304,20 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	}
 	if (strcmp(path, "/api/state") == 0 && strcmp(method, "GET") == 0) {
 		web_state(scratch, cap);
+		return;
+	}
+	if (strncmp(path, "/api/game-art-mqtt/", 19) == 0 && strcmp(method, "GET") == 0) {
+		/* The same picture as Home Assistant gets it, to check the shrinking without a broker. */
+		static unsigned char jpeg[60 * 1024];
+		size_t size = game_art_jpeg(path + 19, jpeg, sizeof(jpeg));
+		out->code = size ? 200 : 404;
+		out->type = size ? "image/jpeg" : "application/json";
+		if (size) {
+			out->data = (const char*)jpeg;
+			out->length = size;
+		} else {
+			snprintf(scratch, cap, "{\"error\":\"no art\"}");
+		}
 		return;
 	}
 	if (strncmp(path, "/api/game-art/", 14) == 0 && strcmp(method, "GET") == 0) {
@@ -669,19 +699,7 @@ static int publish_art(mqtt* m, const readings* r)
 	g_art_due = false;
 	snprintf(g_art_for, sizeof(g_art_for), "%s", id);
 	static unsigned char jpeg[60 * 1024];
-	size_t size = 0;
-	char path[96];
-	FILE* f = id[0] && art_path(id, path, sizeof(path)) ? fopen(path, "rb") : NULL;
-	if (f) {
-		struct stat st;
-		unsigned char* png = fstat(fileno(f), &st) == 0 && st.st_size > 0 && st.st_size < 32 * 1024 * 1024
-		                         ? malloc((size_t)st.st_size)
-		                         : NULL;
-		if (png && fread(png, 1, (size_t)st.st_size, f) == (size_t)st.st_size)
-			size = art_jpeg(png, (size_t)st.st_size, jpeg, sizeof(jpeg));
-		free(png);
-		fclose(f);
-	}
+	size_t size = game_art_jpeg(id, jpeg, sizeof(jpeg));
 	if (size > 0 && mqtt_publish(m, topic("game_art"), jpeg, size, 1) != 0) return -1;
 	return publish_text(m, topic("game_art/available"), size > 0 ? "online" : "offline", 1);
 }

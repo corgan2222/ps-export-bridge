@@ -3,6 +3,7 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -206,7 +207,19 @@ static int open_socket(const char* host, int port, int timeout_ms)
 		setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 		int one = 1;
 		setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
-		if (connect(fd, list->ai_addr, list->ai_addrlen) != 0) {
+		/* A blocking connect ignores the timeouts above and waits about 75 s for a broker that drops the SYN:
+		   connect without blocking and wait for it at most timeout_ms. */
+		int flags = fcntl(fd, F_GETFL, 0);
+		fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+		int rc = connect(fd, list->ai_addr, list->ai_addrlen);
+		if (rc != 0 && errno == EINPROGRESS) {
+			struct pollfd p = { fd, POLLOUT, 0 };
+			int error = 0;
+			socklen_t len = sizeof(error);
+			rc = poll(&p, 1, timeout_ms) == 1 && getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &len) == 0 && error == 0 ? 0 : -1;
+		}
+		fcntl(fd, F_SETFL, flags);
+		if (rc != 0) {
 			close(fd);
 			fd = -1;
 		}
