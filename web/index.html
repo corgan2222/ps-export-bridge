@@ -319,9 +319,10 @@ function renderFpsChart() {
   var h = (hist.fps || []).filter(function (v) { return v != null && !isNaN(v); }), svg = $("fpsChart"), W = 400, H = 70;
   if (h.length < 2) { svg.innerHTML = ""; $("fpsStats").innerHTML = ""; return; }
   var max = Math.max.apply(null, h), min = Math.min.apply(null, h), avg = h.reduce(function (a, b) { return a + b; }, 0) / h.length;
-  var top = Math.max(30, Math.ceil(max / 30) * 30);
+  /* Headroom above the highest value, so a steady frame rate is a line, not a filled block. */
+  var top = Math.max(30, Math.ceil(max * 1.25 / 15) * 15);
   var pts = h.map(function (v, i) { return (i / (h.length - 1) * W).toFixed(1) + "," + (H - 4 - v / top * (H - 10)).toFixed(1); });
-  var grid = [top / 2, top].map(function (g) { var y = (H - 4 - g / top * (H - 10)).toFixed(1); return '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 5"/><text x="' + (W - 4) + '" y="' + (y - 3) + '" text-anchor="end" fill="rgba(231,236,255,.45)" font-size="10">' + g + "</text>"; }).join("");
+  var grid = [Math.round(top / 2), Math.round(max)].map(function (g) { var y = (H - 4 - g / top * (H - 10)).toFixed(1); return '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 5"/><text x="' + (W - 4) + '" y="' + (y - 3) + '" text-anchor="end" fill="rgba(231,236,255,.45)" font-size="10">' + g + "</text>"; }).join("");
   svg.innerHTML = '<defs><linearGradient id="fpsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38e1ff" stop-opacity=".45"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient><linearGradient id="fpsl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38e1ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>' + grid +
     '<polygon fill="url(#fpsg)" points="0,' + H + " " + pts.join(" ") + " " + W + "," + H + '"/><polyline fill="none" stroke="url(#fpsl)" stroke-width="2.2" stroke-linejoin="round" points="' + pts.join(" ") + '"/>';
   $("fpsStats").innerHTML = "<span>min <b class='num'>" + min.toFixed(0) + "</b></span><span>avg <b class='num'>" + avg.toFixed(1) + "</b></span><span>max <b class='num'>" + max.toFixed(0) + "</b></span><span>last " + Math.round(h.length * 3 / 60 * 10) / 10 + " min</span>";
