@@ -204,6 +204,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <label class="f">Username<input type="text" id="user" spellcheck="false" autocomplete="off"></label>
         <label class="f">Password<div class="pw"><input type="password" id="pass" autocomplete="new-password"><button type="button" id="peek">SHOW</button></div></label>
         <label class="f">Publish every <b id="intVal" style="color:var(--text)">10 s</b><input type="range" id="interval" min="5" max="300" step="5" value="10"></label>
+        <div class="switch"><div><b>Extended values</b><small>Off: Live, Now playing, the three temperatures, the CPU as a whole, storage and network. On: also every SoC sensor, CPU core, power rail, interface and memory pool</small></div><input type="checkbox" id="extended"></div>
         <div class="switch"><div><b>Power actions</b><small>Rest mode and power off buttons in Home Assistant</small></div><input type="checkbox" id="power"></div>
         <div class="actions"><button class="primary" id="save" type="submit">Save &amp; connect</button><span class="msg" id="saveMsg"></span></div>
         <div class="status-box" id="statusBox"></div>
@@ -473,6 +474,7 @@ function fillForm(force) {
   $("pass").value = ""; $("pass").placeholder = c.password_set ? "•••••••• stored — leave empty to keep" : "no password";
   $("interval").value = c.interval || 10; $("intVal").textContent = (c.interval || 10) + " s";
   $("power").checked = !!c.power_actions;
+  $("extended").checked = c.detail === "extended";
 }
 
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
@@ -487,14 +489,14 @@ function tick() {
   fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
 }
 
-["host", "port", "user", "pass", "interval", "power"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
+["host", "port", "user", "pass", "interval", "power", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
 $("interval").addEventListener("input", function () { $("intVal").textContent = this.value + " s"; });
 $("peek").addEventListener("click", function () { var p = $("pass"); p.type = p.type === "password" ? "text" : "password"; this.textContent = p.type === "password" ? "SHOW" : "HIDE"; });
 $("filter").addEventListener("input", renderFamilies);
 $("procFilter").addEventListener("input", renderDetails);
 $("cfg").addEventListener("submit", function (e) {
   e.preventDefault();
-  var body = { host: $("host").value.trim(), port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), power_actions: $("power").checked };
+  var body = { host: $("host").value.trim(), port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), power_actions: $("power").checked, detail: $("extended").checked ? "extended" : "basic" };
   if ($("pass").value) body.password = $("pass").value;
   var msg = $("saveMsg"), btn = $("save"); btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
   fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify(body) })

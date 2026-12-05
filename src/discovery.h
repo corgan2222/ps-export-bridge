@@ -9,6 +9,9 @@
  *                               game_select ("Name (TITLEID)"), start/<payload object> (PRESS)
  *   ps5/<id>/payloads           {"payload_x": true|false|null, ...}: whether each boot chain payload runs (retained)
  *   ps5/<id>/event/<object>     trophy, download, game, storage: {"event_type": ..., ...} (not retained)
+ *   ps5/<id>/details            {"temp_soc0": ..., "cpu_core_0": ..., ...}: only with "detail": "extended" (retained)
+ *   ps5/<id>/game_art           the running game's art, a JPEG (retained)
+ *   ps5/<id>/game_art/available online while a game runs and its art was sent, else offline (retained)
  *   homeassistant/<component>/ps5_<id>/<object>/config   discovery (retained) */
 #ifndef DISCOVERY_H
 #define DISCOVERY_H
@@ -42,6 +45,14 @@ bool discovery_payload_message(const chain_payload* p, int kind, const char* id,
                                char* topic, size_t topic_cap, Buf* payload);
 /* {"payload_x": true|false|null, ...}; running[i] is chain_running()'s answer. */
 void discovery_payload_state(const chain_payload* payloads, const int* running, int count, Buf* payload);
+
+/* The extended values (sources_parse_details), on ps5/<id>/details: a diagnostic sensor each. The topic also serves
+   to remove one (an empty retained config). */
+void discovery_detail_topic(const char* object, const char* id, char* topic, size_t topic_cap);
+bool discovery_detail_message(const detail* d, const char* id, const readings* r, const char* version, char* topic,
+                              size_t topic_cap, Buf* payload);
+/* {"temp_soc0": 61.0, ...} */
+void discovery_details_state(const detail* details, int count, Buf* payload);
 
 /* The "Game to start" select: options "Name (TITLEID)" from ShadowMountPlus' list. With no titles the payload stays
    empty, which removes the select. */

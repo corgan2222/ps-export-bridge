@@ -21,6 +21,20 @@ typedef struct {
 static const entity ENTITIES[] = {
 	{ "sensor", "temperature", "Temperature",
 	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temperature"), false, false, false },
+	{ "sensor", "temp_cpu", "CPU temperature",
+	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temp_cpu"), false, false, false },
+	{ "sensor", "temp_soc_max", "SoC temperature (hottest)",
+	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"," VALUE("temp_soc_max"), false, false, false },
+	{ "sensor", "temp_soc_avg", "SoC temperature (average)",
+	  "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\",\"suggested_display_precision\":1," VALUE("temp_soc_avg"), false, false, false },
+	{ "sensor", "cpu_frequency", "CPU clock",
+	  "\"device_class\":\"frequency\",\"unit_of_measurement\":\"MHz\",\"state_class\":\"measurement\"," VALUE("cpu_frequency"), false, false, false },
+	{ "sensor", "net_received", "Network received",
+	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,\"state_class\":\"total_increasing\"," VALUE("net_received"), false, false, false },
+	{ "sensor", "net_sent", "Network sent",
+	  "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,\"state_class\":\"total_increasing\"," VALUE("net_sent"), false, false, false },
+	/* The running game's art, a small JPEG on ps5/<id>/game_art; unavailable while no game runs (main.c). */
+	{ "image", "game_art", "Game art", "\"content_type\":\"image/jpeg\"", false, false, false },
 	{ "sensor", "power", "Power",
 	  "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"," VALUE("power"), false, false, false },
 	{ "sensor", "gpu_power", "GPU power",
@@ -142,12 +156,16 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	const entity* e = &ENTITIES[index];
 	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/%s/ps5_%s/%s/config", e->component, id, e->object);
 	if (e->power && !power_actions) return true; /* an empty retained config removes the entity */
-	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"object_id\":\"ps5_%s\",", e->name, id, e->object,
-	         e->object);
+	/* default_entity_id: object_id is ignored since Home Assistant 2026.4. */
+	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"%s.ps5_%s\",", e->name, id, e->object,
+	         e->component, e->object);
+	const bool image = strcmp(e->component, "image") == 0;
 	if (strcmp(e->component, "sensor") == 0 || strcmp(e->component, "binary_sensor") == 0)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/state\",", id);
 	else if (strcmp(e->component, "event") == 0)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/event/%s\",", id, e->object);
+	else if (image)
+		buf_addf(b, "\"image_topic\":\"ps5/%s/%s\",", id, e->object);
 	else
 		buf_addf(b, "\"command_topic\":\"ps5/%s/command/%s\",", id, e->object);
 	if (strcmp(e->component, "select") == 0) {
@@ -160,6 +178,7 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	} else {
 		buf_addf(b, "\"availability\":[{\"topic\":\"ps5/%s/availability\"}", id);
 		if (e->needs_signal) buf_addf(b, ",{\"topic\":\"ps5/%s/signal\"}", id);
+		if (image) buf_addf(b, ",{\"topic\":\"ps5/%s/%s/available\"}", id, e->object);
 		buf_addf(b, "],\"availability_mode\":\"all\",%s,", e->members);
 	}
 	add_device(b, id, r, version);
@@ -180,7 +199,8 @@ bool discovery_payload_message(const chain_payload* p, int kind, const char* id,
 	const char* prefix = kind == DISCOVERY_PAYLOAD_STATUS ? "" : "start_";
 	buf_addf(b, "{\"name\":\"%s", kind == DISCOVERY_PAYLOAD_STATUS ? "" : "Start ");
 	add_text(b, p->name, false);
-	buf_addf(b, "\",\"unique_id\":\"ps5_%s_%s%s\",\"object_id\":\"ps5_%s%s\",", id, prefix, p->object, prefix, p->object);
+	buf_addf(b, "\",\"unique_id\":\"ps5_%s_%s%s\",\"default_entity_id\":\"%s.ps5_%s%s\",", id, prefix, p->object,
+	         kind == DISCOVERY_PAYLOAD_STATUS ? "binary_sensor" : "button", prefix, p->object);
 	if (kind == DISCOVERY_PAYLOAD_STATUS) {
 		/* null (the process table unread, or no process matches the name) shows as Unknown. */
 		buf_addf(b, "\"state_topic\":\"ps5/%s/payloads\",\"device_class\":\"running\",\"entity_category\":\"diagnostic\","
@@ -205,6 +225,44 @@ void discovery_payload_state(const chain_payload* payloads, const int* running, 
 	buf_addf(b, "}");
 }
 
+void discovery_detail_topic(const char* object, const char* id, char* topic, size_t topic_cap)
+{
+	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/sensor/ps5_%s/%s/config", id, object);
+}
+
+bool discovery_detail_message(const detail* d, const char* id, const readings* r, const char* version, char* topic,
+                              size_t topic_cap, Buf* b)
+{
+	static const char* const MEMBERS[] = {
+		[DETAIL_TEMPERATURE] = "\"device_class\":\"temperature\",\"unit_of_measurement\":\"\xC2\xB0" "C\",\"state_class\":\"measurement\"",
+		[DETAIL_LOAD] = "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:cpu-64-bit\"",
+		[DETAIL_POWER] = "\"device_class\":\"power\",\"unit_of_measurement\":\"W\",\"state_class\":\"measurement\"",
+		[DETAIL_DATA_TOTAL] = "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,"
+		                      "\"state_class\":\"total_increasing\"",
+		[DETAIL_DATA] = "\"device_class\":\"data_size\",\"unit_of_measurement\":\"MB\",\"suggested_display_precision\":0,"
+		                "\"state_class\":\"measurement\"",
+		[DETAIL_COUNT] = "\"state_class\":\"measurement\",\"icon\":\"mdi:format-list-numbered\"",
+	};
+	if ((int)d->kind < 0 || d->kind > DETAIL_COUNT || !d->object[0]) return false;
+	discovery_detail_topic(d->object, id, topic, topic_cap);
+	buf_addf(b, "{\"name\":\"");
+	add_text(b, d->name, false);
+	buf_addf(b, "\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"sensor.ps5_%s\",\"state_topic\":\"ps5/%s/details\","
+	            "\"value_template\":\"{{ value_json.%s }}\",\"entity_category\":\"diagnostic\",%s,"
+	            "\"availability\":[{\"topic\":\"ps5/%s/availability\"}],",
+	         id, d->object, d->object, id, d->object, MEMBERS[d->kind], id);
+	add_device(b, id, r, version);
+	return true;
+}
+
+void discovery_details_state(const detail* details, int count, Buf* b)
+{
+	buf_addf(b, "{");
+	for (int i = 0; i < count; i++)
+		buf_addf(b, "%s\"%s\":%.*f", i ? "," : "", details[i].object, details[i].kind == DETAIL_COUNT ? 0 : 1, details[i].value);
+	buf_addf(b, "}");
+}
+
 /* An option of the game select: "Name (TITLEID)". */
 static void add_game_option(Buf* b, const game_entry* g)
 {
@@ -218,7 +276,7 @@ bool discovery_games_message(const game_entry* games, int count, const char* id,
 {
 	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/select/ps5_%s/game_select/config", id);
 	if (count <= 0) return true; /* no titles: an empty retained config removes the select */
-	buf_addf(b, "{\"name\":\"Game to start\",\"unique_id\":\"ps5_%s_game_select\",\"object_id\":\"ps5_game_select\","
+	buf_addf(b, "{\"name\":\"Game to start\",\"unique_id\":\"ps5_%s_game_select\",\"default_entity_id\":\"select.ps5_game_select\","
 	            "\"command_topic\":\"ps5/%s/command/game_select\",\"optimistic\":true,\"icon\":\"mdi:gamepad-square\",\"options\":[",
 	         id, id);
 	for (int i = 0; i < count; i++) {
@@ -257,6 +315,15 @@ void discovery_state(const readings* r, Buf* b)
 {
 	buf_addf(b, "{");
 	add_reading(b, "temperature", &r->temperature, 0);
+	add_reading(b, "temp_cpu", &r->temp_cpu, 0);
+	add_reading(b, "temp_soc_max", &r->temp_soc_max, 0);
+	add_reading(b, "temp_soc_avg", &r->temp_soc_avg, 1);
+	add_reading(b, "cpu_frequency", &r->cpu_frequency, 0);
+	reading received = r->net_received, sent = r->net_sent;
+	received.value /= 1e6;
+	sent.value /= 1e6;
+	add_reading(b, "net_received", &received, 1);
+	add_reading(b, "net_sent", &sent, 1);
 	add_reading(b, "power", &r->power, 1);
 	add_reading(b, "gpu_power", &r->gpu_power, 1);
 	add_reading(b, "fan", &r->fan, 0);

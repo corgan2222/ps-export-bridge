@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/art.h"
 #include "../src/buf.h"
 #include "../src/chain.h"
 #include "../src/config.h"
@@ -17,6 +18,7 @@
 #include "../src/power.h"
 #include "../src/sources.h"
 #include "../third_party/sqlite/sqlite3.h"
+#include "../third_party/stb/stb_image_write.h"
 
 #include <unistd.h>
 
@@ -111,7 +113,15 @@ static const char METRICS[] =
 	"ps5_network_info{device=\"lo0\",address=\"127.0.0.1\",mac=\"\",mtu=\"16384\"} 1\n"
 	"ps5_network_info{device=\"eth0\",address=\"192.0.2.25\",mac=\"02:00:00:00:00:91\",mtu=\"1500\"} 1\n"
 	"ps5_shadowmount_game_info{title_id=\"PPSA00002\",name=\"Other\",platform=\"ps5\",source_type=\"image\"} 1\n"
-	"ps5_shadowmount_game_info{title_id=\"PPSA00001\",name=\"A \\\"quoted\\\" game\",platform=\"ps5\",source_type=\"folder\"} 1\n";
+	"ps5_shadowmount_game_info{title_id=\"PPSA00001\",name=\"A \\\"quoted\\\" game\",platform=\"ps5\",source_type=\"folder\"} 1\n"
+	"ps5_cpu_frequency_hertz 3500000000\n"
+	"ps5_network_receive_bytes_total{device=\"lo0\"} 999000000\n"
+	"ps5_network_receive_bytes_total{device=\"eth0\"} 2000000\n"
+	"ps5_network_transmit_bytes_total{device=\"eth0\"} 1000000\n"
+	"ps5_network_receive_bytes_total{device=\"wlan0\"} 500000\n"
+	"ps5_direct_memory_bytes 5000000000\n"
+	"ps5_direct_memory_largest_free_bytes 1000000000\n"
+	"ps5_processes 120\n";
 
 static void test_sources(void)
 {
@@ -132,6 +142,25 @@ static void test_sources(void)
 	ok("metrics: model and firmware", strcmp(r.model, "CFI-7121") == 0 && strcmp(r.firmware, "13.60") == 0);
 	ok("metrics: exporter version", strcmp(r.exporter_version, "0.3.0") == 0);
 	ok("metrics: the network address, not loopback", strcmp(r.address, "192.0.2.25") == 0);
+	ok("metrics: CPU and SoC temperatures", r.temp_cpu.value == 51 && r.temp_soc_max.value == 63 && r.temp_soc_avg.value == 60.5);
+	ok("metrics: CPU clock in MHz", r.cpu_frequency.have && r.cpu_frequency.value == 3500.0);
+	ok("metrics: network summed without loopback", r.net_received.value == 2500000.0 && r.net_sent.value == 1000000.0);
+
+	static detail d[DETAILS_MAX];
+	int n = sources_parse_details(METRICS, strlen(METRICS), d, DETAILS_MAX);
+	int found = 0;
+	for (int i = 0; i < n; i++) {
+		found += strcmp(d[i].object, "temp_soc1") == 0 && d[i].value == 58 && d[i].kind == DETAIL_TEMPERATURE;
+		found += strcmp(d[i].object, "cpu_core_1") == 0 && d[i].value == 75.0;
+		found += strcmp(d[i].object, "power_rail_0") == 0 && strcmp(d[i].name, "Power rail 0 (gpu_core)") == 0;
+		found += strcmp(d[i].object, "net_eth0_received") == 0 && d[i].value == 2.0 && d[i].kind == DETAIL_DATA_TOTAL;
+		found += strcmp(d[i].object, "memory_direct_used") == 0 && d[i].value == 4000.0;
+		found += strcmp(d[i].object, "processes") == 0 && d[i].value == 120;
+		found += strncmp(d[i].object, "net_lo", 6) == 0 || strcmp(d[i].object, "temp_cpu") == 0; /* must not be there */
+	}
+	/* soc0, soc1, two cores, two rails, eth0 in and out, wlan0 in, direct memory, processes */
+	ok("details: one per sensor, core, rail and interface", n == 11 && found == 6);
+	ok("details: a short buffer is not overrun", sources_parse_details(METRICS, strlen(METRICS), d, 3) == 3);
 	memset(&r, 0, sizeof(r));
 	const char* odd = "ps5_network_info{device=\"x\",address=\"999.1.1.1\"} 1\n"
 	                  "ps5_network_info{device=\"y\",address=\"10.0.0\"} 1\n";
@@ -188,6 +217,34 @@ static void test_discovery(void)
 	ok("discovery: unique id and state topic", strstr(storage, "\"unique_id\":\"ps5_aabbccddeeff_temperature\"") &&
 	                                               strstr(storage, "\"state_topic\":\"ps5/aabbccddeeff/state\""));
 	ok("discovery: device with the model", strstr(storage, "\"model\":\"CFI-7121\"") != NULL);
+	ok("discovery: default_entity_id, not object_id", strstr(storage, "\"default_entity_id\":\"sensor.ps5_temperature\"") &&
+	                                                     strstr(storage, "object_id") == NULL);
+	for (int i = 0; i < discovery_count(); i++) {
+		buf_init(&b, storage, sizeof(storage));
+		discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+		if (strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/game_art/config") == 0)
+			ok("discovery: the game art image and its availability",
+			   strstr(storage, "\"image_topic\":\"ps5/aabbccddeeff/game_art\"") &&
+			       strstr(storage, "{\"topic\":\"ps5/aabbccddeeff/game_art/available\"}") && !strstr(storage, "command_topic"));
+	}
+	{
+		static detail d[DETAILS_MAX];
+		int n = sources_parse_details(METRICS, strlen(METRICS), d, DETAILS_MAX);
+		int valid = n > 0;
+		for (int i = 0; i < n; i++) {
+			buf_init(&b, storage, sizeof(storage));
+			valid &= discovery_detail_message(&d[i], "aabbccddeeff", &r, "0.1.0", topic, sizeof(topic), &b) && !b.truncated &&
+			         valid_json(storage);
+		}
+		ok("details: every discovery message is a JSON object", valid);
+		buf_init(&b, storage, sizeof(storage));
+		discovery_detail_message(&d[0], "aabbccddeeff", &r, "0.1.0", topic, sizeof(topic), &b);
+		ok("details: topic and state", strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/temp_soc0/config") == 0 &&
+		                                   strstr(storage, "\"state_topic\":\"ps5/aabbccddeeff/details\"") != NULL);
+		buf_init(&b, storage, sizeof(storage));
+		discovery_details_state(d, n, &b);
+		ok("details: the state holds each value", strstr(storage, "\"temp_soc0\":63.0") && strstr(storage, "\"processes\":120}"));
+	}
 
 	/* The power buttons: there with power actions on, an empty (removing) config without; nothing else changes. */
 	int buttons_on = 0, emptied = 0, others_kept = 1;
@@ -233,6 +290,8 @@ static void test_discovery(void)
 	ok("state: values", strstr(storage, "\"power\":220.5") && strstr(storage, "\"gpu_clock\":2150") && strstr(storage, "\"free_space\":179.0") &&
 	                         strstr(storage, "\"free_usb\":439.3") && strstr(storage, "\"free_ext\":null"));
 	ok("state: an absent value is null", strstr(storage, "\"signal\":false") && strstr(storage, "\"game_running\":true"));
+	ok("state: the basic additions", strstr(storage, "\"temp_cpu\":51") && strstr(storage, "\"temp_soc_avg\":60.5") &&
+	                                     strstr(storage, "\"cpu_frequency\":3500") && strstr(storage, "\"net_received\":2.5"));
 	memset(&r, 0, sizeof(r));
 	buf_init(&b, storage, sizeof(storage));
 	discovery_state(&r, &b);
@@ -306,7 +365,7 @@ static void test_config(void)
 	const char* bad[] = {
 		"{\"host\":\"evil host\"}", "{\"host\":\"\"}", "{\"port\":0}", "{\"port\":70000}", "{\"interval\":1}",
 		"{\"password\":\"with \\\"quote\"}", "{\"username\":5}", "[]", "not json",
-		"{\"power_actions\":1}", "{\"power_actions\":\"true\"}",
+		"{\"power_actions\":1}", "{\"power_actions\":\"true\"}", "{\"detail\":\"full\"}", "{\"detail\":true}",
 	};
 	int refused = 1;
 	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
@@ -321,6 +380,9 @@ static void test_config(void)
 	ok("config: power actions switched on", config_parse(power_on, strlen(power_on), &c, error, sizeof(error)) &&
 	                                           c.power_actions && strcmp(c.password, "s3cret!") == 0);
 	ok("config: measurements default to the safe set", c.measure == MEASURE_SAFE);
+	ok("config: basic by default", !c.extended);
+	const char* extended = "{\"detail\":\"extended\"}";
+	ok("config: extended values switched on", config_parse(extended, strlen(extended), &c, error, sizeof(error)) && c.extended);
 	{
 		/* Measurements chosen before a broker is set: the saved file loads again. */
 		config none;
@@ -351,6 +413,7 @@ static void test_config(void)
 	ok("config: the public view hides the password", strstr(text, "s3cret") == NULL && strstr(text, "\"password_set\":true"));
 	ok("config: the public view says whether power actions are on", strstr(text, "\"power_actions\":true") != NULL);
 	ok("config: the public view lists the measurements", strstr(text, "\"measure\":\"info,cpu_load,fps\"") != NULL);
+	ok("config: the public view says the detail", strstr(text, "\"detail\":\"extended\"") != NULL);
 	remove(CONFIG_PATH);
 }
 
@@ -688,6 +751,42 @@ static void test_chain(void)
 	ok("command: a start needs PRESS", cmd("ps5/aabbccddeeff/command/start/payload_x", "go").kind == COMMAND_NONE);
 }
 
+/* ------------------------------------------------------------------- art */
+
+/* In stb_image_write's implementation (stb.o), not in its header. */
+unsigned char* stbi_write_png_to_mem(const unsigned char* pixels, int stride_bytes, int x, int y, int n, int* out_len);
+
+static void test_art(void)
+{
+	/* A 960x540 picture as PNG, as the system keeps a game's art (smaller here, the same shape). */
+	enum { W = 960, H = 540 };
+	static unsigned char pixels[W * H * 3];
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++) {
+			unsigned char* p = &pixels[(y * W + x) * 3];
+			p[0] = (unsigned char)(x * 255 / W);
+			p[1] = (unsigned char)(y * 255 / H);
+			p[2] = (unsigned char)((x ^ y) & 0xff);
+		}
+	int png_len = 0;
+	unsigned char* png = stbi_write_png_to_mem(pixels, W * 3, W, H, 3, &png_len);
+	static unsigned char jpeg[60 * 1024];
+	size_t size = png ? art_jpeg(png, (size_t)png_len, jpeg, sizeof(jpeg)) : 0;
+	ok("art: a JPEG that fits one MQTT message", size > 1000 && size <= sizeof(jpeg) && jpeg[0] == 0xff && jpeg[1] == 0xd8);
+	/* The baseline frame header (FF C0) holds the height, then the width. */
+	int width = 0, height = 0;
+	for (size_t i = 2; i + 9 < size; i++)
+		if (jpeg[i] == 0xff && jpeg[i + 1] == 0xc0) {
+			height = jpeg[i + 5] << 8 | jpeg[i + 6];
+			width = jpeg[i + 7] << 8 | jpeg[i + 8];
+			break;
+		}
+	ok("art: shrunk to 480 wide, aspect kept", width == ART_WIDTH && height == 270);
+	ok("art: too small a buffer gives nothing", png && art_jpeg(png, (size_t)png_len, jpeg, 200) == 0);
+	free(png);
+	ok("art: not a PNG gives nothing", art_jpeg((const unsigned char*)"not a picture", 13, jpeg, sizeof(jpeg)) == 0);
+}
+
 int main(void)
 {
 	test_mqtt();
@@ -698,6 +797,7 @@ int main(void)
 	test_events();
 	test_notifications();
 	test_chain();
+	test_art();
 	printf("\n%s (%d failure%s)\n", g_failures ? "FAIL" : "PASS", g_failures, g_failures == 1 ? "" : "s");
 	return g_failures != 0;
 }

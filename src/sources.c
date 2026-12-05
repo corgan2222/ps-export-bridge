@@ -59,10 +59,45 @@ static void set(reading* r, double v)
 	r->value = v;
 }
 
+/* One line of Prometheus text: name{labels} value. */
+typedef struct {
+	size_t name_len;
+	const char* labels; /* from the opening brace, without the closing one; "" when none */
+	size_t labels_len;
+	double value;
+	bool valid;         /* the value is a number */
+} series;
+
+/* False for a comment or an empty line. */
+static bool parse_series(const char* line, const char* next, series* s)
+{
+	if (*line == '#' || next <= line) return false;
+	const char* p = line;
+	while (p < next && *p != '{' && *p != ' ') p++;
+	s->name_len = (size_t)(p - line);
+	s->labels = "";
+	s->labels_len = 0;
+	if (p < next && *p == '{') {
+		s->labels = p;
+		while (p < next && *p != '}') p++;
+		s->labels_len = (size_t)(p - s->labels);
+		if (p < next) p++;
+	}
+	char number[48];
+	size_t n = (size_t)(next - p);
+	if (n >= sizeof(number)) n = sizeof(number) - 1;
+	memcpy(number, p, n);
+	number[n] = 0;
+	char* stop = NULL;
+	s->value = strtod(number, &stop);
+	s->valid = stop != number;
+	return true;
+}
+
 void sources_parse_metrics(const char* text, size_t length, readings* out)
 {
-	double cpu_sum = 0.0;
-	int cpu_count = 0;
+	double cpu_sum = 0.0, soc_sum = 0.0;
+	int cpu_count = 0, soc_count = 0;
 	const char* end = text + length;
 	/* The game's name sits on another line than its ID, so a second pass finds it. */
 	for (int pass = 0; pass < 2; pass++) {
@@ -70,30 +105,32 @@ void sources_parse_metrics(const char* text, size_t length, readings* out)
 		while (line < end) {
 			const char* next = memchr(line, '\n', (size_t)(end - line));
 			if (next == NULL) next = end;
-			if (*line != '#' && next > line) {
-				const char* p = line;
-				while (p < next && *p != '{' && *p != ' ') p++;
-				size_t name_len = (size_t)(p - line);
-				const char* labels = "";
-				size_t labels_len = 0;
-				if (p < next && *p == '{') {
-					labels = p;
-					while (p < next && *p != '}') p++;
-					labels_len = (size_t)(p - labels);
-					if (p < next) p++;
-				}
-				char number[48];
-				size_t n = (size_t)(next - p);
-				if (n >= sizeof(number)) n = sizeof(number) - 1;
-				memcpy(number, p, n);
-				number[n] = 0;
-				char* stop = NULL;
-				double v = strtod(number, &stop);
-				bool valid = stop != number;
+			series s;
+			if (parse_series(line, next, &s)) {
+				const size_t name_len = s.name_len, labels_len = s.labels_len;
+				const char* labels = s.labels;
+				const double v = s.value;
+				const bool valid = s.valid;
 				char tmp[160];
 				if (pass == 0 && valid) {
 					if (is(line, name_len, "ps5_temperature_celsius")) {
 						if (!out->temperature.have || v > out->temperature.value) set(&out->temperature, v);
+						if (label(labels, labels_len, "sensor", tmp, sizeof(tmp))) {
+							if (strcmp(tmp, "cpu") == 0) {
+								set(&out->temp_cpu, v);
+							} else if (strncmp(tmp, "soc", 3) == 0) {
+								if (!out->temp_soc_max.have || v > out->temp_soc_max.value) set(&out->temp_soc_max, v);
+								soc_sum += v;
+								soc_count++;
+							}
+						}
+					} else if (is(line, name_len, "ps5_cpu_frequency_hertz")) {
+						set(&out->cpu_frequency, v / 1e6);
+					} else if ((is(line, name_len, "ps5_network_receive_bytes_total") ||
+					            is(line, name_len, "ps5_network_transmit_bytes_total")) &&
+					           label(labels, labels_len, "device", tmp, sizeof(tmp)) && strncmp(tmp, "lo", 2) != 0) {
+						reading* total = line[12] == 'r' ? &out->net_received : &out->net_sent;
+						set(total, (total->have ? total->value : 0.0) + v);
 					} else if (is(line, name_len, "ps5_power_watts")) {
 						set(&out->power, v);
 					} else if (is(line, name_len, "ps5_power_rail_watts") && label(labels, labels_len, "rail", tmp, sizeof(tmp)) &&
@@ -140,10 +177,106 @@ void sources_parse_metrics(const char* text, size_t length, readings* out)
 		if (out->game_id[0] == 0) break;
 	}
 	if (cpu_count > 0) set(&out->cpu_load, cpu_sum / cpu_count * 100.0);
+	if (soc_count > 0) set(&out->temp_soc_avg, soc_sum / soc_count);
 	if (!out->game_running) {
 		out->game_id[0] = 0;
 		out->game_name[0] = 0;
 	}
+}
+
+/* A label value as part of an object id: lower case letters, digits, the rest an underscore. */
+static void object_part(const char* text, char* out, size_t cap)
+{
+	size_t j = 0;
+	for (size_t i = 0; text[i] && j + 1 < cap; i++) {
+		char c = text[i];
+		out[j++] = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ? c : (c >= 'A' && c <= 'Z') ? (char)(c + 32) : '_';
+	}
+	out[j] = 0;
+}
+
+static detail* add_detail(detail* out, int cap, int* count, detail_kind kind, double value)
+{
+	if (*count >= cap) return NULL;
+	detail* d = &out[(*count)++];
+	memset(d, 0, sizeof(*d));
+	d->kind = kind;
+	d->value = value;
+	return d;
+}
+
+int sources_parse_details(const char* text, size_t length, detail* out, int cap)
+{
+	int count = 0;
+	reading direct = { 0 }, direct_free = { 0 }, swap = { 0 }, swap_free = { 0 }, processes = { 0 };
+	const char* end = text + length;
+	for (const char* line = text; line < end;) {
+		const char* next = memchr(line, '\n', (size_t)(end - line));
+		if (next == NULL) next = end;
+		series s;
+		if (parse_series(line, next, &s) && s.valid) {
+			char a[64], b[64], part[40];
+			detail* d = NULL;
+			if (is(line, s.name_len, "ps5_temperature_celsius") && label(s.labels, s.labels_len, "sensor", a, sizeof(a)) &&
+			    strncmp(a, "soc", 3) == 0) {
+				object_part(a, part, sizeof(part));
+				if ((d = add_detail(out, cap, &count, DETAIL_TEMPERATURE, s.value))) {
+					snprintf(d->object, sizeof(d->object), "temp_%s", part);
+					snprintf(d->name, sizeof(d->name), "SoC temperature %s", a + 3);
+				}
+			} else if (is(line, s.name_len, "ps5_cpu_usage_ratio") && label(s.labels, s.labels_len, "core", a, sizeof(a))) {
+				object_part(a, part, sizeof(part));
+				if ((d = add_detail(out, cap, &count, DETAIL_LOAD, s.value * 100.0))) {
+					snprintf(d->object, sizeof(d->object), "cpu_core_%s", part);
+					snprintf(d->name, sizeof(d->name), "CPU core %s load", part);
+				}
+			} else if (is(line, s.name_len, "ps5_power_rail_watts") && label(s.labels, s.labels_len, "rail", a, sizeof(a))) {
+				object_part(a, part, sizeof(part));
+				if ((d = add_detail(out, cap, &count, DETAIL_POWER, s.value))) {
+					snprintf(d->object, sizeof(d->object), "power_rail_%s", part);
+					if (label(s.labels, s.labels_len, "name", b, sizeof(b)) && b[0] && !strchr(b, '\\'))
+						snprintf(d->name, sizeof(d->name), "Power rail %s (%s)", part, b);
+					else
+						snprintf(d->name, sizeof(d->name), "Power rail %s", part);
+				}
+			} else if ((is(line, s.name_len, "ps5_network_receive_bytes_total") ||
+			            is(line, s.name_len, "ps5_network_transmit_bytes_total")) &&
+			           label(s.labels, s.labels_len, "device", a, sizeof(a)) && strncmp(a, "lo", 2) != 0) {
+				object_part(a, part, sizeof(part));
+				const bool received = line[12] == 'r';
+				if ((d = add_detail(out, cap, &count, DETAIL_DATA_TOTAL, s.value / 1e6))) {
+					snprintf(d->object, sizeof(d->object), "net_%s_%s", part, received ? "received" : "sent");
+					snprintf(d->name, sizeof(d->name), "Network %s %s", part, received ? "received" : "sent");
+				}
+			} else if (is(line, s.name_len, "ps5_direct_memory_bytes")) {
+				set(&direct, s.value);
+			} else if (is(line, s.name_len, "ps5_direct_memory_largest_free_bytes")) {
+				set(&direct_free, s.value);
+			} else if (is(line, s.name_len, "ps5_swap_size_bytes")) {
+				set(&swap, s.value);
+			} else if (is(line, s.name_len, "ps5_swap_free_bytes")) {
+				set(&swap_free, s.value);
+			} else if (is(line, s.name_len, "ps5_processes")) {
+				set(&processes, s.value);
+			}
+		}
+		line = next + 1;
+	}
+	detail* d;
+	if (direct.have && direct_free.have && (d = add_detail(out, cap, &count, DETAIL_DATA, (direct.value - direct_free.value) / 1e6))) {
+		snprintf(d->object, sizeof(d->object), "memory_direct_used");
+		snprintf(d->name, sizeof(d->name), "Direct memory used");
+	}
+	if (swap.have && swap.value > 0 && swap_free.have &&
+	    (d = add_detail(out, cap, &count, DETAIL_DATA, (swap.value - swap_free.value) / 1e6))) {
+		snprintf(d->object, sizeof(d->object), "swap_used");
+		snprintf(d->name, sizeof(d->name), "Swap used");
+	}
+	if (processes.have && (d = add_detail(out, cap, &count, DETAIL_COUNT, processes.value))) {
+		snprintf(d->object, sizeof(d->object), "processes");
+		snprintf(d->name, sizeof(d->name), "Processes");
+	}
+	return count;
 }
 
 void sources_read(readings* out)

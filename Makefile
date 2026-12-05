@@ -7,7 +7,7 @@ PS5_HOST ?= 192.0.2.25
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-ha
-VERSION := 0.4.0
+VERSION := 0.5.0
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
@@ -16,7 +16,7 @@ endif
 CFLAGS := -Wall -Wextra -O2 -std=c11 -D_DEFAULT_SOURCE -DHA_VERSION='"$(VERSION)"' -Isrc
 LDLIBS := -lkernel_sys -lSceSystemService -lpthread
 SRCS   := src/main.c src/mqtt.c src/config.c src/json.c src/buf.c src/http.c src/sources.c src/discovery.c src/power.c \
-          src/events.c src/notifications.c src/chain.c src/procs.c src/launch.c src/collect.c src/measure.c src/collect/metrics.c src/collect/sensors.c src/collect/cpuload.c src/collect/fps.c src/collect/optional.c           src/collect/shadowmount.c src/collect/http_post.c
+          src/events.c src/notifications.c src/chain.c src/procs.c src/launch.c src/collect.c src/measure.c src/collect/metrics.c src/collect/sensors.c src/collect/cpuload.c src/collect/fps.c src/collect/optional.c           src/collect/shadowmount.c src/collect/http_post.c src/art.c
 HDRS   := $(wildcard src/*.h src/collect/*.h) src/web_index.h
 PYTHON ?= python3
 
@@ -31,6 +31,10 @@ SQLITE_FLAGS := -Os -w -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLI
                 -DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_OMIT_PROGRESS_CALLBACK -DSQLITE_DQS=0
 SQLITE_SRC   := third_party/sqlite/sqlite3.c
 
+# stb_image and stb_image_write (public domain, third_party/stb) shrink the game art for MQTT; their own object too.
+STB_FLAGS := -O2 -w
+STB_SRC   := third_party/stb/stb.c
+
 HOST_CC ?= gcc
 HOST_FLAGS := -Wall -Wextra -O1 -std=c11 -D_DEFAULT_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all
 
@@ -43,23 +47,31 @@ build/sqlite3.o: $(SQLITE_SRC) | require-sdk
 	@mkdir -p build
 	$(CC) $(SQLITE_FLAGS) -c -o $@ $<
 
+build/stb.o: $(STB_SRC) | require-sdk
+	@mkdir -p build
+	$(CC) $(STB_FLAGS) -c -o $@ $<
+
+build/host/stb.o: $(STB_SRC)
+	@mkdir -p build/host
+	$(HOST_CC) $(STB_FLAGS) -c -o $@ $<
+
 build/host/sqlite3.o: $(SQLITE_SRC)
 	@mkdir -p build/host
 	$(HOST_CC) $(SQLITE_FLAGS) -c -o $@ $<
 
-$(TITLE).elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o
-	$(CC) $(CFLAGS) -o $@ $(SRCS) build/sqlite3.o $(LDLIBS)
+$(TITLE).elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o build/stb.o
+	$(CC) $(CFLAGS) -o $@ $(SRCS) build/sqlite3.o build/stb.o $(LDLIBS)
 
 dev: $(TITLE)-dev.elf
 
-$(TITLE)-dev.elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o
-	$(CC) $(CFLAGS) -DHA_DEV -o $@ $(SRCS) build/sqlite3.o $(LDLIBS)
+$(TITLE)-dev.elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o build/stb.o
+	$(CC) $(CFLAGS) -DHA_DEV -o $@ $(SRCS) build/sqlite3.o build/stb.o $(LDLIBS)
 
-test: build/host/sqlite3.o
+test: build/host/sqlite3.o build/host/stb.o
 	@mkdir -p build/config
 	@$(HOST_CC) $(HOST_FLAGS) -DCONFIG_DIRECTORY='"build/config"' -o build/test_homeassistant \
 		tests/test_homeassistant.c src/mqtt.c src/config.c src/json.c src/buf.c src/http.c src/sources.c src/discovery.c \
-		src/events.c src/notifications.c src/chain.c src/measure.c tests/collect_stub.c build/host/sqlite3.o -lm -lpthread
+		src/events.c src/notifications.c src/chain.c src/measure.c src/art.c tests/collect_stub.c build/host/sqlite3.o build/host/stb.o -lm -lpthread
 	@./build/test_homeassistant
 
 clean:
