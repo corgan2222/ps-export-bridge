@@ -30,9 +30,6 @@ int discovery_count(void);
    buttons get an empty payload while power_actions is off: retained, that removes them from Home Assistant. */
 bool discovery_message(int index, const char* id, const readings* r, bool power_actions, const char* version, char* topic,
                        size_t topic_cap, Buf* payload);
-/* Entities earlier versions sent and this one does not: an empty retained config on each topic removes them. */
-int discovery_retired_count(void);
-void discovery_retired_topic(int index, const char* id, char* topic, size_t topic_cap);
 /* The state message. */
 void discovery_state(const readings* r, Buf* payload);
 

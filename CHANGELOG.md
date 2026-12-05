@@ -1,3 +1,8 @@
+## ps5-ha 0.9.0
+
+- Discovery names ps5-ha as its origin, with a link to github.com/corgan2222/ps5-ha.
+- The local API answers with the service name "ps5-ha"; the version marker in the ELF is gone.
+
 ## ps5-ha 0.8.1
 
 - The console's notifications say "ps5-ha" instead of "ps5-homeassistant".
@@ -15,9 +20,8 @@
 
 ## ps5-ha 0.6.0
 
-- ps5-signal is no longer used: the beep before notifications and power actions, the Beep and Blink buttons, the
-  Light colour select and the ps5-signal health entity are gone. Home Assistant gets empty configs for them, so
-  they disappear there too.
+- No beep before notifications and power actions, no Beep and Blink buttons, no Light colour select. Home
+  Assistant gets empty configs for them, so they disappear there too.
 - No network traffic entities: the console keeps no byte counters per interface. The two basic sensors and the
   per-interface extended ones are removed the same way.
 - Game art: every change is sent. Without a game, or for a game without art, a dark placeholder replaces the last
@@ -75,8 +79,8 @@ All notable changes to this project are documented here. The format is based on
 ## [v0.2.0] - 2026-10-19
 
 ### Added
-- Rest mode and Power off buttons, off by default: switched on with `power_actions` in the config. Each beeps (when
-  ps5-signal runs) and shows a notification first, marks the device offline, and uses the system's own services.
+- Rest mode and Power off buttons, off by default: switched on with `power_actions` in the config. Each shows a
+  notification first, marks the device offline, and uses the system's own services.
   Only `PRESS` counts, at most one per 10 seconds.
 - IP address sensor (diagnostic) that keeps its last value while the console sleeps.
 
@@ -89,8 +93,7 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 - MQTT 3.1.1 client (QoS 0, last will, keepalive), reconnecting with backoff and after rest mode.
 - Home Assistant discovery: a "PS5" device with temperature, power, GPU power, fan, CPU load, GPU clock, frame rate,
-  game, uptime and free space from ps5-exporter, and whether ps5-exporter and ps5-signal answer.
+  game, uptime and free space from ps5-exporter, and whether ps5-exporter answers.
 - A notification on the TV from Home Assistant: a beep, then the title, the message and Home Assistant's icon.
-- Beep, blink and the light's colour through ps5-signal.
 - Local API on 127.0.0.1:9160 for the broker settings.
 - A version marker in the ELF file (`PS5HA_VER:0.1.0`).

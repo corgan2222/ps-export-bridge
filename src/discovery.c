@@ -82,21 +82,6 @@ int discovery_count(void)
 	return ENTITY_COUNT;
 }
 
-/* Entities earlier versions sent: ps5-signal's light and beeper, the network totals the console does not count. */
-static const char* const RETIRED[][2] = {
-	{ "binary_sensor", "signal" }, { "button", "beep" },      { "button", "blink" },
-	{ "select", "colour" },        { "sensor", "net_received" }, { "sensor", "net_sent" },
-};
-
-int discovery_retired_count(void)
-{
-	return (int)(sizeof(RETIRED) / sizeof(RETIRED[0]));
-}
-
-void discovery_retired_topic(int index, const char* id, char* topic, size_t topic_cap)
-{
-	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/%s/ps5_%s/%s/config", RETIRED[index][0], id, RETIRED[index][1]);
-}
 
 /* Text between JSON quotes: control characters dropped, quotes and backslashes escaped. A label value from
    Prometheus text arrives escaped already (\" and \\), which is valid JSON as it stands. */
@@ -132,7 +117,7 @@ static void add_device(Buf* b, const char* id, const readings* r, const char* ve
 	add_text(b, r->model[0] ? r->model : "PlayStation 5", true);
 	buf_addf(b, "\",\"sw_version\":\"");
 	add_text(b, r->firmware, true);
-	buf_addf(b, "\"},\"origin\":{\"name\":\"ps5-homeassistant\",\"sw\":\"%s\",\"url\":\"https://github.com/Marice/ps5-homeassistant\"}}",
+	buf_addf(b, "\"},\"origin\":{\"name\":\"ps5-ha\",\"sw\":\"%s\",\"url\":\"https://github.com/corgan2222/ps5-ha\"}}",
 	         version);
 }
 

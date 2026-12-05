@@ -7,7 +7,7 @@ PS5_HOST ?= 192.0.2.25
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-ha
-VERSION := 0.8.1
+VERSION := 0.9.0
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
@@ -26,7 +26,7 @@ src/web_index.h: web/index.html tools/embed.py
 
 # SQLite (public domain, third_party/sqlite) reads the system's notification database. Built once into its own
 # object, without the project's warnings (upstream code, left as it is), optimised for size: -Os takes the ELF from 1.4 to
-# 1.07 MB. No --gc-sections: it drops the version marker Signal Companion reads.
+# 1.07 MB.
 SQLITE_FLAGS := -Os -w -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
                 -DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_OMIT_PROGRESS_CALLBACK -DSQLITE_DQS=0
 SQLITE_SRC   := third_party/sqlite/sqlite3.c

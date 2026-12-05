@@ -214,6 +214,8 @@ static void test_discovery(void)
 	ok("discovery: topic", strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/temperature/config") == 0);
 	ok("discovery: unique id and state topic", strstr(storage, "\"unique_id\":\"ps5_aabbccddeeff_temperature\"") &&
 	                                               strstr(storage, "\"state_topic\":\"ps5/aabbccddeeff/state\""));
+	ok("discovery: origin is ps5-ha", strstr(storage, "\"origin\":{\"name\":\"ps5-ha\"") &&
+	                                     strstr(storage, "\"url\":\"https://github.com/corgan2222/ps5-ha\"") != NULL);
 	ok("discovery: device with the model", strstr(storage, "\"model\":\"CFI-7121\"") != NULL &&
 	                                         strstr(storage, "\"name\":\"PS5\",\"manufacturer\"") != NULL);
 	discovery_set_device_name("Wohnzimmer");
@@ -289,20 +291,6 @@ static void test_discovery(void)
 		events_found += strncmp(topic, "homeassistant/event/", 20) == 0;
 	}
 	ok("discovery: four event entities", events_found == 4);
-	int retired = 0, still_sent = 0;
-	for (int i = 0; i < discovery_retired_count(); i++) {
-		discovery_retired_topic(i, "aabbccddeeff", topic, sizeof(topic));
-		retired += strcmp(topic, "homeassistant/select/ps5_aabbccddeeff/colour/config") == 0 ||
-		           strcmp(topic, "homeassistant/binary_sensor/ps5_aabbccddeeff/signal/config") == 0 ||
-		           strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/net_sent/config") == 0;
-		char sent[192];
-		for (int k = 0; k < discovery_count(); k++) {
-			buf_init(&b, storage, sizeof(storage));
-			discovery_message(k, "aabbccddeeff", &r, true, "0.1.0", sent, sizeof(sent), &b);
-			still_sent += strcmp(sent, topic) == 0;
-		}
-	}
-	ok("discovery: ps5-signal and network entities are removed", retired == 3 && still_sent == 0);
 
 	buf_init(&b, storage, sizeof(storage));
 	discovery_state(&r, &b);
@@ -310,7 +298,7 @@ static void test_discovery(void)
 	ok("state: the IP address", strstr(storage, "\"ip_address\":\"192.0.2.25\"") != NULL);
 	ok("state: values", strstr(storage, "\"power\":220.5") && strstr(storage, "\"gpu_clock\":2150") && strstr(storage, "\"free_space\":179.0") &&
 	                         strstr(storage, "\"free_usb\":439.3") && strstr(storage, "\"free_ext\":null"));
-	ok("state: no ps5-signal", strstr(storage, "signal") == NULL && strstr(storage, "\"game_running\":true"));
+	ok("state: game running", strstr(storage, "\"game_running\":true") != NULL);
 	ok("state: the basic additions", strstr(storage, "\"temp_cpu\":51") && strstr(storage, "\"temp_soc_avg\":60.5") &&
 	                                     strstr(storage, "\"cpu_frequency\":3500") && !strstr(storage, "net_"));
 	memset(&r, 0, sizeof(r));
@@ -689,13 +677,13 @@ static void test_chain(void)
 
 	/* Marice's chain and process names on 23 October 2026 (decision log D14). */
 	const char* list = "nanodns.elf\n!1500\netaHEN-13.60.elf\n!12500\r\nshadowmountplus_1.7beta5.elf # mounts\n!2000\n"
-	                   "ps5-exporter.elf\n!1500\nps5-homeassistant.elf\n@sync\n# ps5-signal-old.elf\n\n"
-	                   "/data/elsewhere/ps5-signal.elf\nps5-exporter.elf\n";
+	                   "ps5-exporter.elf\n!1500\nps5-homeassistant.elf\n@sync\n# ps5-medic-old.elf\n\n"
+	                   "/data/elsewhere/ps5-medic.elf\nps5-exporter.elf\n";
 	chain_payload chain[CHAIN_MAX];
 	int count = chain_parse(list, strlen(list), "/data/ps5_autoloader", chain, CHAIN_MAX);
 	ok("chain: six payloads; sleeps, directives, comments and a repeat skipped", count == 6);
 	ok("chain: relative and absolute paths", strcmp(chain[0].path, "/data/ps5_autoloader/nanodns.elf") == 0 &&
-	                                             strcmp(chain[5].path, "/data/elsewhere/ps5-signal.elf") == 0);
+	                                             strcmp(chain[5].path, "/data/elsewhere/ps5-medic.elf") == 0);
 	ok("chain: a comment after a name", strcmp(chain[2].key, "shadowmountplus") == 0 &&
 	                                        strcmp(chain[2].name, "shadowmountplus_1.7beta5") == 0);
 	ok("chain: object ids", strcmp(chain[3].object, "payload_ps5_exporter") == 0);
@@ -707,7 +695,7 @@ static void test_chain(void)
 	int all = 1;
 	for (int i = 0; i < 5; i++) all &= chain_running(&chain[i], processes, n) == 1;
 	ok("chain: each running payload found by its process", all);
-	ok("chain: ps5-signal not running", chain_running(&chain[5], processes, n) == 0);
+	ok("chain: ps5-medic not running", chain_running(&chain[5], processes, n) == 0);
 	ok("chain: no process table is unknown", chain_running(&chain[0], processes, 0) == -1);
 	static const char lookalike[][20] = { "nanodnsx.elf", "ps5-exporter-dev" };
 	ok("chain: a longer name is another payload", chain_running(&chain[0], lookalike, 2) == 0);
@@ -771,8 +759,8 @@ static void test_chain(void)
 	command c = cmd("ps5/aabbccddeeff/command/game_select", "Minecraft (PPSA17221)");
 	ok("command: select a game", c.kind == COMMAND_SELECT_GAME && strcmp(c.text, "PPSA17221") == 0);
 	ok("command: start the game", cmd("ps5/aabbccddeeff/command/start_game", "PRESS").kind == COMMAND_START_GAME);
-	c = cmd("ps5/aabbccddeeff/command/start/payload_ps5_signal", "PRESS");
-	ok("command: start a payload", c.kind == COMMAND_START_PAYLOAD && strcmp(c.text, "payload_ps5_signal") == 0);
+	c = cmd("ps5/aabbccddeeff/command/start/payload_ps5_medic", "PRESS");
+	ok("command: start a payload", c.kind == COMMAND_START_PAYLOAD && strcmp(c.text, "payload_ps5_medic") == 0);
 	ok("command: a payload object with odd characters", cmd("ps5/aabbccddeeff/command/start/../x", "PRESS").kind == COMMAND_NONE);
 	ok("command: a start needs PRESS", cmd("ps5/aabbccddeeff/command/start/payload_x", "go").kind == COMMAND_NONE);
 }

@@ -55,7 +55,7 @@ function state() {
     console: { model: 'CFI-1216A', firmware: '12.20', id: '5f3a9c21' },
     readings: { temperature: v(/ps5_temperature_celsius\{sensor="apu_hotspot"\} (\S+)/), power: v(/ps5_power_watts (\S+)/), gpu_power: v(/ps5_power_rail_watts\{rail="0",name="gpu_core"\} (\S+)/), fan: v(/ps5_fan_duty_ratio (\S+)/) * 100,
       cpu_load: wobble(55, 10), gpu_clock: 2180, fps: v(/ps5_fps (\S+)/), uptime: v(/ps5_uptime_seconds (\S+)/), free_space: 299, free_ext: 357, free_usb: 74,
-      game: 'Hollow Knight: Silksong', game_id: 'PPSA12544', ip_address: '192.0.2.165', game_running: true, exporter: true, signal: false }
+      game: 'Hollow Knight: Silksong', game_id: 'PPSA12544', ip_address: '192.0.2.165', game_running: true, exporter: true }
   }
 }
 
