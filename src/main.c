@@ -874,6 +874,7 @@ static int session(const config* c)
 	snprintf(client, sizeof(client), "ps5-%s", g_id);
 	snprintf(will, sizeof(will), "ps5/%s/availability", g_id);
 	mqtt_options o = { client, c->username, c->password, will, "offline", 30 };
+	discovery_set_device_name(c->device_name);
 	set_status("connecting", "");
 	int rc = mqtt_connect(&m, c->host, c->port, &o, 5000);
 	if (rc != 0) {

@@ -200,6 +200,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
           <label class="f">Broker host<input type="text" id="host" placeholder="192.168.1.10 or homeassistant.local" spellcheck="false"></label>
           <label class="f">Port<input type="number" id="port" min="1" max="65535" value="1883"></label>
         </div>
+        <label class="f">Device name in Home Assistant<input type="text" id="devname" maxlength="64" placeholder="PS5" spellcheck="false" autocomplete="off"></label>
         <label class="f">Username<input type="text" id="user" spellcheck="false" autocomplete="off"></label>
         <label class="f">Password<div class="pw"><input type="password" id="pass" autocomplete="new-password"><button type="button" id="peek">SHOW</button></div></label>
         <label class="f">Publish every, in a game <b id="intVal" style="color:var(--text)">10 s</b><input type="range" id="interval" min="5" max="300" step="5" value="10"></label>
@@ -466,7 +467,7 @@ function renderMeasures(force) {
 function fillForm(force) {
   if (!state || !state.config || (editing && !force)) return;
   var c = state.config;
-  $("host").value = c.host || ""; $("port").value = c.port || 1883; $("user").value = c.username || "";
+  $("host").value = c.host || ""; $("port").value = c.port || 1883; $("user").value = c.username || ""; $("devname").value = c.device_name || "PS5";
   $("pass").value = ""; $("pass").placeholder = c.password_set ? "•••••••• stored — leave empty to keep" : "no password";
   $("interval").value = c.interval || 10; $("intVal").textContent = (c.interval || 10) + " s";
   $("intervalIdle").value = c.interval_idle || 60; $("idleVal").textContent = (c.interval_idle || 60) + " s";
@@ -486,7 +487,7 @@ function tick() {
   fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
 }
 
-["host", "port", "user", "pass", "interval", "intervalIdle", "power", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
+["host", "devname", "port", "user", "pass", "interval", "intervalIdle", "power", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
 $("interval").addEventListener("input", function () { $("intVal").textContent = this.value + " s"; });
 $("intervalIdle").addEventListener("input", function () { $("idleVal").textContent = this.value + " s"; });
 $("peek").addEventListener("click", function () { var p = $("pass"); p.type = p.type === "password" ? "text" : "password"; this.textContent = p.type === "password" ? "SHOW" : "HIDE"; });
@@ -494,7 +495,7 @@ $("filter").addEventListener("input", renderFamilies);
 $("procFilter").addEventListener("input", renderDetails);
 $("cfg").addEventListener("submit", function (e) {
   e.preventDefault();
-  var body = { host: $("host").value.trim(), port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), interval_idle: Number($("intervalIdle").value), power_actions: $("power").checked, detail: $("extended").checked ? "extended" : "basic" };
+  var body = { host: $("host").value.trim(), device_name: $("devname").value.trim() || "PS5", port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), interval_idle: Number($("intervalIdle").value), power_actions: $("power").checked, detail: $("extended").checked ? "extended" : "basic" };
   if ($("pass").value) body.password = $("pass").value;
   var msg = $("saveMsg"), btn = $("save"); btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
   fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify(body) })
