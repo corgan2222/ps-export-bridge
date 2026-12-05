@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "metrics.h"
+#include "measure.h"
 #include "optional.h"
 
 
@@ -81,6 +82,14 @@ static void* sample(void* unused)
 	memset(idle_tid, 0, sizeof(idle_tid));
 	double last_at = 0.0;
 	for (;; sleep(2)) {
+		/* ps5-ha: switched off, no thread list is read. */
+		if (!measure_on(M_CPU_LOAD)) {
+			last_at = 0.0;
+			pthread_mutex_lock(&g_lock);
+			for (int l = 0; l < LANES; l++) g_have[l] = 0;
+			pthread_mutex_unlock(&g_lock);
+			continue;
+		}
 		int32_t count = MAX_THREADS;
 		int (*get_usage)(void*, int32_t*) = OPTIONAL(int (*)(void*, int32_t*), sceKernelGetCpuUsage);
 		if (!get_usage) return NULL; /* not on this firmware */

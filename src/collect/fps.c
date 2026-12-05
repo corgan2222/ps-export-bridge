@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "metrics.h"
+#include "measure.h"
 
 #define DCE_REQUEST 0x80308217UL
 #define DCE_REQUEST_SIGNED ((unsigned long)0xFFFFFFFF80308217ULL)
@@ -91,6 +92,17 @@ static void* sample(void* unused)
 	uint64_t last = 0;
 	double last_at = 0.0;
 	for (;;) {
+		/* ps5-ha: switched off, the device stays closed and nothing is read. */
+		if (!measure_on(M_FPS)) {
+			if (fd >= 0) close(fd);
+			fd = -1;
+			last_at = 0.0;
+			pthread_mutex_lock(&g_lock);
+			g_fps = -1.0;
+			pthread_mutex_unlock(&g_lock);
+			sleep(1);
+			continue;
+		}
 		if (fd < 0) fd = open("/dev/dce", O_RDWR);
 		uint64_t count = 0;
 		if (fd < 0 || read_count(fd, map, &request, &count) != 0) {

@@ -11,6 +11,7 @@
 #include "../src/discovery.h"
 #include "../src/events.h"
 #include "../src/json.h"
+#include "../src/measure.h"
 #include "../src/mqtt.h"
 #include "../src/notifications.h"
 #include "../src/power.h"
@@ -319,6 +320,19 @@ static void test_config(void)
 	const char* power_on = "{\"power_actions\":true}";
 	ok("config: power actions switched on", config_parse(power_on, strlen(power_on), &c, error, sizeof(error)) &&
 	                                           c.power_actions && strcmp(c.password, "s3cret!") == 0);
+	ok("config: measurements default to the safe set", c.measure == MEASURE_SAFE);
+	const char* measure = "{\"measure\":\"info,fps,cpu_load\"}";
+	ok("config: measurements switched", config_parse(measure, strlen(measure), &c, error, sizeof(error)) &&
+	                                        c.measure == ((1u << M_INFO) | (1u << M_FPS) | (1u << M_CPU_LOAD)));
+	const char* unknown = "{\"measure\":\"info,warp_drive\"}";
+	unsigned before = c.measure;
+	ok("config: an unknown measurement is refused", !config_parse(unknown, strlen(unknown), &c, error, sizeof(error)) &&
+	                                                    c.measure == before);
+	char csv[400];
+	measure_csv(MEASURE_SAFE, csv, sizeof(csv));
+	unsigned back = 0;
+	ok("measure: names and mask round-trip", measure_parse(csv, strlen(csv), &back) && back == MEASURE_SAFE &&
+	                                             strncmp(csv, "info,temperatures,", 18) == 0);
 	ok("config: save", config_save(&c, error, sizeof(error)));
 	config loaded;
 	ok("config: load what was saved", config_load(&loaded, error, sizeof(error)) && memcmp(&loaded, &c, sizeof(c)) == 0);
@@ -326,6 +340,7 @@ static void test_config(void)
 	config_public_json(&c, text, sizeof(text));
 	ok("config: the public view hides the password", strstr(text, "s3cret") == NULL && strstr(text, "\"password_set\":true"));
 	ok("config: the public view says whether power actions are on", strstr(text, "\"power_actions\":true") != NULL);
+	ok("config: the public view lists the measurements", strstr(text, "\"measure\":\"info,cpu_load,fps\"") != NULL);
 	remove(CONFIG_PATH);
 }
 

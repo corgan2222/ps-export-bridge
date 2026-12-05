@@ -25,6 +25,7 @@ typedef struct {
 	char password[129];
 	int interval;
 	bool power_actions;
+	unsigned measure; /* which measurements run (measure.h), default MEASURE_SAFE; "measure": "info,fan,..." */
 } config;
 
 /* Defaults: no host (not configured), port 1883, interval 10, no power actions. */

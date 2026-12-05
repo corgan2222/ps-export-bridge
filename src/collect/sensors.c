@@ -31,6 +31,7 @@
 
 #include "metrics.h"
 #include "optional.h"
+#include "measure.h"
 
 int sceKernelGetBasicProductShape(int* out);
 
@@ -185,9 +186,9 @@ static void lifetime(Buf* b)
 
 void metrics_sensors(Buf* b)
 {
-	fan(b);
-	power(b);
-	clocks(b);
-	device_power(b);
-	lifetime(b);
+	if (measure_on(M_FAN)) fan(b);
+	if (measure_on(M_POWER)) power(b);
+	if (measure_on(M_CLOCKS)) clocks(b);
+	if (measure_on(M_DEVICE_POWER)) device_power(b);
+	if (measure_on(M_LIFETIME)) lifetime(b);
 }

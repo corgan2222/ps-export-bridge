@@ -1,6 +1,7 @@
 #include "config.h"
 
 #include "json.h"
+#include "measure.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -13,6 +14,7 @@ void config_defaults(config* out)
 	memset(out, 0, sizeof(*out));
 	out->port = 1883;
 	out->interval = 10;
+	out->measure = MEASURE_SAFE;
 }
 
 bool config_ready(const config* c)
@@ -89,6 +91,10 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 		if (n->type != JSON_BOOL) return fail(error, error_size, "power_actions: true or false");
 		c.power_actions = n->number != 0;
 	}
+	if ((n = json_member(&doc, root, "measure")) != NULL) {
+		if (n->type != JSON_STRING || !measure_parse(n->text, n->length, &c.measure))
+			return fail(error, error_size, "measure: names of measurements, comma-separated");
+	}
 	*out = c;
 	return true;
 }
@@ -126,7 +132,8 @@ static void json_string(char* out, size_t cap, const char* text)
 
 bool config_save(const config* c, char* error, size_t error_size)
 {
-	char host[300], user[150], pass[280];
+	char host[300], user[150], pass[280], measure[400];
+	measure_csv(c->measure, measure, sizeof(measure));
 	json_string(host, sizeof(host), c->host);
 	json_string(user, sizeof(user), c->username);
 	json_string(pass, sizeof(pass), c->password);
@@ -136,8 +143,8 @@ bool config_save(const config* c, char* error, size_t error_size)
 	if (f == NULL) return fail(error, error_size, "config.json can't be written");
 	int written = fprintf(f,
 	                      "{\n  \"host\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n"
-	                      "  \"power_actions\": %s\n}\n",
-	                      host, c->port, user, pass, c->interval, c->power_actions ? "true" : "false");
+	                      "  \"power_actions\": %s,\n  \"measure\": \"%s\"\n}\n",
+	                      host, c->port, user, pass, c->interval, c->power_actions ? "true" : "false", measure);
 	int closed = fclose(f);
 	if (written < 0 || closed != 0 || rename(temporary, CONFIG_PATH) != 0) {
 		unlink(temporary);
@@ -149,9 +156,11 @@ bool config_save(const config* c, char* error, size_t error_size)
 
 void config_public_json(const config* c, char* out, size_t cap)
 {
-	char host[300], user[150];
+	char host[300], user[150], measure[400];
 	json_string(host, sizeof(host), c->host);
 	json_string(user, sizeof(user), c->username);
-	snprintf(out, cap, "{\"host\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"power_actions\":%s}",
-	         host, c->port, user, c->password[0] ? "true" : "false", c->interval, c->power_actions ? "true" : "false");
+	measure_csv(c->measure, measure, sizeof(measure));
+	snprintf(out, cap, "{\"host\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"power_actions\":%s,"
+	                   "\"measure\":\"%s\"}",
+	         host, c->port, user, c->password[0] ? "true" : "false", c->interval, c->power_actions ? "true" : "false", measure);
 }

@@ -24,6 +24,7 @@
 #include <ps5/kernel.h>
 
 #include "optional.h"
+#include "measure.h"
 
 /* libkernel exports used by the SDK's hwinfo sample. */
 int sceKernelGetCpuTemperature(int* celsius);
@@ -157,14 +158,14 @@ static void memory(Buf* b)
 	const uint64_t page = 16384;
 	int ok = 0;
 	uint64_t total = 0, avail = 0;
-	if (sysctl_u64("vm.swap_total", &total) == 0 && sysctl_u64("vm.swap_avail", &avail) == 0 && total > 0 && avail * page <= total) {
+	if (measure_on(M_MEMORY) && sysctl_u64("vm.swap_total", &total) == 0 && sysctl_u64("vm.swap_avail", &avail) == 0 && total > 0 && avail * page <= total) {
 		buf_addf(b, "# HELP ps5_swap_size_bytes Swap size.\n# TYPE ps5_swap_size_bytes gauge\nps5_swap_size_bytes %llu\n", (unsigned long long)total);
 		buf_addf(b, "# HELP ps5_swap_free_bytes Free swap.\n# TYPE ps5_swap_free_bytes gauge\nps5_swap_free_bytes %llu\n", (unsigned long long)(avail * page));
 		ok = 1;
 	}
 	uint64_t wired0 = 0, wired10 = 0;
-	int have0 = sysctl_u64("vm.stats.vm0.v_wire_count", &wired0) == 0;
-	int have10 = sysctl_u64("vm.stats.vm10.v_wire_count", &wired10) == 0;
+	int have0 = measure_on(M_MEMORY) && sysctl_u64("vm.stats.vm0.v_wire_count", &wired0) == 0;
+	int have10 = measure_on(M_MEMORY) && sysctl_u64("vm.stats.vm10.v_wire_count", &wired10) == 0;
 	if (have0 || have10) {
 		buf_addf(b, "# HELP ps5_memory_wired_bytes Wired memory per VM (0 is the system).\n# TYPE ps5_memory_wired_bytes gauge\n");
 		if (have0) buf_addf(b, "ps5_memory_wired_bytes{vm=\"0\"} %llu\n", (unsigned long long)(wired0 * page));
@@ -172,7 +173,7 @@ static void memory(Buf* b)
 		ok = 1;
 	}
 	int cpu_total = -1, cpu_free = -1, gpu_total = -1, gpu_free = -1;
-	int (*tables)(int, int, int*, int*) = OPTIONAL(int (*)(int, int, int*, int*), get_page_table_stats);
+	int (*tables)(int, int, int*, int*) = measure_on(M_PAGE_TABLES) ? OPTIONAL(int (*)(int, int, int*, int*), get_page_table_stats) : NULL;
 	int have_cpu = tables && tables(0, 1, &cpu_total, &cpu_free) == 0 && cpu_total > 0 && cpu_free >= 0 && cpu_free <= cpu_total;
 	int have_gpu = tables && tables(0, 2, &gpu_total, &gpu_free) == 0 && gpu_total > 0 && gpu_free >= 0 && gpu_free <= gpu_total;
 	if (have_cpu || have_gpu) {
@@ -437,16 +438,19 @@ static void info(Buf* b)
 
 void metrics_system(Buf* b)
 {
-	info(b);
-	temperatures(b);
-	cpu_frequency(b);
-	uptime(b);
-	direct_memory(b);
-	memory(b);
-	filesystems(b);
-	network(b);
-	network_info(b);
-	processes(b);
+	/* ps5-ha: every collector can be switched off (measure.h). */
+	if (measure_on(M_INFO)) info(b);
+	if (measure_on(M_TEMPERATURES)) temperatures(b);
+	if (measure_on(M_CPU_FREQUENCY)) cpu_frequency(b);
+	if (measure_on(M_UPTIME)) uptime(b);
+	if (measure_on(M_DIRECT_MEMORY)) direct_memory(b);
+	if (measure_on(M_MEMORY) || measure_on(M_PAGE_TABLES)) memory(b);
+	if (measure_on(M_FILESYSTEMS)) filesystems(b);
+	if (measure_on(M_NETWORK)) {
+		network(b);
+		network_info(b);
+	}
+	if (measure_on(M_PROCESSES)) processes(b);
 }
 
 void metrics_self(Buf* b, unsigned long scrapes, const char* version)

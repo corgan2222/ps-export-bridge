@@ -136,6 +136,12 @@ button.primary:hover{filter:brightness(1.1)}button.primary:active{transform:scal
 .lbl{display:inline-block;margin:2px 4px 2px 0;padding:2px 7px;border-radius:7px;background:rgba(139,92,246,.14);color:#cdbdff;font-size:11px}
 .lbl b{color:#fff;font-weight:600}
 .empty{color:var(--faint);text-align:center;padding:30px}
+.warnbox{margin:0 0 14px;padding:12px 14px;border-radius:13px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);color:#fde68a;font-size:13px}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:1100px){.mgrid{grid-template-columns:1fr}}
+.mgroup h3{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.mgroup.safe h3{color:var(--green)}.mgroup.caution h3{color:var(--amber)}.mgroup.risky h3{color:var(--red)}
+.mgroup .switch{margin-bottom:8px}
 footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 .fade{animation:fade .5s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}}
 </style>
@@ -188,6 +194,15 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <div class="status-box" id="statusBox"></div>
       </form>
     </div>
+  </div>
+
+  <div class="card section fade">
+    <h2>Measurements <small>what the payload reads on the console</small></h2>
+    <p class="warnbox">These measurements come from ps5-exporter, which was only checked on a PS5 Pro with firmware 13.60. On other consoles a
+      call can crash the kernel, and the console turns itself off. Switch on one at a time, not while you play, and leave it off if the console
+      turns off.</p>
+    <div class="mgrid" id="measure"></div>
+    <div class="actions" style="margin-top:14px"><button class="primary" id="saveMeasure" type="button">Apply measurements</button><span class="msg" id="measureMsg"></span></div>
   </div>
 
   <div class="card section fade">
@@ -380,6 +395,22 @@ function renderFamilies() {
   Array.prototype.forEach.call(document.querySelectorAll(".family"), function (d) { d.addEventListener("toggle", function () { openFamilies[d.getAttribute("data-n")] = d.open; }); });
 }
 
+var MEASURES = [
+  ["safe", "Basic", [["info", "Model and firmware"], ["temperatures", "CPU and SoC temperatures"], ["cpu_frequency", "CPU frequency"], ["uptime", "Uptime"], ["direct_memory", "Direct memory pool"], ["memory", "Swap and wired memory"], ["filesystems", "Free space per drive"], ["network", "Network traffic and addresses"], ["shadowmount", "Games from ShadowMountPlus"]]],
+  ["caution", "Untested on this console", [["processes", "Process list (memory, CPU time)"], ["page_tables", "Page table counters"], ["fan", "Fan duty"], ["power", "Power rails"], ["clocks", "GPU and core clocks"]]],
+  ["risky", "Risky: hardware controller and drivers", [["cpu_load", "CPU load (reads every thread, every 2 s)"], ["fps", "Frame rate (display driver, every second)"], ["device_power", "USB and disc drive power (ICC)"], ["lifetime", "Power-on time and cycles (ICC)"]]]
+];
+var measureDirty = false;
+function renderMeasures(force) {
+  if (!state || !state.config || (measureDirty && !force)) return;
+  var on = {}; String(state.config.measure || "").split(",").forEach(function (n) { if (n) on[n] = true; });
+  $("measure").innerHTML = MEASURES.map(function (g) {
+    return '<div class="mgroup ' + g[0] + '"><h3>' + g[1] + "</h3>" + g[2].map(function (m) {
+      return '<div class="switch"><div><b>' + esc(m[1]) + '</b><small class="mono">' + m[0] + '</small></div><input type="checkbox" data-m="' + m[0] + '"' + (on[m[0]] ? " checked" : "") + "></div>";
+    }).join("") + "</div>";
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#measure input"), function (i) { i.addEventListener("change", function () { measureDirty = true; }); });
+}
 function fillForm(force) {
   if (!state || !state.config || (editing && !force)) return;
   var c = state.config;
@@ -396,7 +427,7 @@ function tick() {
     state = s; var r = s.readings || {};
     push("temperature", r.temperature); push("power", r.power); push("cpu", r.cpu_load); push("fan", r.fan); push("gpu", r.gpu_clock); push("gpupw", r.gpu_power);
     renderHeader(); renderTiles();
-    if (firstState) { fillForm(true); firstState = false; }
+    if (firstState) { fillForm(true); renderMeasures(true); firstState = false; }
   }).catch(function () { var p = $("mqttPill"); p.className = "pill bad"; $("mqttText").textContent = "console not reachable"; });
   fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
 }
@@ -418,6 +449,17 @@ $("cfg").addEventListener("submit", function (e) {
       msg.className = "msg ok"; msg.textContent = "Saved — connecting…"; editing = false;
       if (state) state.config = x.j; fillForm(true); setTimeout(tick, 1500);
     })
+    .catch(function (err) { msg.className = "msg bad"; msg.textContent = err.message; })
+    .then(function () { btn.disabled = false; });
+});
+$("saveMeasure").addEventListener("click", function () {
+  var list = Array.prototype.filter.call(document.querySelectorAll("#measure input"), function (i) { return i.checked; }).map(function (i) { return i.getAttribute("data-m"); });
+  var risky = list.filter(function (n) { return ["cpu_load", "fps", "device_power", "lifetime"].indexOf(n) >= 0; });
+  if (risky.length && !confirm("Switch on " + risky.join(", ") + "?\n\nThis may turn the console off. Do not do this while a game runs with unsaved progress.")) return;
+  var msg = $("measureMsg"), btn = this; btn.disabled = true; msg.className = "msg"; msg.textContent = "Applying…";
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ measure: list.join(",") }) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) { if (!x.ok) throw new Error(x.j.error || "not applied"); msg.className = "msg ok"; msg.textContent = "Applied"; measureDirty = false; if (state) state.config = x.j; renderMeasures(true); setTimeout(tick, 1500); })
     .catch(function (err) { msg.className = "msg bad"; msg.textContent = err.message; })
     .then(function () { btn.disabled = false; });
 });

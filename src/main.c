@@ -33,6 +33,7 @@
 #include "procs.h"
 #include "sources.h"
 #include "collect.h"
+#include "measure.h"
 #include "web_index.h"
 
 #ifndef HA_VERSION
@@ -173,6 +174,7 @@ static int handle(const char* method, const char* path, const char* request_body
 		          config_save(&next, error, sizeof(error));
 		if (ok) {
 			g_config = next;
+			measure_set(g_config.measure);
 			g_reconfigured = 1;
 			config_public_json(&g_config, body, cap);
 		}
@@ -813,6 +815,7 @@ int main(void)
 		set_status("not configured", error);
 		config_defaults(&g_config);
 	}
+	measure_set(g_config.measure);
 	collect_start();
 	pthread_t api, web;
 	pthread_create(&api, NULL, serve_api, NULL);

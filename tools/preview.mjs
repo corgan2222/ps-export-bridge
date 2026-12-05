@@ -4,7 +4,7 @@ import http from 'node:http'
 import { readFileSync } from 'node:fs'
 
 const port = Number(process.argv[2] || 9161)
-const config = { host: '192.0.2.30', port: 1883, username: 'ps5', password_set: true, interval: 10, power_actions: false }
+const config = { host: '192.0.2.30', port: 1883, username: 'ps5', password_set: true, interval: 10, power_actions: false, measure: 'info,temperatures,cpu_frequency,uptime,direct_memory,memory,filesystems,network,shadowmount' }
 let rx = 8.2e9, tx = 1.1e9, t0 = Date.now()
 const wobble = (base, spread) => base + (Math.random() - 0.5) * spread
 

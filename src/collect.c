@@ -11,6 +11,7 @@
 #include "collect/metrics.h"
 #include "collect/sensors.h"
 #include "collect/shadowmount.h"
+#include "measure.h"
 
 #define COLLECT_CAP (256 * 1024)
 
@@ -34,10 +35,15 @@ void collect_start(void)
 }
 
 /* One measurement, as ps5-exporter's /metrics does it: every group, then the timing and self metrics. */
+static void shadowmount(Buf* b)
+{
+	if (measure_on(M_SHADOWMOUNT)) metrics_shadowmount(b);
+}
+
 static int measure(void)
 {
 	static const char* const groups[] = { "system", "sensors", "cpu_load", "fps", "shadowmount" };
-	void (*const collect[])(Buf*) = { metrics_system, metrics_sensors, metrics_cpuload, metrics_fps, metrics_shadowmount };
+	void (*const collect[])(Buf*) = { metrics_system, metrics_sensors, metrics_cpuload, metrics_fps, shadowmount };
 	Buf b;
 	buf_init(&b, g_text, sizeof(g_text));
 	double took[5], total = 0.0;
