@@ -312,6 +312,8 @@ function renderHeader() {
   $("statusBox").innerHTML = box.map(function (x) { return "<div><span>" + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("");
 }
 
+function off(name) { return !!(state && state.config && String(state.config.measure || "").split(",").indexOf(name) < 0); }
+var OFF = '<div class="empty">Switched off under Measurements</div>';
 function renderDetails() {
   var temps = (metrics.ps5_temperature_celsius || []).slice().sort(function (a, b) { return b.value - a.value; });
   $("temps").innerHTML = temps.length ? temps.map(function (t) {
@@ -319,7 +321,7 @@ function renderDetails() {
   }).join("") : '<div class="empty">No temperature sensors</div>';
 
   var cores = (metrics.ps5_cpu_usage_ratio || []).slice().sort(function (a, b) { return a.labels.core - b.labels.core; });
-  $("cores").innerHTML = cores.map(function (c) { var p = c.value * 100; return '<div class="core" title="Core ' + esc(c.labels.core) + '"><i style="height:' + p.toFixed(0) + '%"></i><span class="num">' + p.toFixed(0) + "%</span></div>"; }).join("") || '<div class="empty" style="grid-column:1/-1">CPU load appears after a few seconds</div>';
+  $("cores").innerHTML = cores.map(function (c) { var p = c.value * 100; return '<div class="core" title="Core ' + esc(c.labels.core) + '"><i style="height:' + p.toFixed(0) + '%"></i><span class="num">' + p.toFixed(0) + "%</span></div>"; }).join("") || (off("cpu_load") ? '<div class="empty" style="grid-column:1/-1">Switched off under Measurements</div>' : '<div class="empty" style="grid-column:1/-1">CPU load appears after a few seconds</div>');
   var f = one("ps5_cpu_frequency_hertz");
   $("cpuSub").textContent = cores.length + " logical cores" + (f ? " · " + fmtValue("x_hertz", f.value) : "");
 
@@ -328,7 +330,7 @@ function renderDetails() {
   $("rails").innerHTML = rails.map(function (r) {
     var label = r.labels.name || r.labels.rail || "rail";
     return '<div class="bar"><span class="name">' + esc(label) + '</span><div class="track"><div class="fill" style="width:' + (r.value / maxRail * 100).toFixed(0) + '%;background:linear-gradient(90deg,#fbbf24,#f472b6)"></div></div><span class="v num">' + r.value.toFixed(2) + " W</span></div>";
-  }).join("") || '<div class="empty">No power rails</div>';
+  }).join("") || (off("power") ? OFF : '<div class="empty">No power rails</div>');
   var tot = one("ps5_power_watts"); $("powerSub").textContent = tot ? "total " + tot.value.toFixed(1) + " W" : "";
 
   var sizes = metrics.ps5_filesystem_size_bytes || [], disks = [];
@@ -372,7 +374,7 @@ function renderDetails() {
     return { n: n, mem: r.value, inst: inst ? inst.value : null, cpu: cpu ? cpu.value : null };
   }).filter(function (p) { return !q || String(p.n).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return b.mem - a.mem; });
   var count = one("ps5_processes"); $("procSub").textContent = (count ? count.value + " processes · " : "") + "sorted by memory";
-  $("procs").innerHTML = procs.slice(0, 200).map(function (p) { return '<tr><td class="mono">' + esc(p.n) + '</td><td class="r num">' + fmtNum(p.inst) + '</td><td class="r num">' + fmtBytes(p.mem) + '</td><td class="r num">' + (p.cpu == null ? "–" : fmtValue("x_seconds", p.cpu)) + "</td></tr>"; }).join("") || '<tr><td colspan="4" class="empty">No processes</td></tr>';
+  $("procs").innerHTML = procs.slice(0, 200).map(function (p) { return '<tr><td class="mono">' + esc(p.n) + '</td><td class="r num">' + fmtNum(p.inst) + '</td><td class="r num">' + fmtBytes(p.mem) + '</td><td class="r num">' + (p.cpu == null ? "–" : fmtValue("x_seconds", p.cpu)) + "</td></tr>"; }).join("") || '<tr><td colspan="4" class="empty">' + (off("processes") ? "Switched off under Measurements" : "No processes") + "</td></tr>";
 }
 
 function renderFamilies() {
