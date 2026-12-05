@@ -208,7 +208,7 @@ For a console with id `<id>` (its MAC address without colons):
 | Topic | |
 | --- | --- |
 | `ps5/<id>/availability` | `online` / `offline`, retained; `offline` is also the last will |
-| `ps5/<id>/state` | one JSON object with every value, every 10 seconds (5-300, `interval` in the config) |
+| `ps5/<id>/state` | one JSON object with every value: every 10 seconds in a game (5-300, `interval`), every 60 seconds without one (5-600, `interval_idle`); a game starting or stopping is sent within 5 seconds |
 | `ps5/<id>/command/notify` | `{"title": ..., "message": ...}` or plain text |
 | `ps5/<id>/command/rest`, `/power_off` | `PRESS`; only while power actions are on |
 | `ps5/<id>/event/trophy`, `/download`, `/game`, `/storage` | `{"event_type": ..., ...}`, not retained |

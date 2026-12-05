@@ -858,6 +858,14 @@ static void on_message(const char* t, size_t t_len, const unsigned char* payload
 	run(&c, (const session_context*)context);
 }
 
+#define GAME_CHECK_MS 5000 /* how often the session looks whether a game started or stopped */
+
+/* Seconds to the next state message: faster while a game runs. */
+static int publish_interval(const config* c, const readings* r)
+{
+	return r->game_running ? c->interval : c->interval_idle;
+}
+
 /* One connection: until it drops, the config changes, or the console slept. Returns 0 when it was used. */
 static int session(const config* c)
 {
@@ -899,7 +907,8 @@ static int session(const config* c)
 		greeted = 1;
 		notify("ps5-homeassistant: connected to Home Assistant");
 	}
-	long long next = now_ms() + (long long)c->interval * 1000;
+	long long next = now_ms() + (long long)publish_interval(c, &r) * 1000;
+	long long next_check = now_ms() + GAME_CHECK_MS;
 	long long next_events = now_ms();
 	long long next_games = now_ms();
 	time_t wall = time(NULL);
@@ -914,13 +923,20 @@ static int session(const config* c)
 			g_rediscover = 0;
 			if (publish_all_discovery(&m, &r, c) != 0) break;
 		}
+		if (now_ms() >= next_check) {
+			/* A game started or stopped: send at once, not at the end of the slower idle interval. */
+			static readings check;
+			sources_read(&check);
+			if (check.game_running != r.game_running || strcmp(check.game_id, r.game_id) != 0) next = 0;
+			next_check = now_ms() + GAME_CHECK_MS;
+		}
 		if (now_ms() >= next) {
 			sources_read(&r);
 			if (publish_state(&m, &r) != 0 || reading_events(&m, &r) != 0 || publish_art(&m, &r) != 0) break;
 			if (c->extended && publish_details(&m, &r) != 0) break;
 			if (load_chain() && publish_chain_discovery(&m, &r) != 0) break;
 			if (publish_chain_state(&m) != 0) break;
-			next = now_ms() + (long long)c->interval * 1000;
+			next = now_ms() + (long long)publish_interval(c, &r) * 1000;
 		}
 		if (g_games_due || now_ms() >= next_games) {
 			g_games_due = 0;

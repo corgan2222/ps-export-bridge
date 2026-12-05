@@ -362,6 +362,7 @@ static void test_config(void)
 	char error[128];
 	config_defaults(&c);
 	ok("config: defaults are not ready", !config_ready(&c) && c.port == 1883 && c.interval == 10 && !c.power_actions);
+	ok("config: 60 s between messages without a game", c.interval_idle == 60);
 	const char* good = "{\"host\":\"192.168.1.10\",\"username\":\"ps5\",\"password\":\"s3cret!\",\"interval\":15}";
 	ok("config: a valid config", config_parse(good, strlen(good), &c, error, sizeof(error)) && config_ready(&c) &&
 	                                 c.interval == 15 && strcmp(c.password, "s3cret!") == 0);
@@ -370,7 +371,7 @@ static void test_config(void)
 	   config_parse(no_password, strlen(no_password), &c, error, sizeof(error)) && strcmp(c.password, "s3cret!") == 0 &&
 	       strcmp(c.host, "homeassistant.local") == 0);
 	const char* bad[] = {
-		"{\"host\":\"evil host\"}", "{\"host\":\"\"}", "{\"port\":0}", "{\"port\":70000}", "{\"interval\":1}",
+		"{\"host\":\"evil host\"}", "{\"host\":\"\"}", "{\"port\":0}", "{\"port\":70000}", "{\"interval\":1}", "{\"interval_idle\":601}", "{\"interval_idle\":\"60\"}",
 		"{\"password\":\"with \\\"quote\"}", "{\"username\":5}", "[]", "not json",
 		"{\"power_actions\":1}", "{\"power_actions\":\"true\"}", "{\"detail\":\"full\"}", "{\"detail\":true}",
 	};
@@ -388,6 +389,9 @@ static void test_config(void)
 	                                           c.power_actions && strcmp(c.password, "s3cret!") == 0);
 	ok("config: measurements default to the safe set", c.measure == MEASURE_SAFE);
 	ok("config: basic by default", !c.extended);
+	const char* idle = "{\"interval_idle\":120}";
+	ok("config: the rate without a game", config_parse(idle, strlen(idle), &c, error, sizeof(error)) &&
+	                                          c.interval_idle == 120 && c.interval == 15);
 	const char* extended = "{\"detail\":\"extended\"}";
 	ok("config: extended values switched on", config_parse(extended, strlen(extended), &c, error, sizeof(error)) && c.extended);
 	{
@@ -421,6 +425,7 @@ static void test_config(void)
 	ok("config: the public view says whether power actions are on", strstr(text, "\"power_actions\":true") != NULL);
 	ok("config: the public view lists the measurements", strstr(text, "\"measure\":\"info,cpu_load,fps\"") != NULL);
 	ok("config: the public view says the detail", strstr(text, "\"detail\":\"extended\"") != NULL);
+	ok("config: the public view has both rates", strstr(text, "\"interval\":15,\"interval_idle\":120") != NULL);
 	remove(CONFIG_PATH);
 }
 
