@@ -1,3 +1,7 @@
+## ps5-ha 0.8.1
+
+- The console's notifications say "ps5-ha" instead of "ps5-homeassistant".
+
 ## ps5-ha 0.8.0
 
 - Device name in Home Assistant as a field on the web page (`device_name`, default `PS5`). Entity IDs stay as they
