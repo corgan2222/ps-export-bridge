@@ -271,6 +271,30 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		web_state(scratch, cap);
 		return;
 	}
+	if (strncmp(path, "/api/game-art/", 14) == 0 && strcmp(method, "GET") == 0) {
+		/* The game's background art (else its icon) from the system's copy of its metadata. Only a title ID
+		   (letters and digits) is accepted, so nothing else can be read. */
+		const char* id = path + 14;
+		size_t n = strlen(id);
+		bool valid = n >= 4 && n <= 12;
+		for (size_t i = 0; valid && i < n; i++) valid = (id[i] >= 'A' && id[i] <= 'Z') || (id[i] >= '0' && id[i] <= '9');
+		static const char* const candidates[] = { "/user/appmeta/%s/pic1.png", "/user/appmeta/%s/pic0.png",
+			"/user/app/%s/sce_sys/pic1.png", "/user/app/%s/sce_sys/pic0.png", "/user/appmeta/%s/icon0.png" };
+		static char art[96];
+		out->code = 404;
+		snprintf(scratch, cap, "{\"error\":\"no art\"}");
+		for (size_t i = 0; valid && i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+			struct stat st;
+			snprintf(art, sizeof(art), candidates[i], id);
+			if (stat(art, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
+				out->code = 200;
+				out->type = "image/png";
+				out->file = art;
+				break;
+			}
+		}
+		return;
+	}
 	if (strcmp(path, "/metrics") == 0 && strcmp(method, "GET") == 0) {
 		/* Prometheus text, as ps5-exporter serves it: the web page lists every value from here. */
 		out->type = "text/plain; version=0.0.4; charset=utf-8";

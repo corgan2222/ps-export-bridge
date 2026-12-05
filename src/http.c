@@ -12,7 +12,9 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
+#include <fcntl.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -310,7 +312,7 @@ int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile i
 		failures = 0;
 		set_timeout(fd, SOCKET_TIMEOUT_MS);
 		char* request_body = NULL;
-		http_response r = { 400, "application/json", scratch, 0 };
+		http_response r = { 400, "application/json", scratch, 0, NULL };
 		int code = read_request(fd, req, sizeof(req), &request_body);
 		char method[8] = { 0 }, path[160] = { 0 };
 		if (code != 0 || sscanf(req, "%7s %159s", method, path) != 2) {
@@ -322,14 +324,39 @@ int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile i
 			scratch[0] = 0;
 			handler(method, path, req, request_body, scratch, sizeof(scratch), &r);
 		}
-		if (r.data == scratch) r.length = strlen(scratch);
+		int file = -1;
+		struct stat st;
+		if (r.file) {
+			file = open(r.file, O_RDONLY);
+			if (file < 0 || fstat(file, &st) != 0 || !S_ISREG(st.st_mode)) {
+				if (file >= 0) close(file);
+				file = -1;
+				r.code = 404;
+				r.type = "application/json";
+				r.data = scratch;
+				snprintf(scratch, sizeof(scratch), "{\"error\":\"not found\"}");
+			} else {
+				r.length = (size_t)st.st_size;
+			}
+		}
+		if (file < 0 && r.data == scratch) r.length = strlen(scratch);
 		int hlen = snprintf(head, sizeof(head),
-		                    "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\n"
+		                    "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: %s\r\n"
 		                    "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
-		                    r.code, reason(r.code), r.type, r.length);
-		long long deadline = now_ms() + RESPONSE_DEADLINE_MS;
-		if (hlen > 0 && send_all(fd, head, (size_t)hlen, deadline) == 0 && strcmp(method, "HEAD") != 0)
-			send_all(fd, r.data, r.length, deadline);
+		                    r.code, reason(r.code), r.type, r.length, file >= 0 ? "max-age=3600" : "no-store");
+		/* Files (game art) may take a few MB: a longer deadline, sent in pieces. */
+		long long deadline = now_ms() + (file >= 0 ? 20000 : RESPONSE_DEADLINE_MS);
+		if (hlen > 0 && send_all(fd, head, (size_t)hlen, deadline) == 0 && strcmp(method, "HEAD") != 0) {
+			if (file >= 0) {
+				static char chunk[64 * 1024];
+				ssize_t n;
+				while ((n = read(file, chunk, sizeof(chunk))) > 0)
+					if (send_all(fd, chunk, (size_t)n, deadline) != 0) break;
+			} else {
+				send_all(fd, r.data, r.length, deadline);
+			}
+		}
+		if (file >= 0) close(file);
 		close(fd);
 	}
 	close(server);

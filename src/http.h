@@ -18,6 +18,7 @@ typedef struct {
 	const char* type;       /* Content-Type */
 	const char* data;       /* the body: static content, or the scratch buffer the handler filled */
 	size_t length;
+	const char* file;       /* instead of data: a file sent as it is (images); NULL for none */
 } http_response;
 
 /* head is the request line and headers (up to the blank line); body is NUL-terminated, "" when there is none.

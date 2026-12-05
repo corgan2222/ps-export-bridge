@@ -55,7 +55,7 @@ function state() {
     console: { model: 'CFI-1216A', firmware: '12.20', id: '5f3a9c21' },
     readings: { temperature: v(/ps5_temperature_celsius\{sensor="apu_hotspot"\} (\S+)/), power: v(/ps5_power_watts (\S+)/), gpu_power: v(/ps5_power_rail_watts\{rail="0",name="gpu_core"\} (\S+)/), fan: v(/ps5_fan_duty_ratio (\S+)/) * 100,
       cpu_load: wobble(55, 10), gpu_clock: 2180, fps: v(/ps5_fps (\S+)/), uptime: v(/ps5_uptime_seconds (\S+)/), free_space: 299, free_ext: 357, free_usb: 74,
-      game: 'Grand Theft Auto VI', game_id: 'PPSA38500', ip_address: '192.0.2.165', game_running: true, exporter: true, signal: false }
+      game: 'Hollow Knight: Silksong', game_id: 'PPSA12544', ip_address: '192.0.2.165', game_running: true, exporter: true, signal: false }
   }
 }
 
@@ -65,6 +65,11 @@ http.createServer((req, res) => {
   if (path === '/' || path === '/index.html') return send(200, 'text/html; charset=utf-8', readFileSync(new URL('../web/index.html', import.meta.url)))
   if (path === '/api/state') return send(200, 'application/json', JSON.stringify(state()))
   if (path === '/metrics') return send(200, 'text/plain', metrics())
+  // game art: from a console when PS5 is set (PS5=192.0.2.165 node tools/preview.mjs), else none
+  if (path.startsWith('/api/game-art/')) {
+    if (!process.env.PS5) return send(404, 'application/json', '{"error":"no art"}')
+    return fetch(`http://${process.env.PS5}:9161${path}`).then(async (r) => send(r.status, r.headers.get('content-type') || 'image/png', Buffer.from(await r.arrayBuffer()))).catch(() => send(404, 'application/json', '{}'))
+  }
   if (path === '/api/config' && req.method === 'PUT') {
     if (req.headers['x-ps5-ha'] !== '1') return send(403, 'application/json', '{"error":"changes are only accepted from the page itself"}')
     let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {

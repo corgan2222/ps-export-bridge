@@ -54,7 +54,21 @@ header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:26p
 /* game */
 .game{overflow:hidden;min-height:250px;display:flex;flex-direction:column}
 .game::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,rgba(139,92,246,.35),transparent 55%),radial-gradient(90% 80% at 0% 100%,rgba(56,225,255,.22),transparent 60%);pointer-events:none}
-.game .title{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:6px 0 6px;position:relative}
+.game .art{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .8s;pointer-events:none}
+.game .art.on{opacity:.55}
+.game .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,9,20,.35) 0%,rgba(6,9,20,.55) 45%,rgba(6,9,20,.92) 100%)}
+.game>*{position:relative}
+.fpschart{width:100%;height:70px;margin-top:10px;display:block}
+.fpsstats{display:flex;gap:14px;color:var(--muted);font-size:12px;margin-top:4px}
+.fpsstats b{color:var(--text)}
+.tsum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.tsum div{padding:12px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line)}
+.tsum span{display:block;color:var(--muted);font-size:12px}
+.tsum b{font-size:22px}
+.heat{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.heat div{border-radius:10px;padding:8px 4px;text-align:center;font-size:12px;font-weight:700;color:#06101f;transition:background .6s}
+.heat small{display:block;font-size:10px;font-weight:600;opacity:.75}
+.game .title{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:6px 0 6px;position:relative;text-shadow:0 2px 18px rgba(0,0,0,.6)}
 .game .sub{color:var(--muted);position:relative}
 .game .fps{margin-top:auto;display:flex;align-items:flex-end;gap:14px;position:relative}
 .game .fps .big{font-size:64px;font-weight:800;line-height:.9;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -159,10 +173,13 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="grid hero">
     <div class="card game fade">
+      <div class="art" id="art"></div>
       <h2>Now playing <span class="right" id="gameBadge"></span></h2>
       <div class="title" id="gameName">—</div>
       <div class="sub mono" id="gameId">No game running</div>
       <div class="fps"><div class="big num" id="fpsBig">–</div><span>frames per second</span></div>
+      <svg class="fpschart" id="fpsChart" viewBox="0 0 400 70" preserveAspectRatio="none"></svg>
+      <div class="fpsstats" id="fpsStats"></div>
     </div>
     <div class="card fade">
       <h2>Live <small id="updated"></small></h2>
@@ -171,7 +188,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
   </div>
 
   <div class="grid two section">
-    <div class="card fade"><h2>Temperatures <small>every sensor the console reports</small></h2><div class="bars" id="temps"><div class="empty">Waiting for values…</div></div></div>
+    <div class="card fade"><h2>Temperatures <small>the CPU and 16 sensors on the SoC</small></h2><div class="tsum" id="tsum"></div><div class="heat" id="temps"><div class="empty">Waiting for values…</div></div></div>
     <div class="card fade"><h2>CPU <small id="cpuSub"></small></h2><div class="cores" id="cores"></div>
       <h2 style="margin-top:20px">Power rails <small id="powerSub"></small></h2><div class="bars" id="rails"></div></div>
   </div>
@@ -222,7 +239,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 "use strict";
 var $ = function (id) { return document.getElementById(id); };
 var state = null, metrics = {}, help = {}, hist = {}, lastNet = null, openFamilies = {}, editing = false;
-var HISTORY = 90;
+var HISTORY = 120;
 
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function fmtBytes(b) { if (b == null || isNaN(b)) return "–"; var u = ["B", "KB", "MB", "GB", "TB"], i = 0; b = Number(b); while (Math.abs(b) >= 1000 && i < u.length - 1) { b /= 1000; i++; } return (i ? b.toFixed(b >= 100 ? 0 : 1) : b) + " " + u[i]; }
@@ -291,6 +308,28 @@ function renderTiles() {
   }).join("");
 }
 
+var artFor = null;
+function renderArt(id) {
+  if (id === artFor) return;
+  artFor = id;
+  var el = $("art");
+  el.className = "art";
+  if (!id) return;
+  var img = new Image();
+  img.onload = function () { if (artFor === id) { el.style.backgroundImage = 'url("' + img.src + '")'; el.className = "art on"; } };
+  img.src = "api/game-art/" + encodeURIComponent(id);
+}
+function renderFpsChart() {
+  var h = (hist.fps || []).filter(function (v) { return v != null && !isNaN(v); }), svg = $("fpsChart"), W = 400, H = 70;
+  if (h.length < 2) { svg.innerHTML = ""; $("fpsStats").innerHTML = ""; return; }
+  var max = Math.max.apply(null, h), min = Math.min.apply(null, h), avg = h.reduce(function (a, b) { return a + b; }, 0) / h.length;
+  var top = Math.max(30, Math.ceil(max / 30) * 30);
+  var pts = h.map(function (v, i) { return (i / (h.length - 1) * W).toFixed(1) + "," + (H - 4 - v / top * (H - 10)).toFixed(1); });
+  var grid = [top / 2, top].map(function (g) { var y = (H - 4 - g / top * (H - 10)).toFixed(1); return '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 5"/><text x="' + (W - 4) + '" y="' + (y - 3) + '" text-anchor="end" fill="rgba(231,236,255,.45)" font-size="10">' + g + "</text>"; }).join("");
+  svg.innerHTML = '<defs><linearGradient id="fpsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38e1ff" stop-opacity=".45"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient><linearGradient id="fpsl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38e1ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>' + grid +
+    '<polygon fill="url(#fpsg)" points="0,' + H + " " + pts.join(" ") + " " + W + "," + H + '"/><polyline fill="none" stroke="url(#fpsl)" stroke-width="2.2" stroke-linejoin="round" points="' + pts.join(" ") + '"/>';
+  $("fpsStats").innerHTML = "<span>min <b class='num'>" + min.toFixed(0) + "</b></span><span>avg <b class='num'>" + avg.toFixed(1) + "</b></span><span>max <b class='num'>" + max.toFixed(0) + "</b></span><span>last " + Math.round(h.length * 3 / 60 * 10) / 10 + " min</span>";
+}
 function renderHeader() {
   var s = state || {}, c = s.console || {}, r = s.readings || {};
   $("subtitle").textContent = (c.model || "PS5") + (c.firmware ? " · firmware " + c.firmware : "") + (r.uptime != null ? " · up " + fmtDur(r.uptime) : "");
@@ -307,6 +346,8 @@ function renderHeader() {
   $("gameId").textContent = r.game_id ? r.game_id : "Start a game to see it here";
   $("gameBadge").innerHTML = r.game_running ? '<span class="badge"><span class="dot" style="background:var(--green)"></span>In game</span>' : '<span class="badge idle">Idle</span>';
   $("fpsBig").textContent = r.fps != null ? Math.round(r.fps) : "–";
+  renderArt(r.game_running ? r.game_id : null);
+  renderFpsChart();
   $("updated").textContent = "updated " + new Date().toLocaleTimeString();
   var box = [["State", esc(st)], ["Last error", esc(s.error || "–")], ["Live events", esc(s.events || "working")], ["Broker", esc((s.config && s.config.host) ? s.config.host + ":" + s.config.port : "not set")]];
   $("statusBox").innerHTML = box.map(function (x) { return "<div><span>" + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("");
@@ -315,10 +356,19 @@ function renderHeader() {
 function off(name) { return !!(state && state.config && String(state.config.measure || "").split(",").indexOf(name) < 0); }
 var OFF = '<div class="empty">Switched off under Measurements</div>';
 function renderDetails() {
-  var temps = (metrics.ps5_temperature_celsius || []).slice().sort(function (a, b) { return b.value - a.value; });
-  $("temps").innerHTML = temps.length ? temps.map(function (t) {
-    return '<div class="bar"><span class="name">' + esc(t.labels.sensor || "cpu") + '</span><div class="track"><div class="fill" style="width:' + Math.min(100, t.value) + '%;background:linear-gradient(90deg,#38e1ff,' + heat(t.value) + ')"></div></div><span class="v num">' + t.value.toFixed(1) + ' °C</span></div>';
-  }).join("") : '<div class="empty">No temperature sensors</div>';
+  var all = metrics.ps5_temperature_celsius || [], cpuT = null, soc = [];
+  all.forEach(function (t) { if (t.labels.sensor === "cpu") cpuT = t.value; else soc.push(t); });
+  soc.sort(function (a, b) { return parseInt(a.labels.sensor.slice(3), 10) - parseInt(b.labels.sensor.slice(3), 10); });
+  var vals = soc.map(function (t) { return t.value; });
+  var maxT = vals.length ? Math.max.apply(null, vals) : null, avgT = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
+  $("tsum").innerHTML = all.length ? [["CPU", cpuT], ["SoC hottest", maxT], ["SoC average", avgT]].map(function (x) {
+    return "<div><span>" + x[0] + '</span><b class="num" style="color:' + (x[1] == null ? "var(--muted)" : heat(x[1])) + '">' + (x[1] == null ? "–" : x[1].toFixed(0) + " °C") + "</b></div>";
+  }).join("") : "";
+  $("temps").innerHTML = soc.length ? soc.map(function (t) {
+    var f = Math.max(0, Math.min(1, (t.value - 30) / 60));
+    var bg = "hsl(" + (190 - f * 190).toFixed(0) + ",85%," + (62 - f * 8).toFixed(0) + "%)";
+    return '<div style="background:' + bg + '" title="' + esc(t.labels.sensor) + '">' + t.value.toFixed(0) + "°<small>" + esc(t.labels.sensor) + "</small></div>";
+  }).join("") : (off("temperatures") ? OFF : '<div class="empty" style="grid-column:1/-1">No temperature sensors</div>');
 
   var cores = (metrics.ps5_cpu_usage_ratio || []).slice().sort(function (a, b) { return a.labels.core - b.labels.core; });
   $("cores").innerHTML = cores.map(function (c) { var p = c.value * 100; return '<div class="core" title="Core ' + esc(c.labels.core) + '"><i style="height:' + p.toFixed(0) + '%"></i><span class="num">' + p.toFixed(0) + "%</span></div>"; }).join("") || (off("cpu_load") ? '<div class="empty" style="grid-column:1/-1">Switched off under Measurements</div>' : '<div class="empty" style="grid-column:1/-1">CPU load appears after a few seconds</div>');
@@ -427,7 +477,7 @@ var firstState = true;
 function tick() {
   getJSON("api/state").then(function (s) {
     state = s; var r = s.readings || {};
-    push("temperature", r.temperature); push("power", r.power); push("cpu", r.cpu_load); push("fan", r.fan); push("gpu", r.gpu_clock); push("gpupw", r.gpu_power);
+    push("temperature", r.temperature); push("power", r.power); push("cpu", r.cpu_load); push("fan", r.fan); push("gpu", r.gpu_clock); push("gpupw", r.gpu_power); if (r.game_running) push("fps", r.fps); else hist.fps = [];
     renderHeader(); renderTiles();
     if (firstState) { fillForm(true); renderMeasures(true); firstState = false; }
   }).catch(function () { var p = $("mqttPill"); p.className = "pill bad"; $("mqttText").textContent = "console not reachable"; });
