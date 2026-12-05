@@ -141,10 +141,13 @@ bool config_save(const config* c, char* error, size_t error_size)
 	const char* temporary = CONFIG_PATH ".new";
 	FILE* f = fopen(temporary, "w");
 	if (f == NULL) return fail(error, error_size, "config.json can't be written");
+	/* No broker yet (only measurements chosen): leave "host" out, since an empty one would not load again. */
+	char host_line[340] = "";
+	if (c->host[0]) snprintf(host_line, sizeof(host_line), "\n  \"host\": %s,", host);
 	int written = fprintf(f,
-	                      "{\n  \"host\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n"
+	                      "{%s\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n"
 	                      "  \"power_actions\": %s,\n  \"measure\": \"%s\"\n}\n",
-	                      host, c->port, user, pass, c->interval, c->power_actions ? "true" : "false", measure);
+	                      host_line, c->port, user, pass, c->interval, c->power_actions ? "true" : "false", measure);
 	int closed = fclose(f);
 	if (written < 0 || closed != 0 || rename(temporary, CONFIG_PATH) != 0) {
 		unlink(temporary);

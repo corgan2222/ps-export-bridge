@@ -321,6 +321,16 @@ static void test_config(void)
 	ok("config: power actions switched on", config_parse(power_on, strlen(power_on), &c, error, sizeof(error)) &&
 	                                           c.power_actions && strcmp(c.password, "s3cret!") == 0);
 	ok("config: measurements default to the safe set", c.measure == MEASURE_SAFE);
+	{
+		/* Measurements chosen before a broker is set: the saved file loads again. */
+		config none;
+		config_defaults(&none);
+		none.measure = (1u << M_INFO) | (1u << M_FAN);
+		config back;
+		ok("config: saved without a broker loads again", config_save(&none, error, sizeof(error)) &&
+		                                                     config_load(&back, error, sizeof(error)) &&
+		                                                     back.measure == none.measure && back.host[0] == 0);
+	}
 	const char* measure = "{\"measure\":\"info,fps,cpu_load\"}";
 	ok("config: measurements switched", config_parse(measure, strlen(measure), &c, error, sizeof(error)) &&
 	                                        c.measure == ((1u << M_INFO) | (1u << M_FPS) | (1u << M_CPU_LOAD)));
