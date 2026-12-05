@@ -26,6 +26,42 @@
 
 #include "metrics.h"
 #include "measure.h"
+#include "optional.h"
+
+#include <stddef.h>
+#include <sys/param.h>
+#include <sys/sysctl.h>
+#include <sys/types.h>
+#include <sys/user.h>
+
+/* ps5-ha: the display driver is only asked while a game runs in the foreground: an eboot.bin whose app info the
+   system hands out (a suspended game in the background has none). Querying /dev/dce with a suspended game in the
+   background is the likely cause of a kernel crash seen on a CFI-1216A with firmware 12.20. After a failed query
+   the next one waits longer, 5 seconds doubling up to 60, as erickdavestech/ps5-hud-dualsense-overlay does. */
+static int game_in_foreground(void)
+{
+	int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC };
+	static unsigned char buf[512 * 1024];
+	size_t size = sizeof(buf);
+	int rc = sysctl(mib, 3, buf, &size, NULL, 0);
+	if ((rc != 0 && size == 0) || size < sizeof(struct kinfo_proc)) return 0;
+	size_t stride = (size_t)((const struct kinfo_proc*)buf)->ki_structsize;
+	if (stride < offsetof(struct kinfo_proc, ki_comm) + COMMLEN + 1 || stride > size) return 0;
+	int (*app_info)(int, void*) = OPTIONAL(int (*)(int, void*), sceKernelGetAppInfo);
+	if (!app_info) return 0;
+	for (size_t at = 0; at + stride <= size; at += stride) {
+		const struct kinfo_proc* k = (const struct kinfo_proc*)(buf + at);
+		if (strncmp(k->ki_comm, "eboot.bin", COMMLEN) != 0) continue;
+		unsigned char app[128];
+		memset(app, 0, sizeof(app));
+		if (app_info(k->ki_pid, app) != 0) return 0;
+		/* The title ID at 0x10, e.g. PPSA38500: letters, then digits. */
+		for (int i = 0; i < 9; i++)
+			if (app[0x10 + i] < '0' || app[0x10 + i] > 'Z') return 0;
+		return 1;
+	}
+	return 0;
+}
 
 #define DCE_REQUEST 0x80308217UL
 #define DCE_REQUEST_SIGNED ((unsigned long)0xFFFFFFFF80308217ULL)
@@ -91,6 +127,7 @@ static void* sample(void* unused)
 	int fd = -1;
 	uint64_t last = 0;
 	double last_at = 0.0;
+	unsigned backoff = 5;
 	for (;;) {
 		/* ps5-ha: switched off, the device stays closed and nothing is read. */
 		if (!measure_on(M_FPS)) {
@@ -103,16 +140,26 @@ static void* sample(void* unused)
 			sleep(1);
 			continue;
 		}
-		if (fd < 0) fd = open("/dev/dce", O_RDWR);
-		uint64_t count = 0;
-		if (fd < 0 || read_count(fd, map, &request, &count) != 0) {
-			/* No game (ENOENT) or no device: start over later. */
+		if (!game_in_foreground()) {
 			if (fd >= 0) close(fd);
 			fd = -1;
 			last_at = 0.0;
-			sleep(5);
+			backoff = 5;
+			sleep(2);
 			continue;
 		}
+		if (fd < 0) fd = open("/dev/dce", O_RDWR);
+		uint64_t count = 0;
+		if (fd < 0 || read_count(fd, map, &request, &count) != 0) {
+			/* No device or the query failed: start over later, each time a little later. */
+			if (fd >= 0) close(fd);
+			fd = -1;
+			last_at = 0.0;
+			sleep(backoff);
+			backoff = backoff * 2 > 60 ? 60 : backoff * 2;
+			continue;
+		}
+		backoff = 5;
 		double at = now_seconds();
 		if (last_at > 0.0 && count >= last && at - last_at > 0.5) {
 			double fps = (count - last) / (at - last_at);
