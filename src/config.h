@@ -1,4 +1,4 @@
-/* /data/ps5-homeassistant/config.json: where the broker is and how often to publish.
+/* /data/ps5-ha/config.json: where the broker is and how often to publish.
  *
  *   { "host": "192.168.1.10", "port": 1883, "username": "ps5", "password": "...", "interval": 10,
  *     "power_actions": false }
@@ -17,7 +17,7 @@
 #include <stddef.h>
 
 #ifndef CONFIG_DIRECTORY /* the host tests point it elsewhere */
-#define CONFIG_DIRECTORY "/data/ps5-homeassistant"
+#define CONFIG_DIRECTORY "/data/ps5-ha"
 #endif
 #define CONFIG_PATH CONFIG_DIRECTORY "/config.json"
 #define CONFIG_MAX_SIZE 4096
@@ -47,5 +47,8 @@ bool config_save(const config* c, char* error, size_t error_size);
 /* The config as JSON, without the password: "password_set" says whether there is one. */
 void config_public_json(const config* c, char* out, size_t cap);
 bool config_ready(const config* c);
+/* Copies every file of the folder earlier versions used (/data/ps5-homeassistant) into CONFIG_DIRECTORY, once:
+   only while CONFIG_DIRECTORY has no config.json. The old folder stays as it is. True when something was copied. */
+bool config_migrate(const char* old_directory);
 
 #endif

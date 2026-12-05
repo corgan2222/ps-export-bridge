@@ -52,6 +52,10 @@ void events_init(event_state* s);
 int events_from_notifications(event_state* s, const notification_row* rows, int count, long long now_ms,
                               console_event* out, int cap);
 
+/* The event for one notification row, without the cursor and age checks: 1 when it gives one, else 0. The web
+   interface's trophy test sends a made-up row through it. */
+int events_from_row(event_state* s, const notification_row* row, console_event* out);
+
 /* A new reading of ps5-exporter: started and stopped. Nothing while ps5-exporter does not answer. */
 int events_from_reading(event_state* s, const readings* r, console_event* out, int cap);
 

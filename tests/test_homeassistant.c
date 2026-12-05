@@ -460,6 +460,15 @@ static void test_events(void)
 	event_state s;
 	events_init(&s);
 	console_event out[8];
+	{
+		/* The web interface's test trophy: one row, straight through, no baseline needed. */
+		notification_row t = trophy_row(1, now, "Gold", "Test trophy from ps5-ha");
+		ok("events: a single row gives its trophy", events_from_row(&s, &t, &out[0]) == 1 &&
+		                                               strcmp(out[0].object, "trophy") == 0 &&
+		                                               strstr(out[0].payload, "\"event_type\":\"gold\"") &&
+		                                               strstr(out[0].payload, "\"trophy\":\"Test trophy from ps5-ha\""));
+		events_init(&s);
+	}
 
 	notification_row old[] = { trophy_row(10, now - 1000, "Bronze", "Old one"), row(11, now - 500, "Downloads", "NUC240") };
 	ok("events: the baseline sends nothing", events_from_notifications(&s, old, 2, now, out, 8) == 0);
@@ -677,7 +686,7 @@ static void test_chain(void)
 
 	/* Marice's chain and process names on 23 October 2026 (decision log D14). */
 	const char* list = "nanodns.elf\n!1500\netaHEN-13.60.elf\n!12500\r\nshadowmountplus_1.7beta5.elf # mounts\n!2000\n"
-	                   "ps5-exporter.elf\n!1500\nps5-homeassistant.elf\n@sync\n# ps5-medic-old.elf\n\n"
+	                   "ps5-exporter.elf\n!1500\nps5-ha.elf\n@sync\n# ps5-medic-old.elf\n\n"
 	                   "/data/elsewhere/ps5-medic.elf\nps5-exporter.elf\n";
 	chain_payload chain[CHAIN_MAX];
 	int count = chain_parse(list, strlen(list), "/data/ps5_autoloader", chain, CHAIN_MAX);

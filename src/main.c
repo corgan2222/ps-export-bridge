@@ -95,7 +95,7 @@ static int send_rich(const char* payload)
 #define ICON_PATH CONFIG_DIRECTORY "/home-assistant.png"
 /* The same file as the system UI names it: /data is the payload's name for /user/data, and the system UI only
    knows the latter (an icon at /data/... is not shown). */
-#define ICON_URL "/user/data/ps5-homeassistant/home-assistant.png"
+#define ICON_URL "/user/data/ps5-ha/home-assistant.png"
 #define HOME_ASSISTANT_WEB_PORT 8123
 
 static void fetch_icon(const char* host)
@@ -135,6 +135,7 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static config g_config;
 static volatile int g_reconfigured; /* the config changed: connect again */
 static volatile int g_quit;
+static volatile int g_simulate_trophy; /* the web interface asked for a made-up trophy event */
 static char g_state[48] = "not configured";
 static char g_error[128] = "";
 static char g_events_note[128] = ""; /* why an event source is not read, or what was skipped; "" when all is well */
@@ -349,6 +350,21 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		out->code = handle("PUT", "/config", body, scratch, cap);
 		return;
 	}
+	if (strcmp(path, "/api/simulate/trophy") == 0 && strcmp(method, "POST") == 0) {
+		/* A made-up gold trophy on ps5/<id>/event/trophy, to try automations without earning one. */
+		if (!same_site(head)) {
+			out->code = 403;
+			snprintf(scratch, cap, "{\"error\":\"only from the page itself\"}");
+			return;
+		}
+		pthread_mutex_lock(&g_lock);
+		const bool connected = strcmp(g_state, "connected") == 0;
+		pthread_mutex_unlock(&g_lock);
+		if (connected) g_simulate_trophy = 1;
+		out->code = connected ? 202 : 409;
+		snprintf(scratch, cap, connected ? "{\"ok\":true}" : "{\"error\":\"not connected to the broker\"}");
+		return;
+	}
 	out->code = 404;
 	snprintf(scratch, cap, "{\"error\":\"not found\"}");
 }
@@ -462,6 +478,19 @@ static int publish_events(mqtt* m, const console_event* events, int count)
 /* The notification database and ShadowMountPlus' storage job, every EVENTS_TICK_MS. */
 static int check_events(mqtt* m)
 {
+	if (g_simulate_trophy) {
+		g_simulate_trophy = 0;
+		notification_row row;
+		memset(&row, 0, sizeof(row));
+		snprintf(row.channel, sizeof(row.channel), "Trophies");
+		snprintf(row.use_case, sizeof(row.use_case), "NUC55");
+		snprintf(row.grade, sizeof(row.grade), "Gold");
+		snprintf(row.trophy_name, sizeof(row.trophy_name), "Test trophy from ps5-ha");
+		snprintf(row.trophy_id, sizeof(row.trophy_id), "0");
+		snprintf(row.np_comm_id, sizeof(row.np_comm_id), "NPWR00000_00");
+		console_event simulated;
+		if (events_from_row(&g_events, &row, &simulated) && publish_events(m, &simulated, 1) != 0) return -1;
+	}
 	static notification_row rows[NOTIFICATIONS_MAX_ROWS];
 	static console_event events[NOTIFICATIONS_MAX_ROWS];
 	int count = 0;
@@ -948,8 +977,7 @@ static int session(const config* c)
 }
 
 /* In libkernel. The ELF loader names a payload sent to it "payload.elf"; this name is what process lists
-   (pldmgr, PayLoader) show instead. At most 19 characters, ending in ".elf" so they count it as a payload, hence
-   not "ps5-homeassistant.elf". */
+   (pldmgr, PayLoader) show instead. At most 19 characters, ending in ".elf" so they count it as a payload. */
 int sceKernelSetProcessName(const char* name);
 
 int main(void)
@@ -960,6 +988,7 @@ int main(void)
 	events_init(&g_events);
 	notifications_init(&g_notifications, NOTIFICATIONS_PATH);
 	char error[128];
+	config_migrate("/data/ps5-homeassistant");
 	if (!config_load(&g_config, error, sizeof(error))) {
 		set_status("not configured", error);
 		config_defaults(&g_config);
