@@ -229,7 +229,7 @@ bool discovery_detail_message(const detail* d, const char* id, const readings* r
 	return true;
 }
 
-void discovery_last_trophy(const notification_row* t, Buf* b)
+void discovery_last_trophy(const notification_row* t, int total, Buf* b)
 {
 	static const char* const GRADES[][2] = {
 		{ "Bronze", "bronze" }, { "Silver", "silver" }, { "Gold", "gold" }, { "Platinum", "platinum" },
@@ -256,7 +256,22 @@ void discovery_last_trophy(const notification_row* t, Buf* b)
 	struct tm utc;
 	char when[32] = "";
 	if (t->updated_ms > 0 && gmtime_r(&seconds, &utc)) strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &utc);
-	buf_addf(b, ",\"earned\":\"%s\"}", when);
+	buf_addf(b, ",\"earned\":\"%s\"", when);
+	/* How many of the set are earned, by grade, and how many it has; left out when unknown. */
+	static const char* const COUNTS[] = { "bronze", "silver", "gold", "platinum" };
+	int earned = 0;
+	bool known = true;
+	for (int i = 0; i < 4; i++) {
+		if (t->unlocked[i] < 0) {
+			known = false;
+			continue;
+		}
+		buf_addf(b, ",\"earned_%s\":%d", COUNTS[i], t->unlocked[i]);
+		earned += t->unlocked[i];
+	}
+	if (known) buf_addf(b, ",\"earned_total\":%d", earned);
+	if (total > 0) buf_addf(b, ",\"trophies\":%d", total);
+	buf_addf(b, "}");
 }
 
 void discovery_details_state(const detail* details, int count, Buf* b)

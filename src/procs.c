@@ -28,3 +28,20 @@ int procs_names(char (*names)[20], int cap)
 	}
 	return count;
 }
+
+long long procs_started(const char* name)
+{
+	int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC };
+	static unsigned char buf[512 * 1024];
+	size_t size = sizeof(buf);
+	int rc = sysctl(mib, 3, buf, &size, NULL, 0);
+	if ((rc != 0 && size == 0) || size < sizeof(struct kinfo_proc)) return -1;
+	size_t stride = (size_t)((const struct kinfo_proc*)buf)->ki_structsize;
+	/* ki_start lies inside the PS5's record (offset 336, as Payload Manager reads it). */
+	if (stride < offsetof(struct kinfo_proc, ki_start) + sizeof(struct timeval) || stride > size) return -1;
+	for (size_t at = 0; at + stride <= size; at += stride) {
+		const struct kinfo_proc* k = (const struct kinfo_proc*)(buf + at);
+		if (strncmp(k->ki_comm, name, COMMLEN) == 0) return (long long)k->ki_start.tv_sec;
+	}
+	return -1;
+}

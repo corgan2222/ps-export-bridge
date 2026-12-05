@@ -53,9 +53,10 @@ void discovery_payload_state(const chain_payload* payloads, const int* running, 
 void discovery_detail_topic(const char* object, const char* id, char* topic, size_t topic_cap);
 bool discovery_detail_message(const detail* d, const char* id, const readings* r, const char* version, char* topic,
                               size_t topic_cap, Buf* payload);
-/* {"trophy": ..., "grade": "gold", "description", "game", "progress", "trophy_id", "trophy_set", "earned"} for
+/* {"trophy": ..., "grade": "gold", "description", "game", "progress", "trophy_id", "trophy_set", "earned", earned_<grade>, earned_total, trophies (the set's
+   count, total > 0)} for
    ps5/<id>/last_trophy. */
-void discovery_last_trophy(const notification_row* trophy, Buf* payload);
+void discovery_last_trophy(const notification_row* trophy, int total, Buf* payload);
 /* {"temp_soc0": 61.0, ...} */
 void discovery_details_state(const detail* details, int count, Buf* payload);
 

@@ -46,7 +46,7 @@ it can show a notification on the screen.
 | Uptime, Free space (internal storage) | sensor | ps5-exporter |
 | CPU temperature, SoC temperature (hottest), SoC temperature (average), CPU clock | sensor | ps5-exporter |
 | Playing for (the running game without a break), Played today (that game today in total); Unknown while no game runs | sensor | a thread that looks every 5 seconds, today's totals in `/data/ps5-ha/playtime.txt` |
-| Last trophy (attributes: grade, description, game, progress, trophy set, earned), Last trophy icon; both keep their value while the console sleeps | sensor, image | the notification database, the trophy set's `TROPHY.UCP` |
+| Last trophy (attributes: grade, description, game, progress, trophy set, earned, earned per grade, trophies in the set), Last trophy icon; both keep their value while the console sleeps | sensor, image | the notification database, the trophy set's `TROPHY.UCP` |
 | Game art: the running game's background picture, 480 pixels wide; a dark placeholder while no game runs | image | the console |
 | Free space (extended storage, `/mnt/ext1`), Free space (USB, `/mnt/usb0`); Unknown when the drive is not there | sensor | ps5-exporter |
 | One per payload in the boot chain: whether it runs (diagnostic) | binary_sensor | the console's process table |

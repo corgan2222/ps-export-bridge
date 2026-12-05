@@ -6,5 +6,7 @@
 
 /* Fills names; returns the count, or -1 when the process table cannot be read. */
 int procs_names(char (*names)[20], int cap);
+/* When the first process with this name started, in seconds since the epoch; -1 when none runs. */
+long long procs_started(const char* name);
 
 #endif

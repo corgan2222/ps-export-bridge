@@ -26,6 +26,7 @@ typedef struct {
 	char description[160]; /* trophies: what it is for (viewData.parameters.secondaryText) */
 	char set_name[96];     /* trophies: the trophy set's name, usually the game's */
 	char progress[16];     /* trophies: the set's progress after it, "12 %" */
+	int unlocked[4];       /* trophies: bronze, silver, gold, platinum earned in the set after it; -1 unknown */
 } notification_row;
 
 typedef struct {

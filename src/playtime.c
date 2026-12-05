@@ -43,6 +43,20 @@ void playtime_tick(playtime* p, const char* game_id, double elapsed_s, const cha
 	p->today[i].s += elapsed_s;
 }
 
+void playtime_resume(playtime* p, double run_s)
+{
+	if (!p->game_id[0] || run_s <= p->run_s) return;
+	p->run_s = run_s;
+	int i = find(p, p->game_id);
+	if (i < 0) {
+		if (p->count >= PLAYTIME_TITLES) return;
+		i = p->count++;
+		snprintf(p->today[i].id, sizeof(p->today[i].id), "%s", p->game_id);
+		p->today[i].s = 0;
+	}
+	if (p->today[i].s < run_s) p->today[i].s = run_s;
+}
+
 double playtime_today(const playtime* p, const char* game_id)
 {
 	int i = find(p, game_id);
