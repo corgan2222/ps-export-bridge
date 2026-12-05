@@ -57,6 +57,7 @@ static const char* reason(int code)
 	case 400: return "Bad Request";
 	case 404: return "Not Found";
 	case 405: return "Method Not Allowed";
+	case 403: return "Forbidden";
 	case 413: return "Payload Too Large";
 	default: return "Internal Server Error";
 	}
@@ -257,5 +258,80 @@ int http_download(const char* host, int port, const char* path, const char* file
 		unlink(temporary);
 		return -1;
 	}
+	return 0;
+}
+
+int http_header(const char* head, const char* name, char* out, size_t cap)
+{
+	size_t n = strlen(name);
+	const char* end = strstr(head, "\r\n\r\n");
+	for (const char* line = strstr(head, "\r\n"); line && (!end || line < end); line = strstr(line + 2, "\r\n")) {
+		if (strncasecmp(line + 2, name, n) == 0 && line[2 + n] == ':') {
+			const char* v = line + 3 + n;
+			while (*v == ' ' || *v == '\t') v++;
+			size_t len = strcspn(v, "\r\n");
+			if (len >= cap) len = cap - 1;
+			memcpy(out, v, len);
+			out[len] = 0;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile int* stop)
+{
+	int server = socket(AF_INET, SOCK_STREAM, 0);
+	if (server < 0) return -1;
+	int one = 1;
+	setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(any_address ? INADDR_ANY : INADDR_LOOPBACK);
+	addr.sin_port = htons((uint16_t)port);
+	if (bind(server, (struct sockaddr*)&addr, sizeof(addr)) < 0 || listen(server, 8) < 0) {
+		close(server);
+		return -1;
+	}
+	static char req[MAX_REQUEST];
+	static char scratch[288 * 1024]; /* the full metrics text fits */
+	static char head[384];
+	int failures = 0;
+	while (!*stop) {
+		struct pollfd p = { .fd = server, .events = POLLIN, .revents = 0 };
+		if (poll(&p, 1, 1000) <= 0) continue;
+		int fd = accept(server, NULL, NULL);
+		if (fd < 0) {
+			if (errno == EINTR || errno == EAGAIN || ++failures < 20) continue;
+			close(server);
+			return -1; /* rest mode closed it: open a new one */
+		}
+		failures = 0;
+		set_timeout(fd, SOCKET_TIMEOUT_MS);
+		char* request_body = NULL;
+		http_response r = { 400, "application/json", scratch, 0 };
+		int code = read_request(fd, req, sizeof(req), &request_body);
+		char method[8] = { 0 }, path[160] = { 0 };
+		if (code != 0 || sscanf(req, "%7s %159s", method, path) != 2) {
+			r.code = code == 413 ? 413 : 400;
+			snprintf(scratch, sizeof(scratch), "{\"error\":\"%s\"}", r.code == 413 ? "the request is too large" : "bad request");
+		} else {
+			char* query = strchr(path, '?');
+			if (query) *query = 0;
+			scratch[0] = 0;
+			handler(method, path, req, request_body, scratch, sizeof(scratch), &r);
+		}
+		if (r.data == scratch) r.length = strlen(scratch);
+		int hlen = snprintf(head, sizeof(head),
+		                    "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\n"
+		                    "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+		                    r.code, reason(r.code), r.type, r.length);
+		long long deadline = now_ms() + RESPONSE_DEADLINE_MS;
+		if (hlen > 0 && send_all(fd, head, (size_t)hlen, deadline) == 0 && strcmp(method, "HEAD") != 0)
+			send_all(fd, r.data, r.length, deadline);
+		close(fd);
+	}
+	close(server);
 	return 0;
 }

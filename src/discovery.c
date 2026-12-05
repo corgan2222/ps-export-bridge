@@ -47,7 +47,7 @@ static const entity ENTITIES[] = {
 	  "\"icon\":\"mdi:ip-network\",\"entity_category\":\"diagnostic\"," VALUE("ip_address"), false, false, true },
 	{ "binary_sensor", "game_running", "Game running",
 	  "\"icon\":\"mdi:controller\",\"payload_on\":true,\"payload_off\":false," VALUE("game_running"), false, false, false },
-	{ "binary_sensor", "exporter", "ps5-exporter",
+	{ "binary_sensor", "exporter", "Metrics",
 	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("exporter"), false, false, false },
 	{ "binary_sensor", "signal", "ps5-signal",
 	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("signal"), false, false, false },

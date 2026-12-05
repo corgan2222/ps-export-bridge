@@ -1,4 +1,6 @@
-/ps5-homeassistant.elf
-/ps5-homeassistant-dev.elf
+*.elf
 /build/
 /docs/decision-log.md
+/ps5-homeassistant-dev.elf
+/ps5-homeassistant.elf
+build/

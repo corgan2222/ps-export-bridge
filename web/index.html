@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PS5 · Home Assistant</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338e1ff'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1020'/%3E%3Cpath d='M18 40l14-20 14 20' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='44' r='4' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#060914;--panel:rgba(18,24,44,.62);--panel-2:rgba(255,255,255,.035);--line:rgba(148,163,255,.12);
+  --text:#e7ecff;--muted:#8e9bc4;--faint:#5c6890;--cyan:#38e1ff;--violet:#8b5cf6;--pink:#f472b6;
+  --green:#34d399;--amber:#fbbf24;--red:#f87171;--radius:22px;
+  --grad:linear-gradient(135deg,var(--cyan),var(--violet));
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;overflow-x:hidden}
+.aurora{position:fixed;inset:-20vmax;z-index:-1;pointer-events:none;filter:blur(90px);opacity:.55}
+.aurora i{position:absolute;border-radius:50%}
+.aurora i:nth-child(1){width:55vmax;height:55vmax;left:-5vmax;top:-10vmax;background:#1b3a8a;animation:drift 26s ease-in-out infinite}
+.aurora i:nth-child(2){width:45vmax;height:45vmax;right:-8vmax;top:5vmax;background:#4c1d95;animation:drift 32s ease-in-out infinite reverse}
+.aurora i:nth-child(3){width:40vmax;height:40vmax;left:30vmax;bottom:-18vmax;background:#0e7490;opacity:.7;animation:drift 38s ease-in-out infinite}
+@keyframes drift{50%{transform:translate(4vmax,3vmax) scale(1.08)}}
+.wrap{max-width:1360px;margin:0 auto;padding:28px 24px 64px}
+.mono,.num{font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,"JetBrains Mono","Cascadia Code",Consolas,monospace}
+
+/* header */
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+.logo{width:52px;height:52px;border-radius:16px;background:#0b1020;display:grid;place-items:center;box-shadow:0 0 0 1px var(--line),0 10px 40px -10px rgba(56,225,255,.45)}
+.brand h1{margin:0;font-size:22px;letter-spacing:-.02em;font-weight:800}
+.brand h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:9px;padding:9px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(16px);font-weight:600;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--faint);position:relative}
+.dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;background:inherit;opacity:.35;animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{from{transform:scale(.5);opacity:.6}to{transform:scale(1.6);opacity:0}}
+.ok .dot{background:var(--green)}.warn .dot{background:var(--amber)}.bad .dot{background:var(--red)}.off .dot::after{display:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:6px 11px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font-size:12px}
+.chip b{color:var(--text);font-weight:600}
+
+/* layout */
+.grid{display:grid;gap:18px}
+.hero{grid-template-columns:1.25fr 2fr}
+@media (max-width:1100px){.hero{grid-template-columns:1fr}}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 20px 60px -30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.04)}
+.card h2{margin:0 0 14px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:10px}
+.card h2 small{letter-spacing:0;text-transform:none;font-weight:500;color:var(--faint)}
+.card h2 .right{margin-left:auto}
+
+/* game */
+.game{overflow:hidden;min-height:250px;display:flex;flex-direction:column}
+.game::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,rgba(139,92,246,.35),transparent 55%),radial-gradient(90% 80% at 0% 100%,rgba(56,225,255,.22),transparent 60%);pointer-events:none}
+.game .title{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:6px 0 6px;position:relative}
+.game .sub{color:var(--muted);position:relative}
+.game .fps{margin-top:auto;display:flex;align-items:flex-end;gap:14px;position:relative}
+.game .fps .big{font-size:64px;font-weight:800;line-height:.9;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.game .fps span{color:var(--muted);padding-bottom:8px}
+.badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(52,211,153,.12);color:var(--green);position:relative}
+.badge.idle{background:rgba(142,155,196,.12);color:var(--muted)}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{background:var(--panel-2);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;overflow:hidden}
+.ring{width:64px;height:64px}
+.ring circle{fill:none;stroke-width:7}
+.ring .track{stroke:rgba(255,255,255,.06)}
+.ring .val{stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.tile .label{color:var(--muted);font-size:12px}
+.tile .value{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.tile .value small{font-size:12px;color:var(--muted);font-weight:600;margin-left:3px}
+.spark{grid-column:1/-1;height:34px;width:100%;margin-top:2px}
+
+/* sections */
+.two{grid-template-columns:1fr 1fr}.three{grid-template-columns:repeat(3,1fr);align-items:start}
+@media (max-width:1100px){.two,.three{grid-template-columns:1fr}}
+.section{margin-top:18px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(90px,150px) 1fr 74px;gap:12px;align-items:center;font-size:13px}
+.bar .name{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .track{height:9px;border-radius:9px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar .fill{height:100%;border-radius:9px;background:var(--grad);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.bar .v{text-align:right;font-weight:600}
+.cores{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.core{height:76px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+.core i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,rgba(56,225,255,.75),rgba(139,92,246,.55));transition:height .7s cubic-bezier(.2,.8,.2,1)}
+.core span{position:relative;font-size:11px;font-weight:700;padding-bottom:6px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.disk{padding:14px;border-radius:16px;background:var(--panel-2);border:1px solid var(--line)}
+.disk .top{display:flex;justify-content:space-between;margin-bottom:9px}
+.disk .top b{font-size:14px}.disk .top span{color:var(--muted);font-size:12px}
+.disk .track{height:10px;border-radius:10px;background:rgba(255,255,255,.06);overflow:hidden}
+.disk .fill{height:100%;background:var(--grad);border-radius:10px;transition:width .8s}
+.disk .fill.hot{background:linear-gradient(90deg,var(--amber),var(--red))}
+.disks{display:grid;gap:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--faint);font-weight:600;text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:0 8px 8px}
+td{padding:8px;border-top:1px solid var(--line)}
+td.r,th.r{text-align:right}
+tr:hover td{background:rgba(255,255,255,.025)}
+
+/* form */
+form{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:1fr 120px;gap:12px}
+label.f{display:grid;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
+input[type=text],input[type=password],input[type=number],input[type=search]{width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:rgba(4,7,18,.6);color:var(--text);font:inherit;font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:rgba(56,225,255,.6);box-shadow:0 0 0 4px rgba(56,225,255,.12)}
+input[type=range]{width:100%;accent-color:var(--cyan)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:13px;background:var(--panel-2);border:1px solid var(--line)}
+.switch input{appearance:none;width:44px;height:26px;border-radius:26px;background:rgba(255,255,255,.12);position:relative;cursor:pointer;transition:background .25s;flex-shrink:0}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .25s}
+.switch input:checked{background:var(--grad)}.switch input:checked::after{transform:translateX(18px)}
+.switch div b{display:block;font-size:13px}.switch div small{color:var(--faint);font-size:12px}
+.pw{position:relative}.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);cursor:pointer;padding:6px;font-size:12px;font-weight:700}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button.primary{border:0;cursor:pointer;padding:12px 20px;border-radius:13px;background:var(--grad);color:#060914;font-weight:800;font-size:14px;box-shadow:0 10px 30px -10px rgba(56,225,255,.6);transition:transform .15s,filter .15s}
+button.primary:hover{filter:brightness(1.1)}button.primary:active{transform:scale(.97)}button.primary:disabled{opacity:.5;cursor:wait}
+.msg{font-size:13px;font-weight:600}.msg.ok{color:var(--green)}.msg.bad{color:var(--red)}
+.status-box{display:grid;gap:8px;padding:14px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line);font-size:13px}
+.status-box div{display:flex;justify-content:space-between;gap:10px}.status-box span{color:var(--muted)}
+
+/* explorer */
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tools input{max-width:360px}
+.family{border:1px solid var(--line);border-radius:16px;background:var(--panel-2);margin-top:10px;overflow:hidden}
+.family summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.family summary::-webkit-details-marker{display:none}
+.family summary .n{font-weight:700;font-size:13px}.family summary .h{color:var(--faint);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.family summary .c{color:var(--muted);font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.05)}
+.family summary .first{font-weight:700}
+.family[open] summary{border-bottom:1px solid var(--line)}
+.family table{margin:4px 0}
+.lbl{display:inline-block;margin:2px 4px 2px 0;padding:2px 7px;border-radius:7px;background:rgba(139,92,246,.14);color:#cdbdff;font-size:11px}
+.lbl b{color:#fff;font-weight:600}
+.empty{color:var(--faint);text-align:center;padding:30px}
+footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
+.fade{animation:fade .5s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+<div class="wrap">
+  <header>
+    <div class="logo"><svg width="30" height="30" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38e1ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path d="M14 44l18-26 18 26" fill="none" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="48" r="5" fill="url(#lg)"/></svg></div>
+    <div class="brand"><h1>PS5 <span>Home Assistant</span></h1><p id="subtitle">Connecting to the console…</p></div>
+    <div class="spacer"></div>
+    <div class="chips" id="chips"></div>
+    <div class="pill off" id="mqttPill"><span class="dot"></span><span id="mqttText">MQTT</span></div>
+  </header>
+
+  <div class="grid hero">
+    <div class="card game fade">
+      <h2>Now playing <span class="right" id="gameBadge"></span></h2>
+      <div class="title" id="gameName">—</div>
+      <div class="sub mono" id="gameId">No game running</div>
+      <div class="fps"><div class="big num" id="fpsBig">–</div><span>frames per second</span></div>
+    </div>
+    <div class="card fade">
+      <h2>Live <small id="updated"></small></h2>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </div>
+
+  <div class="grid two section">
+    <div class="card fade"><h2>Temperatures <small>every sensor the console reports</small></h2><div class="bars" id="temps"><div class="empty">Waiting for values…</div></div></div>
+    <div class="card fade"><h2>CPU <small id="cpuSub"></small></h2><div class="cores" id="cores"></div>
+      <h2 style="margin-top:20px">Power rails <small id="powerSub"></small></h2><div class="bars" id="rails"></div></div>
+  </div>
+
+  <div class="grid three section">
+    <div class="card fade"><h2>Storage</h2><div class="disks" id="disks"></div></div>
+    <div class="card fade"><h2>Network</h2><div id="net"></div><h2 style="margin-top:20px">Memory</h2><div class="bars" id="mem"></div></div>
+    <div class="card fade">
+      <h2>MQTT broker <small>Home Assistant connection</small></h2>
+      <form id="cfg" autocomplete="off">
+        <div class="row">
+          <label class="f">Broker host<input type="text" id="host" placeholder="192.168.1.10 or homeassistant.local" spellcheck="false"></label>
+          <label class="f">Port<input type="number" id="port" min="1" max="65535" value="1883"></label>
+        </div>
+        <label class="f">Username<input type="text" id="user" spellcheck="false" autocomplete="off"></label>
+        <label class="f">Password<div class="pw"><input type="password" id="pass" autocomplete="new-password"><button type="button" id="peek">SHOW</button></div></label>
+        <label class="f">Publish every <b id="intVal" style="color:var(--text)">10 s</b><input type="range" id="interval" min="5" max="300" step="5" value="10"></label>
+        <div class="switch"><div><b>Power actions</b><small>Rest mode and power off buttons in Home Assistant</small></div><input type="checkbox" id="power"></div>
+        <div class="actions"><button class="primary" id="save" type="submit">Save &amp; connect</button><span class="msg" id="saveMsg"></span></div>
+        <div class="status-box" id="statusBox"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card section fade">
+    <h2>Processes <small id="procSub"></small><span class="right"><input type="search" id="procFilter" placeholder="Filter processes" style="padding:8px 12px;width:220px"></span></h2>
+    <div style="max-height:420px;overflow:auto"><table><thead><tr><th>Name</th><th class="r">Instances</th><th class="r">Memory</th><th class="r">CPU time</th></tr></thead><tbody id="procs"></tbody></table></div>
+  </div>
+
+  <div class="card section fade">
+    <h2>All values <small id="allSub"></small><span class="right tools"><input type="search" id="filter" placeholder="Search metrics, labels, help…" style="padding:8px 12px;width:280px"></span></h2>
+    <div id="families"></div>
+  </div>
+
+  <footer>ps5-ha <span id="ver"></span> · based on ps5-homeassistant and ps5-exporter by Marice (GPL-3.0) · values from <a class="mono" href="metrics" style="color:var(--muted)">/metrics</a></footer>
+</div>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var state = null, metrics = {}, help = {}, hist = {}, lastNet = null, openFamilies = {}, editing = false;
+var HISTORY = 90;
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function fmtBytes(b) { if (b == null || isNaN(b)) return "–"; var u = ["B", "KB", "MB", "GB", "TB"], i = 0; b = Number(b); while (Math.abs(b) >= 1000 && i < u.length - 1) { b /= 1000; i++; } return (i ? b.toFixed(b >= 100 ? 0 : 1) : b) + " " + u[i]; }
+function fmtDur(s) { s = Math.floor(s); var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? d + "d " + h + "h" : h ? h + "h " + m + "m" : m + "m " + (s % 60) + "s"; }
+function fmtNum(v, d) { return v == null || isNaN(v) ? "–" : Number(v).toFixed(d == null ? 0 : d); }
+function fmtValue(name, v) {
+  if (isNaN(v)) return String(v);
+  if (/_bytes(_total)?$/.test(name)) return fmtBytes(v);
+  if (/_ratio$/.test(name)) return (v * 100).toFixed(1) + " %";
+  if (/_hertz$/.test(name)) return v >= 1e9 ? (v / 1e9).toFixed(2) + " GHz" : (v / 1e6).toFixed(0) + " MHz";
+  if (/_celsius$/.test(name)) return v.toFixed(1) + " °C";
+  if (/_watts$/.test(name)) return v.toFixed(2) + " W";
+  if (/_volts$/.test(name)) return v.toFixed(3) + " V";
+  if (/_amperes$/.test(name)) return v.toFixed(3) + " A";
+  if (/(uptime|operating)_seconds/.test(name)) return fmtDur(v);
+  if (/_time_seconds$/.test(name) && v > 1e9) return new Date(v * 1000).toLocaleString();
+  if (/_seconds(_total)?$/.test(name)) return v < 10 ? v.toFixed(3) + " s" : fmtDur(v);
+  return Math.abs(v) >= 1e6 ? v.toExponential(3) : (Math.round(v * 1000) / 1000).toString();
+}
+
+/* Prometheus text -> { family: [ {labels:{}, value} ] } */
+function parseMetrics(text) {
+  var out = {}, h = {};
+  text.split("\n").forEach(function (line) {
+    if (!line) return;
+    if (line.indexOf("# HELP ") === 0) { var sp = line.indexOf(" ", 7); h[line.slice(7, sp)] = line.slice(sp + 1); return; }
+    if (line[0] === "#") return;
+    var m = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{(.*)\})?\s+(\S+)/.exec(line);
+    if (!m) return;
+    var labels = {}, s = m[3] || "", re = /([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"/g, x;
+    while ((x = re.exec(s))) labels[x[1]] = x[2].replace(/\\n/g, "\n").replace(/\\(.)/g, "$1");
+    (out[m[1]] = out[m[1]] || []).push({ labels: labels, value: parseFloat(m[4]) });
+  });
+  metrics = out; help = h;
+}
+function one(name, test) { var l = metrics[name] || []; for (var i = 0; i < l.length; i++) if (!test || test(l[i].labels)) return l[i]; return null; }
+
+function push(key, v) { if (v == null || isNaN(v)) return; var h = hist[key] = hist[key] || []; h.push(v); if (h.length > HISTORY) h.shift(); }
+function spark(key, color) {
+  var h = hist[key] || []; if (h.length < 2) return '<svg class="spark"></svg>';
+  var min = Math.min.apply(null, h), max = Math.max.apply(null, h), span = max - min || 1, w = 200, ht = 34;
+  var pts = h.map(function (v, i) { return (i / (h.length - 1) * w).toFixed(1) + "," + (ht - 3 - (v - min) / span * (ht - 8)).toFixed(1); });
+  var id = "g" + key;
+  return '<svg class="spark" viewBox="0 0 ' + w + ' ' + ht + '" preserveAspectRatio="none"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".35"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' +
+    '<polygon fill="url(#' + id + ')" points="0,' + ht + ' ' + pts.join(" ") + ' ' + pts[pts.length - 1].split(",")[0] + ',' + ht + '"/>' +
+    '<polyline fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linejoin="round" points="' + pts.join(" ") + '"/></svg>';
+}
+function ring(frac, color) {
+  var r = 26, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
+  return '<svg class="ring" viewBox="0 0 64 64"><circle class="track" cx="32" cy="32" r="' + r + '"/><circle class="val" cx="32" cy="32" r="' + r + '" stroke="' + color + '" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - f)).toFixed(1) + '" transform="rotate(-90 32 32)"/></svg>';
+}
+function heat(t) { return t >= 85 ? "#f87171" : t >= 70 ? "#fbbf24" : t >= 55 ? "#a78bfa" : "#38e1ff"; }
+
+function renderTiles() {
+  var r = (state && state.readings) || {};
+  var tiles = [
+    { k: "temperature", label: "Temperature", v: r.temperature, unit: "°C", d: 0, frac: (r.temperature || 0) / 100, color: heat(r.temperature || 0) },
+    { k: "power", label: "Power", v: r.power, unit: "W", d: 1, frac: (r.power || 0) / 250, color: "#f472b6" },
+    { k: "cpu", label: "CPU load", v: r.cpu_load, unit: "%", d: 0, frac: (r.cpu_load || 0) / 100, color: "#38e1ff" },
+    { k: "fan", label: "Fan", v: r.fan, unit: "%", d: 0, frac: (r.fan || 0) / 100, color: "#34d399" },
+    { k: "gpu", label: "GPU clock", v: r.gpu_clock, unit: "MHz", d: 0, frac: (r.gpu_clock || 0) / 2500, color: "#8b5cf6" },
+    { k: "gpupw", label: "GPU power", v: r.gpu_power, unit: "W", d: 1, frac: (r.gpu_power || 0) / 200, color: "#fbbf24" }
+  ];
+  $("tiles").innerHTML = tiles.map(function (t) {
+    return '<div class="tile">' + ring(t.frac, t.color) + '<div><div class="label">' + t.label + '</div><div class="value num">' + fmtNum(t.v, t.d) + '<small>' + t.unit + '</small></div></div>' + spark(t.k, t.color) + '</div>';
+  }).join("");
+}
+
+function renderHeader() {
+  var s = state || {}, c = s.console || {}, r = s.readings || {};
+  $("subtitle").textContent = (c.model || "PS5") + (c.firmware ? " · firmware " + c.firmware : "") + (r.uptime != null ? " · up " + fmtDur(r.uptime) : "");
+  $("ver").textContent = s.version ? "v" + s.version : "";
+  var chips = [];
+  if (r.ip_address) chips.push("IP <b class='mono'>" + esc(r.ip_address) + "</b>");
+  chips.push("Signal <b>" + (r.signal ? "on" : "off") + "</b>");
+  if (c.id) chips.push("ID <b class='mono'>" + esc(c.id) + "</b>");
+  $("chips").innerHTML = chips.map(function (x) { return '<span class="chip">' + x + "</span>"; }).join("");
+  var st = s.state || "unknown", pill = $("mqttPill");
+  pill.className = "pill " + (st === "connected" ? "ok" : st === "connecting" ? "warn" : st === "not configured" ? "off" : "bad");
+  $("mqttText").textContent = "MQTT " + st;
+  $("gameName").textContent = r.game || "Nothing running";
+  $("gameId").textContent = r.game_id ? r.game_id : "Start a game to see it here";
+  $("gameBadge").innerHTML = r.game_running ? '<span class="badge"><span class="dot" style="background:var(--green)"></span>In game</span>' : '<span class="badge idle">Idle</span>';
+  $("fpsBig").textContent = r.fps != null ? Math.round(r.fps) : "–";
+  $("updated").textContent = "updated " + new Date().toLocaleTimeString();
+  var box = [["State", esc(st)], ["Last error", esc(s.error || "–")], ["Live events", esc(s.events || "working")], ["Broker", esc((s.config && s.config.host) ? s.config.host + ":" + s.config.port : "not set")]];
+  $("statusBox").innerHTML = box.map(function (x) { return "<div><span>" + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("");
+}
+
+function renderDetails() {
+  var temps = (metrics.ps5_temperature_celsius || []).slice().sort(function (a, b) { return b.value - a.value; });
+  $("temps").innerHTML = temps.length ? temps.map(function (t) {
+    return '<div class="bar"><span class="name">' + esc(t.labels.sensor || "cpu") + '</span><div class="track"><div class="fill" style="width:' + Math.min(100, t.value) + '%;background:linear-gradient(90deg,#38e1ff,' + heat(t.value) + ')"></div></div><span class="v num">' + t.value.toFixed(1) + ' °C</span></div>';
+  }).join("") : '<div class="empty">No temperature sensors</div>';
+
+  var cores = (metrics.ps5_cpu_usage_ratio || []).slice().sort(function (a, b) { return a.labels.core - b.labels.core; });
+  $("cores").innerHTML = cores.map(function (c) { var p = c.value * 100; return '<div class="core" title="Core ' + esc(c.labels.core) + '"><i style="height:' + p.toFixed(0) + '%"></i><span class="num">' + p.toFixed(0) + "%</span></div>"; }).join("") || '<div class="empty" style="grid-column:1/-1">CPU load appears after a few seconds</div>';
+  var f = one("ps5_cpu_frequency_hertz");
+  $("cpuSub").textContent = cores.length + " logical cores" + (f ? " · " + fmtValue("x_hertz", f.value) : "");
+
+  var rails = (metrics.ps5_power_rail_watts || []).slice().sort(function (a, b) { return b.value - a.value; });
+  var maxRail = rails.length ? rails[0].value || 1 : 1;
+  $("rails").innerHTML = rails.map(function (r) {
+    var label = r.labels.name || r.labels.rail || "rail";
+    return '<div class="bar"><span class="name">' + esc(label) + '</span><div class="track"><div class="fill" style="width:' + (r.value / maxRail * 100).toFixed(0) + '%;background:linear-gradient(90deg,#fbbf24,#f472b6)"></div></div><span class="v num">' + r.value.toFixed(2) + " W</span></div>";
+  }).join("") || '<div class="empty">No power rails</div>';
+  var tot = one("ps5_power_watts"); $("powerSub").textContent = tot ? "total " + tot.value.toFixed(1) + " W" : "";
+
+  var sizes = metrics.ps5_filesystem_size_bytes || [], disks = [];
+  sizes.forEach(function (s) {
+    var mp = s.labels.mountpoint || s.labels.mount_point || s.labels.path || "?";
+    if (!/^\/(user|data|mnt\/(ext|usb)\d|system_data)$/.test(mp)) return;
+    var avail = one("ps5_filesystem_avail_bytes", function (l) { return (l.mountpoint || l.mount_point || l.path) === mp; });
+    if (!s.value) return;
+    disks.push({ mp: mp, size: s.value, avail: avail ? avail.value : null });
+  });
+  var names = { "/user": "Internal", "/data": "Internal (data)", "/system_data": "System data", "/mnt/ext1": "Extended storage", "/mnt/ext0": "Extended storage", "/mnt/usb0": "USB drive", "/mnt/usb1": "USB drive 2" };
+  $("disks").innerHTML = disks.map(function (d) {
+    var used = d.avail == null ? 0 : (d.size - d.avail) / d.size;
+    return '<div class="disk"><div class="top"><b>' + esc(names[d.mp] || d.mp) + ' <span class="mono" style="font-weight:400">' + esc(d.mp) + '</span></b><span class="num">' + fmtBytes(d.avail) + " free of " + fmtBytes(d.size) + '</span></div><div class="track"><div class="fill' + (used > .9 ? " hot" : "") + '" style="width:' + (used * 100).toFixed(1) + '%"></div></div></div>';
+  }).join("") || '<div class="empty">No drives</div>';
+
+  var now = Date.now(), rx = metrics.ps5_network_receive_bytes_total || [], tx = metrics.ps5_network_transmit_bytes_total || [], rows = [];
+  rx.forEach(function (r) {
+    var dev = r.labels.device, t = one("ps5_network_transmit_bytes_total", function (l) { return l.device === dev; });
+    var info = one("ps5_network_info", function (l) { return l.device === dev; });
+    var rate = "";
+    if (lastNet && lastNet.t < now && lastNet[dev]) {
+      var dt = (now - lastNet.t) / 1000;
+      rate = "↓ " + fmtBytes(Math.max(0, (r.value - lastNet[dev].rx) / dt)) + "/s · ↑ " + fmtBytes(Math.max(0, ((t ? t.value : 0) - lastNet[dev].tx) / dt)) + "/s";
+    }
+    rows.push("<tr><td><b>" + esc(dev) + "</b>" + (info && info.labels.address ? ' <span class="mono" style="color:var(--muted)">' + esc(info.labels.address) + "</span>" : "") + '<div style="color:var(--faint);font-size:12px">' + rate + '</div></td><td class="r num">' + fmtBytes(r.value) + '</td><td class="r num">' + fmtBytes(t ? t.value : null) + "</td></tr>");
+  });
+  var snap = { t: now }; rx.forEach(function (r) { var t = one("ps5_network_transmit_bytes_total", function (l) { return l.device === r.labels.device; }); snap[r.labels.device] = { rx: r.value, tx: t ? t.value : 0 }; }); lastNet = snap;
+  $("net").innerHTML = rows.length ? '<table><thead><tr><th>Interface</th><th class="r">Received</th><th class="r">Sent</th></tr></thead><tbody>' + rows.join("") + "</tbody></table>" : '<div class="empty">No network data</div>';
+
+  var mem = [];
+  var dm = one("ps5_direct_memory_bytes"), dmf = one("ps5_direct_memory_largest_free_bytes");
+  if (dm) mem.push(["Direct memory", dm.value, dmf ? dm.value - dmf.value : null]);
+  var sw = one("ps5_swap_size_bytes"), swf = one("ps5_swap_free_bytes");
+  if (sw && sw.value) mem.push(["Swap", sw.value, swf ? sw.value - swf.value : null]);
+  $("mem").innerHTML = mem.map(function (m) { var p = m[2] == null ? 0 : m[2] / m[1] * 100; return '<div class="bar"><span class="name">' + m[0] + '</span><div class="track"><div class="fill" style="width:' + p.toFixed(0) + '%"></div></div><span class="v num">' + fmtBytes(m[1]) + "</span></div>"; }).join("") || '<div class="empty">No memory data</div>';
+
+  var q = $("procFilter").value.toLowerCase(), res = metrics.ps5_process_resident_bytes || [];
+  var procs = res.map(function (r) {
+    var n = r.labels.name, inst = one("ps5_process_instances", function (l) { return l.name === n; }), cpu = one("ps5_process_cpu_seconds_total", function (l) { return l.name === n; });
+    return { n: n, mem: r.value, inst: inst ? inst.value : null, cpu: cpu ? cpu.value : null };
+  }).filter(function (p) { return !q || String(p.n).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return b.mem - a.mem; });
+  var count = one("ps5_processes"); $("procSub").textContent = (count ? count.value + " processes · " : "") + "sorted by memory";
+  $("procs").innerHTML = procs.slice(0, 200).map(function (p) { return '<tr><td class="mono">' + esc(p.n) + '</td><td class="r num">' + fmtNum(p.inst) + '</td><td class="r num">' + fmtBytes(p.mem) + '</td><td class="r num">' + (p.cpu == null ? "–" : fmtValue("x_seconds", p.cpu)) + "</td></tr>"; }).join("") || '<tr><td colspan="4" class="empty">No processes</td></tr>';
+}
+
+function renderFamilies() {
+  var q = $("filter").value.toLowerCase(), keys = Object.keys(metrics).sort(), html = [], shown = 0, total = 0;
+  keys.forEach(function (name) {
+    var list = metrics[name]; total += list.length;
+    var hay = (name + " " + (help[name] || "") + " " + list.map(function (s) { return Object.keys(s.labels).map(function (k) { return k + "=" + s.labels[k]; }).join(" "); }).join(" ")).toLowerCase();
+    if (q && hay.indexOf(q) < 0) return;
+    shown += list.length;
+    var info = /_info$/.test(name) && list.length === 1 ? Object.keys(list[0].labels).map(function (k) { return list[0].labels[k]; }).join(" · ") : "";
+    var first = list.length === 1 ? '<span class="first num">' + esc(info || fmtValue(name, list[0].value)) + "</span>" : '<span class="c">' + list.length + " series</span>";
+    var rows = list.map(function (s) {
+      var lbl = Object.keys(s.labels).map(function (k) { return '<span class="lbl">' + esc(k) + "=<b>" + esc(s.labels[k]) + "</b></span>"; }).join("");
+      return "<tr><td>" + (lbl || '<span style="color:var(--faint)">—</span>') + '</td><td class="r num" style="white-space:nowrap">' + esc(fmtValue(name, s.value)) + '</td><td class="r num mono" style="color:var(--faint);white-space:nowrap">' + esc(s.value) + "</td></tr>";
+    }).join("");
+    html.push('<details class="family" data-n="' + esc(name) + '"' + (openFamilies[name] || q ? " open" : "") + '><summary><span class="n mono">' + esc(name) + '</span><span class="h">' + esc(help[name] || "") + "</span>" + first + '</summary><table><tbody>' + rows + "</tbody></table></details>");
+  });
+  $("families").innerHTML = html.join("") || '<div class="empty">No values match</div>';
+  $("allSub").textContent = shown + " of " + total + " values in " + keys.length + " families";
+  Array.prototype.forEach.call(document.querySelectorAll(".family"), function (d) { d.addEventListener("toggle", function () { openFamilies[d.getAttribute("data-n")] = d.open; }); });
+}
+
+function fillForm(force) {
+  if (!state || !state.config || (editing && !force)) return;
+  var c = state.config;
+  $("host").value = c.host || ""; $("port").value = c.port || 1883; $("user").value = c.username || "";
+  $("pass").value = ""; $("pass").placeholder = c.password_set ? "•••••••• stored — leave empty to keep" : "no password";
+  $("interval").value = c.interval || 10; $("intVal").textContent = (c.interval || 10) + " s";
+  $("power").checked = !!c.power_actions;
+}
+
+function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+var firstState = true;
+function tick() {
+  getJSON("api/state").then(function (s) {
+    state = s; var r = s.readings || {};
+    push("temperature", r.temperature); push("power", r.power); push("cpu", r.cpu_load); push("fan", r.fan); push("gpu", r.gpu_clock); push("gpupw", r.gpu_power);
+    renderHeader(); renderTiles();
+    if (firstState) { fillForm(true); firstState = false; }
+  }).catch(function () { var p = $("mqttPill"); p.className = "pill bad"; $("mqttText").textContent = "console not reachable"; });
+  fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
+}
+
+["host", "port", "user", "pass", "interval", "power"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
+$("interval").addEventListener("input", function () { $("intVal").textContent = this.value + " s"; });
+$("peek").addEventListener("click", function () { var p = $("pass"); p.type = p.type === "password" ? "text" : "password"; this.textContent = p.type === "password" ? "SHOW" : "HIDE"; });
+$("filter").addEventListener("input", renderFamilies);
+$("procFilter").addEventListener("input", renderDetails);
+$("cfg").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var body = { host: $("host").value.trim(), port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), power_actions: $("power").checked };
+  if ($("pass").value) body.password = $("pass").value;
+  var msg = $("saveMsg"), btn = $("save"); btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) {
+      if (!x.ok) throw new Error(x.j.error || "not saved");
+      msg.className = "msg ok"; msg.textContent = "Saved — connecting…"; editing = false;
+      if (state) state.config = x.j; fillForm(true); setTimeout(tick, 1500);
+    })
+    .catch(function (err) { msg.className = "msg bad"; msg.textContent = err.message; })
+    .then(function () { btn.disabled = false; });
+});
+renderTiles(); tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

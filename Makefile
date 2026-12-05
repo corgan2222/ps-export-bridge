@@ -1,21 +1,28 @@
-# ps5-homeassistant: build with the ps5-payload-dev SDK (PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk).
-#   make           ps5-homeassistant.elf      the local API on 127.0.0.1 only
-#   make dev       ps5-homeassistant-dev.elf  the API also on the network, for testing from a PC; never release it
+# ps5-ha: ps5-homeassistant with ps5-exporter's measurements built in and a web interface on port 9161.
+# Build with the ps5-payload-dev SDK (PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk).
+#   make           ps5-ha.elf      the local API on 127.0.0.1 only, the web interface on the network
+#   make dev       ps5-ha-dev.elf  the API also on the network, for testing from a PC; never release it
 #   make test      host tests with AddressSanitizer and UBSan (gcc, no SDK)
 PS5_HOST ?= 192.0.2.25
 
-TITLE   := ps5-homeassistant
-VERSION := 0.3.0
+.DEFAULT_GOAL := all
+TITLE   := ps5-ha
+VERSION := 0.4.0
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 endif
 
-CFLAGS := -Wall -Wextra -O2 -std=c11 -D_DEFAULT_SOURCE -DHA_VERSION='"$(VERSION)"'
+CFLAGS := -Wall -Wextra -O2 -std=c11 -D_DEFAULT_SOURCE -DHA_VERSION='"$(VERSION)"' -Isrc
 LDLIBS := -lkernel_sys -lSceSystemService -lpthread
 SRCS   := src/main.c src/mqtt.c src/config.c src/json.c src/buf.c src/http.c src/sources.c src/discovery.c src/power.c \
-          src/events.c src/notifications.c src/chain.c src/procs.c src/launch.c
-HDRS   := $(wildcard src/*.h)
+          src/events.c src/notifications.c src/chain.c src/procs.c src/launch.c src/collect.c           src/collect/metrics.c src/collect/sensors.c src/collect/cpuload.c src/collect/fps.c src/collect/optional.c           src/collect/shadowmount.c src/collect/http_post.c
+HDRS   := $(wildcard src/*.h src/collect/*.h) src/web_index.h
+PYTHON ?= python3
+
+# The web page travels inside the payload as a C string.
+src/web_index.h: web/index.html tools/embed.py
+	$(PYTHON) tools/embed.py web/index.html $@
 
 # SQLite (public domain, third_party/sqlite) reads the system's notification database. Built once into its own
 # object, without the project's warnings (upstream code, left as it is), optimised for size: -Os takes the ELF from 1.4 to
@@ -52,7 +59,7 @@ test: build/host/sqlite3.o
 	@mkdir -p build/config
 	@$(HOST_CC) $(HOST_FLAGS) -DCONFIG_DIRECTORY='"build/config"' -o build/test_homeassistant \
 		tests/test_homeassistant.c src/mqtt.c src/config.c src/json.c src/buf.c src/http.c src/sources.c src/discovery.c \
-		src/events.c src/notifications.c src/chain.c build/host/sqlite3.o -lm
+		src/events.c src/notifications.c src/chain.c tests/collect_stub.c build/host/sqlite3.o -lm -lpthread
 	@./build/test_homeassistant
 
 clean:

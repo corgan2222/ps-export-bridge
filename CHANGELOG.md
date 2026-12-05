@@ -1,3 +1,9 @@
+## ps5-ha 0.4.0
+
+- The ps5-exporter collectors run inside the payload (`src/collect/`, `src/collect.c`); ps5-exporter is no longer needed.
+- Web interface on port 9161: live values, all metrics, MQTT broker editor; `/metrics` in Prometheus format.
+- The "ps5-exporter" health entity is named "Metrics".
+
 # Changelog
 
 All notable changes to this project are documented here. The format is based on

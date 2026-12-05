@@ -1,5 +1,28 @@
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/H5L629ZHNX)
 
+# ps5-ha
+
+A local copy of [ps5-homeassistant](https://github.com/Marice/ps5-homeassistant) by Marice (GPL-3.0) with two
+changes:
+
+- **No ps5-exporter needed.** The measurements of [ps5-exporter](https://github.com/Marice/ps5-exporter) (same
+  author, GPL-3.0, copied from ba8a3fc into `src/collect/`) run inside this payload. Home Assistant gets the same
+  values as before; the "ps5-exporter" health entity is now called "Metrics" and says whether the measurement works.
+- **A web interface** on `http://<console-ip>:9161`: every value live (temperatures, CPU cores, power rails,
+  storage, network, memory, processes, and a searchable list of all metrics), and an editor for the MQTT broker
+  login. `http://<console-ip>:9161/metrics` serves the Prometheus text, so a Prometheus scrape works too.
+
+Changes from the page need the `X-PS5-HA` header and, when the browser sends one, an `Origin` matching the page;
+the stored password is never sent back. The page has no login: anyone on your network can open it and change the
+broker settings.
+
+Run either ps5-ha or ps5-homeassistant, not both: they share the config (`/data/ps5-homeassistant/config.json`),
+the local API port 9160 and the MQTT client ID. ps5-signal stays optional (beep and light).
+
+`make` builds `ps5-ha.elf`; `node tools/preview.mjs` shows the web interface with made-up values, without a console.
+
+---
+
 # ps5-homeassistant
 
 Your jailbroken PS5 as a device in [Home Assistant](https://www.home-assistant.io/), from inside the console.

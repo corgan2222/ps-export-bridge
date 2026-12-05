@@ -32,11 +32,15 @@
 #include "power.h"
 #include "procs.h"
 #include "sources.h"
+#include "collect.h"
+#include "web_index.h"
 
 #ifndef HA_VERSION
 #define HA_VERSION "0.0.0-dev"
 #endif
 #define API_PORT 9160
+/* The web interface (index page, values, MQTT login) on the network. */
+#define WEB_PORT 9161
 
 /* The version in the file itself, so Signal Companion can tell an older copy from its own. */
 __attribute__((used)) static const volatile char version_marker[] = "PS5HA_VER:" HA_VERSION;
@@ -205,6 +209,93 @@ static void* serve_api(void* unused)
 		const int any_address = 0;
 #endif
 		if (http_serve(API_PORT, any_address, handle, &g_quit) != 0) sleep(1); /* busy port, or rest mode closed it */
+	}
+	return NULL;
+}
+
+/* ---- web interface (WEB_PORT, on the network) ---- */
+
+static char g_id[16]; /* the console's ID (console_id, below) */
+
+/* A change must come from the page itself: the X-PS5-HA header (a cross-site form can't set it, and the server
+   answers no CORS preflight) and, when the browser sends one, an Origin with the same host and port. */
+static bool same_site(const char* head)
+{
+	char marker[8], origin[160], host[160];
+	if (!http_header(head, "X-PS5-HA", marker, sizeof(marker)) || strcmp(marker, "1") != 0) return false;
+	if (!http_header(head, "Origin", origin, sizeof(origin))) return true;
+	if (!http_header(head, "Host", host, sizeof(host))) return false;
+	const char* o = strstr(origin, "://");
+	return o && strcmp(o + 3, host) == 0;
+}
+
+static void web_state(char* out, size_t cap)
+{
+	readings r;
+	sources_read(&r);
+	char conf[512];
+	Buf b;
+	buf_init(&b, out, cap);
+	pthread_mutex_lock(&g_lock);
+	config_public_json(&g_config, conf, sizeof(conf));
+	buf_addf(&b, "{\"service\":\"ps5-ha\",\"version\":\"%s\",\"state\":\"%s\",\"error\":\"", HA_VERSION, g_state);
+	add_json_text(&b, g_error);
+	buf_addf(&b, "\",\"events\":\"");
+	add_json_text(&b, g_events_note);
+	buf_addf(&b, "\",\"config\":%s,", conf);
+	pthread_mutex_unlock(&g_lock);
+	buf_addf(&b, "\"console\":{\"model\":\"");
+	add_json_text(&b, r.model);
+	buf_addf(&b, "\",\"firmware\":\"");
+	add_json_text(&b, r.firmware);
+	buf_addf(&b, "\",\"id\":\"%s\"},\"readings\":", g_id);
+	discovery_state(&r, &b);
+	buf_addf(&b, "}");
+}
+
+static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
+                       size_t cap, http_response* out)
+{
+	out->code = 200;
+	out->type = "application/json";
+	out->data = scratch;
+	if ((strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0) && strcmp(method, "GET") == 0) {
+		out->type = "text/html; charset=utf-8";
+		out->data = WEB_INDEX;
+		out->length = sizeof(WEB_INDEX) - 1;
+		return;
+	}
+	if (strcmp(path, "/api/state") == 0 && strcmp(method, "GET") == 0) {
+		web_state(scratch, cap);
+		return;
+	}
+	if (strcmp(path, "/metrics") == 0 && strcmp(method, "GET") == 0) {
+		/* Prometheus text, as ps5-exporter serves it: the web page lists every value from here. */
+		out->type = "text/plain; version=0.0.4; charset=utf-8";
+		if (collect_snapshot(scratch, cap, 2000) < 0) {
+			out->code = 500;
+			snprintf(scratch, cap, "# the measurement did not work\n");
+		}
+		return;
+	}
+	if (strcmp(path, "/api/config") == 0 && strcmp(method, "PUT") == 0) {
+		if (!same_site(head)) {
+			out->code = 403;
+			snprintf(scratch, cap, "{\"error\":\"changes are only accepted from the page itself\"}");
+			return;
+		}
+		out->code = handle("PUT", "/config", body, scratch, cap);
+		return;
+	}
+	out->code = 404;
+	snprintf(scratch, cap, "{\"error\":\"not found\"}");
+}
+
+static void* serve_web(void* unused)
+{
+	(void)unused;
+	while (!g_quit) {
+		if (http_serve_ex(WEB_PORT, 1, handle_web, &g_quit) != 0) sleep(1); /* busy port, or rest mode closed it */
 	}
 	return NULL;
 }
@@ -722,8 +813,10 @@ int main(void)
 		set_status("not configured", error);
 		config_defaults(&g_config);
 	}
-	pthread_t api;
+	collect_start();
+	pthread_t api, web;
 	pthread_create(&api, NULL, serve_api, NULL);
+	pthread_create(&web, NULL, serve_web, NULL);
 	int backoff = 1;
 	while (!g_quit) {
 		pthread_mutex_lock(&g_lock);
@@ -744,5 +837,6 @@ int main(void)
 		if (backoff < 60) backoff *= 2;
 	}
 	pthread_join(api, NULL);
+	pthread_join(web, NULL);
 	return 0;
 }

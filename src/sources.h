@@ -1,4 +1,5 @@
-/* What the bridge publishes, read from ps5-exporter's /metrics (127.0.0.1:9100) and ps5-signal (127.0.0.1:9150). */
+/* What the bridge publishes: measured in this payload (collect.c, the collectors of ps5-exporter) and read from
+   ps5-signal (127.0.0.1:9150). */
 #ifndef SOURCES_H
 #define SOURCES_H
 
@@ -15,7 +16,7 @@ typedef struct {
 } reading;
 
 typedef struct {
-	bool exporter;          /* ps5-exporter answered */
+	bool exporter;          /* the measurement worked (collect.c; formerly: ps5-exporter answered) */
 	bool signal;            /* ps5-signal answered */
 	reading temperature;    /* hottest sensor, C */
 	reading power;          /* ps5_power_watts */

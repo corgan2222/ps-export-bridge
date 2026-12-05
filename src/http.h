@@ -12,6 +12,25 @@ typedef int (*http_handler)(const char* method, const char* path, const char* re
    unusable (rest mode), so the caller can open it again. */
 int http_serve(int port, int any_address, http_handler handler, volatile int* stop);
 
+/* The web interface's server: any content type, larger answers, and the request head for header checks. */
+typedef struct {
+	int code;
+	const char* type;       /* Content-Type */
+	const char* data;       /* the body: static content, or the scratch buffer the handler filled */
+	size_t length;
+} http_response;
+
+/* head is the request line and headers (up to the blank line); body is NUL-terminated, "" when there is none.
+   scratch (cap bytes) may hold the answer; out->data points at it or at static content. */
+typedef void (*http_handler_ex)(const char* method, const char* path, const char* head, const char* body, char* scratch,
+                                size_t cap, http_response* out);
+
+/* Like http_serve, with http_handler_ex. */
+int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile int* stop);
+
+/* The value of header name (case-insensitive) in a request head into out; false when it is not there. */
+int http_header(const char* head, const char* name, char* out, size_t cap);
+
 /* Sends a request to http://127.0.0.1:port/path (body may be NULL) and stores the response body in out.
    Returns the HTTP status, or a negative value when the service does not answer. */
 int http_request(int port, const char* method, const char* path, const char* body, char* out, size_t out_cap,

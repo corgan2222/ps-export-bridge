@@ -1,5 +1,8 @@
 #include "sources.h"
 
+#include <pthread.h>
+
+#include "collect.h"
 #include "http.h"
 #include "../third_party/sqlite/sqlite3.h"
 
@@ -145,13 +148,18 @@ void sources_parse_metrics(const char* text, size_t length, readings* out)
 
 void sources_read(readings* out)
 {
+	/* The MQTT loop and the web interface both read; the text buffer is shared. */
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 	memset(out, 0, sizeof(*out));
 	static char metrics[256 * 1024];
-	int status = http_request(EXPORTER_PORT, "GET", "/metrics", NULL, metrics, sizeof(metrics), 3000);
-	if (status == 200) {
+	pthread_mutex_lock(&lock);
+	/* Measured in this payload (collect.c), at most two seconds old, so the web interface and MQTT share one. */
+	long length = collect_snapshot(metrics, sizeof(metrics), 2000);
+	if (length >= 0) {
 		out->exporter = true;
-		sources_parse_metrics(metrics, strlen(metrics), out);
+		sources_parse_metrics(metrics, (size_t)length, out);
 	}
+	pthread_mutex_unlock(&lock);
 	char answer[2048];
 	out->signal = http_request(SIGNAL_PORT, "GET", "/status", NULL, answer, sizeof(answer), 1000) == 200;
 }
