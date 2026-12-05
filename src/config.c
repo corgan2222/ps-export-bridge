@@ -14,6 +14,7 @@ void config_defaults(config* out)
 	memset(out, 0, sizeof(*out));
 	out->port = 1883;
 	out->interval = 10;
+	out->interval_idle = 60;
 	out->measure = MEASURE_SAFE;
 }
 
@@ -87,6 +88,11 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 			return fail(error, error_size, "interval: 5-300 seconds");
 		c.interval = (int)n->number;
 	}
+	if ((n = json_member(&doc, root, "interval_idle")) != NULL) {
+		if (n->type != JSON_NUMBER || n->number < 5 || n->number > 600)
+			return fail(error, error_size, "interval_idle: 5-600 seconds");
+		c.interval_idle = (int)n->number;
+	}
 	if ((n = json_member(&doc, root, "power_actions")) != NULL) {
 		if (n->type != JSON_BOOL) return fail(error, error_size, "power_actions: true or false");
 		c.power_actions = n->number != 0;
@@ -151,9 +157,9 @@ bool config_save(const config* c, char* error, size_t error_size)
 	char host_line[340] = "";
 	if (c->host[0]) snprintf(host_line, sizeof(host_line), "\n  \"host\": %s,", host);
 	int written = fprintf(f,
-	                      "{%s\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n"
+	                      "{%s\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
 	                      "  \"power_actions\": %s,\n  \"detail\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
-	                      host_line, c->port, user, pass, c->interval, c->power_actions ? "true" : "false",
+	                      host_line, c->port, user, pass, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
 	                      c->extended ? "extended" : "basic", measure);
 	int closed = fclose(f);
 	if (written < 0 || closed != 0 || rename(temporary, CONFIG_PATH) != 0) {
@@ -170,8 +176,8 @@ void config_public_json(const config* c, char* out, size_t cap)
 	json_string(host, sizeof(host), c->host);
 	json_string(user, sizeof(user), c->username);
 	measure_csv(c->measure, measure, sizeof(measure));
-	snprintf(out, cap, "{\"host\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"power_actions\":%s,"
+	snprintf(out, cap, "{\"host\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,"
 	                   "\"detail\":\"%s\",\"measure\":\"%s\"}",
-	         host, c->port, user, c->password[0] ? "true" : "false", c->interval, c->power_actions ? "true" : "false",
+	         host, c->port, user, c->password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
 	         c->extended ? "extended" : "basic", measure);
 }

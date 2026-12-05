@@ -1,3 +1,9 @@
+## ps5-ha 0.7.0
+
+- Dynamic publish rate: every 10 seconds while a game runs (`interval`), every 60 seconds without one
+  (`interval_idle`, 5-600), two sliders on the web page. A game starting or stopping is sent within 5 seconds.
+- Web page: own footer; the ps5-exporter warning above the measurements is gone.
+
 ## ps5-ha 0.6.0
 
 - ps5-signal is no longer used: the beep before notifications and power actions, the Beep and Blink buttons, the

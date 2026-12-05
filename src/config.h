@@ -4,7 +4,8 @@
  *     "power_actions": false }
  *
  * host is a name or an IPv4 address; port 1-65535; username up to 64 bytes and password up to 128 (both may
- * be empty, and may not hold a quote or backslash); interval 5-300 seconds. The password is stored as given: MQTT sends it as given too.
+ * be empty, and may not hold a quote or backslash); interval 5-300 seconds while a game runs, interval_idle
+ * 5-600 seconds while none runs (default 60; the same value for both gives a fixed rate). The password is stored as given: MQTT sends it as given too.
  * power_actions (default false) lets Home Assistant put the console in rest mode or turn it off.
  * detail is "basic" (default) or "extended": extended also sends every temperature sensor, CPU core, power rail,
  * network interface and the memory pools. */
@@ -25,13 +26,14 @@ typedef struct {
 	int port;
 	char username[65];
 	char password[129];
-	int interval;
+	int interval;      /* seconds between state messages while a game runs */
+	int interval_idle; /* the same while none runs */
 	bool power_actions;
 	bool extended;    /* "detail": "extended" */
 	unsigned measure; /* which measurements run (measure.h), default MEASURE_SAFE; "measure": "info,fan,..." */
 } config;
 
-/* Defaults: no host (not configured), port 1883, interval 10, no power actions. */
+/* Defaults: no host (not configured), port 1883, interval 10 in a game and 60 without, no power actions. */
 void config_defaults(config* out);
 /* Checks text as a config. Fields left out keep the value in out (so a PUT may leave the password out).
    False with a reason in error when it isn't valid; out is then unchanged. */
