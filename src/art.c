@@ -23,6 +23,31 @@ static void write_to(void* context, void* data, int size)
 	s->used += (size_t)size;
 }
 
+static size_t encode(const unsigned char* rgb, int w, int h, unsigned char* out, size_t cap)
+{
+	static const int QUALITIES[] = { 75, 60, 45, 30 };
+	for (size_t i = 0; i < sizeof(QUALITIES) / sizeof(QUALITIES[0]); i++) {
+		sink s = { out, cap, 0, 0 };
+		if (stbi_write_jpg_to_func(write_to, &s, w, h, 3, rgb, QUALITIES[i]) && !s.overflow) return s.used;
+	}
+	return 0;
+}
+
+size_t art_placeholder(unsigned char* out, size_t cap)
+{
+	enum { H = 270 };
+	unsigned char* rgb = malloc((size_t)ART_WIDTH * H * 3);
+	if (!rgb) return 0;
+	for (size_t i = 0; i < (size_t)ART_WIDTH * H; i++) {
+		rgb[i * 3] = 0x06;
+		rgb[i * 3 + 1] = 0x09;
+		rgb[i * 3 + 2] = 0x14;
+	}
+	size_t size = encode(rgb, ART_WIDTH, H, out, cap);
+	free(rgb);
+	return size;
+}
+
 size_t art_jpeg(const unsigned char* png, size_t len, unsigned char* out, size_t cap)
 {
 	if (len == 0 || len > 64u * 1024 * 1024) return 0;
@@ -52,12 +77,7 @@ size_t art_jpeg(const unsigned char* png, size_t len, unsigned char* out, size_t
 		}
 	}
 	stbi_image_free(pixels);
-	static const int QUALITIES[] = { 75, 60, 45, 30 };
-	size_t size = 0;
-	for (size_t i = 0; i < sizeof(QUALITIES) / sizeof(QUALITIES[0]) && size == 0; i++) {
-		sink s = { out, cap, 0, 0 };
-		if (stbi_write_jpg_to_func(write_to, &s, nw, nh, 3, small, QUALITIES[i]) && !s.overflow) size = s.used;
-	}
+	size_t size = encode(small, nw, nh, out, cap);
 	free(small);
 	return size;
 }

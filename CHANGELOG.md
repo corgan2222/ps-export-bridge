@@ -1,8 +1,20 @@
+## ps5-ha 0.6.0
+
+- ps5-signal is no longer used: the beep before notifications and power actions, the Beep and Blink buttons, the
+  Light colour select and the ps5-signal health entity are gone. Home Assistant gets empty configs for them, so
+  they disappear there too.
+- No network traffic entities: the console keeps no byte counters per interface. The two basic sensors and the
+  per-interface extended ones are removed the same way.
+- Game art: every change is sent. Without a game, or for a game without art, a dark placeholder replaces the last
+  picture; the image entity no longer turns unavailable.
+- `GET /api/game-art-mqtt/<TITLE ID>` on port 9161 serves the picture as MQTT sends it.
+- A broker that does not answer gives up after 5 seconds instead of about 75.
+
 ## ps5-ha 0.5.0
 
 - MQTT detail: basic (default) or extended, as a switch on the web page (`"detail"` in the config). Basic adds the
-  CPU temperature, the hottest and average SoC temperature, the CPU clock and the network totals; extended also sends
-  every SoC sensor, CPU core, power rail and interface, direct memory, swap and the process count.
+  CPU temperature, the hottest and average SoC temperature and the CPU clock; extended also sends every SoC
+  sensor, CPU core and power rail, direct memory, swap and the process count.
 - Game art as an MQTT image: the running game's picture, shrunk to 480 pixels wide (stb_image, public domain).
 - Discovery sets `default_entity_id`; Home Assistant ignores `object_id` since 2026.4.
 - The web page asks the Dark Reader extension to leave it alone (`darkreader-lock`).

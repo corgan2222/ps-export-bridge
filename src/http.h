@@ -1,4 +1,4 @@
-/* HTTP/1.0 on loopback: the local API server (127.0.0.1 only) and a client for ps5-exporter and ps5-signal. */
+/* HTTP/1.0 on loopback: the local API server (127.0.0.1 only) and a client for ShadowMountPlus. */
 #ifndef HTTP_H
 #define HTTP_H
 
