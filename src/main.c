@@ -795,7 +795,7 @@ static void power_action(const command* c, mqtt* m, const config* conf)
 	const char* reason;
 	const bool rest = c->kind == COMMAND_REST;
 	if (!power_allowed(conf->power_actions, last, now_ms(), &reason)) {
-		printf("ps5-homeassistant: %s refused: %s\n", rest ? "rest mode" : "power off", reason);
+		printf("ps5-ha: %s refused: %s\n", rest ? "rest mode" : "power off", reason);
 		return;
 	}
 	last = now_ms();
@@ -806,9 +806,9 @@ static void power_action(const command* c, mqtt* m, const config* conf)
 	sleep(2); /* the notification shows, and the message leaves */
 	int rc = rest ? power_rest() : power_off();
 	if (rc != 0) {
-		printf("ps5-homeassistant: %s failed: 0x%08x\n", rest ? "rest mode" : "power off", (unsigned)rc);
+		printf("ps5-ha: %s failed: 0x%08x\n", rest ? "rest mode" : "power off", (unsigned)rc);
 		publish_text(m, will, "online", 1);
-		notify(rest ? "ps5-homeassistant: rest mode did not start" : "ps5-homeassistant: the console did not turn off");
+		notify(rest ? "ps5-ha: rest mode did not start" : "ps5-ha: the console did not turn off");
 	}
 }
 
@@ -906,7 +906,7 @@ static int session(const config* c)
 	static int greeted;
 	if (!greeted) {
 		greeted = 1;
-		notify("ps5-homeassistant: connected to Home Assistant");
+		notify("ps5-ha: connected to Home Assistant");
 	}
 	long long next = now_ms() + (long long)publish_interval(c, &r) * 1000;
 	long long next_check = now_ms() + GAME_CHECK_MS;
