@@ -288,6 +288,12 @@ static void* count_playtime(void* unused)
 		pthread_mutex_lock(&g_playtime_lock);
 		bool changed = strcmp(g_playtime.game_id, r.game_running ? r.game_id : "") != 0;
 		playtime_tick(&g_playtime, r.game_running ? r.game_id : "", elapsed, day);
+		if (changed && g_playtime.game_id[0]) {
+			/* The run began when the game's process did, also when this payload started later. */
+			long long started = procs_started("eboot.bin");
+			long long ago = started > 0 ? (long long)time(NULL) - started : -1;
+			if (ago > 0 && ago < 7 * 24 * 3600) playtime_resume(&g_playtime, (double)ago);
+		}
 		/* Saved once a minute while a game runs, and when it changes. */
 		since_save += PLAYTIME_TICK_S;
 		if (changed || (g_playtime.game_id[0] && since_save >= 60)) {
@@ -360,8 +366,9 @@ static size_t game_art_jpeg(const char* id, unsigned char* out, size_t cap)
 
 /* A trophy's icon from its set's TROPHY.UCP (art.h), shrunk like the game art: its size in out, 0 when there is
    none. The set and the trophy id come from the notification, so only letters, digits and '_' pass. */
-static size_t trophy_icon_jpeg(const notification_row* t, unsigned char* out, size_t cap)
+static size_t trophy_icon_jpeg(const notification_row* t, int* total, unsigned char* out, size_t cap)
 {
+	*total = 0;
 	bool valid = t->np_comm_id[0] && t->trophy_id[0] && strlen(t->trophy_id) <= 4;
 	for (const char* c = t->np_comm_id; valid && *c; c++)
 		valid = (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_';
@@ -378,7 +385,9 @@ static size_t trophy_icon_jpeg(const notification_row* t, unsigned char* out, si
 	size_t table_len = count > 0 ? (size_t)count * ART_UCP_ENTRY : 0;
 	unsigned char* table = table_len ? malloc(table_len) : NULL;
 	unsigned long long offset = 0, length = 0;
-	if (table && fread(table, 1, table_len, f) == table_len && art_ucp_find(table, table_len, name, &offset, &length) &&
+	bool read = table && fread(table, 1, table_len, f) == table_len;
+	if (read) *total = art_ucp_trophies(table, table_len);
+	if (read && art_ucp_find(table, table_len, name, &offset, &length) &&
 	    length > 0 && length < 8 * 1024 * 1024 && fseek(f, (long)offset, SEEK_SET) == 0) {
 		unsigned char* png = malloc((size_t)length);
 		if (png && fread(png, 1, (size_t)length, f) == (size_t)length) size = art_jpeg(png, (size_t)length, out, cap);
@@ -458,14 +467,15 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		out->code = 404;
 		snprintf(scratch, cap, "{\"error\":\"no trophy\"}");
 		if (!notifications_last_trophy(NOTIFICATIONS_PATH, &t)) return;
+		int total = 0;
+		size_t size = trophy_icon_jpeg(&t, &total, jpeg, sizeof(jpeg));
 		if (path[16] == 0) {
 			Buf b;
 			buf_init(&b, scratch, cap);
-			discovery_last_trophy(&t, &b);
+			discovery_last_trophy(&t, total, &b);
 			out->code = 200;
 			return;
 		}
-		size_t size = trophy_icon_jpeg(&t, jpeg, sizeof(jpeg));
 		if (size) {
 			out->code = 200;
 			out->type = "image/jpeg";
@@ -866,13 +876,14 @@ static int publish_last_trophy(mqtt* m)
 	g_trophy_due = false;
 	static notification_row t;
 	if (!notifications_last_trophy(NOTIFICATIONS_PATH, &t) || t.id == g_trophy_sent) return 0;
+	static unsigned char jpeg[60 * 1024];
+	int total = 0;
+	size_t size = trophy_icon_jpeg(&t, &total, jpeg, sizeof(jpeg));
 	static char storage[1024];
 	Buf b;
 	buf_init(&b, storage, sizeof(storage));
-	discovery_last_trophy(&t, &b);
+	discovery_last_trophy(&t, total, &b);
 	if (b.truncated || publish_text(m, topic("last_trophy"), storage, 1) != 0) return b.truncated ? 0 : -1;
-	static unsigned char jpeg[60 * 1024];
-	size_t size = trophy_icon_jpeg(&t, jpeg, sizeof(jpeg));
 	if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
 	if (size > 0 && mqtt_publish(m, topic("trophy_icon"), jpeg, size, 1) != 0) return -1;
 	g_trophy_sent = t.id;

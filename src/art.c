@@ -48,6 +48,14 @@ int art_ucp_count(const unsigned char* header, size_t len)
 	return count > 4096 ? -1 : (int)count;
 }
 
+int art_ucp_trophies(const unsigned char* entries, size_t len)
+{
+	int n = 0;
+	for (size_t i = 0; i + ART_UCP_ENTRY <= len; i += ART_UCP_ENTRY)
+		n += memcmp(entries + i, "trop", 4) == 0 && memcmp(entries + i + 8, ".png", 5) == 0;
+	return n;
+}
+
 bool art_ucp_find(const unsigned char* entries, size_t len, const char* name, unsigned long long* offset,
                   unsigned long long* size)
 {

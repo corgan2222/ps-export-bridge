@@ -44,7 +44,11 @@ static void column_text(sqlite3_stmt* q, int column, char* out, size_t cap)
 	" json_extract(raw_data, '$.telemetryData.parameters.trophyNpCommId'),"                      \
 	" json_extract(raw_data, '$.viewData.parameters.secondaryText'),"                            \
 	" json_extract(raw_data, '$.viewData.parameters.game.trophySetName'),"                       \
-	" json_extract(raw_data, '$.viewData.parameters.game.progressText')"
+	" json_extract(raw_data, '$.viewData.parameters.game.progressText'),"                       \
+	" json_extract(raw_data, '$.viewData.parameters.game.unlockedBronze'),"                     \
+	" json_extract(raw_data, '$.viewData.parameters.game.unlockedSilver'),"                     \
+	" json_extract(raw_data, '$.viewData.parameters.game.unlockedGold'),"                       \
+	" json_extract(raw_data, '$.viewData.parameters.game.unlockedPlatinum')"
 
 static const char QUERY[] = "SELECT " COLUMNS " FROM `notification`"
 	" WHERE (id > ?1 OR updated_date_time > ?2) AND json_valid(raw_data)"
@@ -69,6 +73,8 @@ static void fill_row(sqlite3_stmt* q, notification_row* row)
 	column_text(q, 10, row->description, sizeof(row->description));
 	column_text(q, 11, row->set_name, sizeof(row->set_name));
 	column_text(q, 12, row->progress, sizeof(row->progress));
+	for (int i = 0; i < 4; i++)
+		row->unlocked[i] = sqlite3_column_type(q, 13 + i) == SQLITE_INTEGER ? sqlite3_column_int(q, 13 + i) : -1;
 }
 
 /* Queries the copy in memory. buffer is SQLite's (sqlite3_malloc64) and freed with the database. */

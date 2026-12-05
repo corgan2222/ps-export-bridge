@@ -26,6 +26,9 @@ typedef struct {
 void playtime_init(playtime* p);
 /* elapsed_s since the last tick (capped at PLAYTIME_MAX_STEP_S). A new game or none ends the run. */
 void playtime_tick(playtime* p, const char* game_id, double elapsed_s, const char* day);
+/* The current run began run_s ago (the game's process start), before this payload counted it: the run takes
+   that, and today's total is at least as long. Nothing while no game runs. */
+void playtime_resume(playtime* p, double run_s);
 /* Today's seconds of a title, 0 when it was not played today. */
 double playtime_today(const playtime* p, const char* game_id);
 

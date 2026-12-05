@@ -1,3 +1,9 @@
+## ps5-ha 0.13.0
+
+- "Playing for" starts when the game's process did, also when ps5-ha started later; today's total is at least that.
+- Last trophy: earned trophies of the set by grade (`earned_bronze` ... `earned_total`) and how many it has
+  (`trophies`, counted in `TROPHY.UCP`).
+
 ## ps5-ha 0.12.1
 
 - Play time in minutes: Home Assistant showed the seconds as they were.

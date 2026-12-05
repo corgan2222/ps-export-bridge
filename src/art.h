@@ -22,6 +22,8 @@ size_t art_placeholder(unsigned char* out, size_t cap);
 #define ART_UCP_ENTRY 64
 /* The entry count from the header, -1 when it is not a UCP. */
 int art_ucp_count(const unsigned char* header, size_t len);
+/* How many trophies the set has: its trop<NNNN>.png entries. */
+int art_ucp_trophies(const unsigned char* entries, size_t len);
 /* Finds name ("trop0006.png") in the entries; false when it is not there. */
 bool art_ucp_find(const unsigned char* entries, size_t len, const char* name, unsigned long long* offset,
                   unsigned long long* size);

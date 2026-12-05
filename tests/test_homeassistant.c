@@ -470,11 +470,13 @@ static void test_events(void)
 		static char text[1024];
 		Buf tb;
 		buf_init(&tb, text, sizeof(text));
-		discovery_last_trophy(&t, &tb);
+		t.unlocked[0] = 3, t.unlocked[1] = 1, t.unlocked[2] = 0, t.unlocked[3] = 0;
+		discovery_last_trophy(&t, 55, &tb);
 		ok("last trophy: name, grade, escaped description, game, progress, time",
 		   strstr(text, "\"trophy\":\"Test trophy from ps5-ha\"") && strstr(text, "\"grade\":\"gold\"") &&
 		       strstr(text, "\"description\":\"Your \\\"journey\\\" starts\"") && strstr(text, "\"game\":\"EA SPORTS UFC 6\"") &&
-		       strstr(text, "\"progress\":\"1 %\"") && strstr(text, "\"earned\":\"2027-01-15T08:00:00Z\""));
+		       strstr(text, "\"progress\":\"1 %\"") && strstr(text, "\"earned\":\"2027-01-15T08:00:00Z\"") &&
+		       strstr(text, "\"earned_bronze\":3") && strstr(text, "\"earned_total\":4,\"trophies\":55}"));
 		ok("events: a single row gives its trophy", events_from_row(&s, &t, &out[0]) == 1 &&
 		                                               strcmp(out[0].object, "trophy") == 0 &&
 		                                               strstr(out[0].payload, "\"event_type\":\"gold\"") &&
@@ -816,6 +818,12 @@ static void test_playtime(void)
 	ok("playtime: a new day starts at zero, the run goes on", playtime_today(&p, "PPSA00001") == 0 &&
 	                                                              playtime_today(&p, "PPSA00002") == 5 && p.run_s == 5);
 	remove("build/config/playtime.txt");
+	playtime_init(&p);
+	playtime_tick(&p, "PPSA00003", 5, "2026-12-07");
+	playtime_resume(&p, 1800);
+	ok("playtime: a run that began before the payload", p.run_s == 1800 && playtime_today(&p, "PPSA00003") == 1800);
+	playtime_resume(&p, 60);
+	ok("playtime: an earlier start never shortens it", p.run_s == 1800);
 }
 
 /* ------------------------------------------------------------------- art */
@@ -869,6 +877,7 @@ static void test_art(void)
 		ok("ucp: the entry count", art_ucp_count(ucp, sizeof(ucp)) == 2 && art_ucp_count((const unsigned char*)"nope", 4) == -1);
 		ok("ucp: a trophy's PNG by name", art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop0006.png", &off, &len) &&
 		                                      off == 0x75b30 && len == 0x4d117);
+		ok("ucp: trophies counted by their pictures", art_ucp_trophies(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY) == 1);
 		ok("ucp: a missing name", !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop0007.png", &off, &len) &&
 		                              !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop", &off, &len));
 	}
