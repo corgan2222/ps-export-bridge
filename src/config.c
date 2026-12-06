@@ -28,10 +28,14 @@ bool config_ready(const config* c)
 	return c->host[0] != 0;
 }
 
-bool config_migrate(const char* old_directory)
+bool config_migrate(const char* old_directory, const char* older_directory)
 {
 	if (access(CONFIG_PATH, F_OK) == 0) return false;
 	DIR* d = opendir(old_directory);
+	if (!d) {
+		old_directory = older_directory;
+		d = opendir(old_directory);
+	}
 	if (!d) return false;
 	mkdir(CONFIG_DIRECTORY, 0755);
 	bool copied = false;

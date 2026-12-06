@@ -18,7 +18,7 @@
 #include "psn_proto.h"
 
 #define PSN_PATH CONFIG_DIRECTORY "/psn.json"
-/* ps5-ha's own name lookup: DNS over HTTPS at an address, so it needs no lookup itself. Consoles often resolve
+/* PS Export Bridge's own name lookup: DNS over HTTPS at an address, so it needs no lookup itself. Consoles often resolve
    playstation.com to nothing; measured on firmware 12.20, 2026-12-06: the sign-in server resolves, the trophy
    server does not, and both answer once the name is resolved elsewhere. */
 #define PSN_DOH "https://1.1.1.1/dns-query"
@@ -33,7 +33,7 @@ static const char* nanodns_ini(void)
 	return text;
 }
 
-/* Where ps5-ha looks names up: a resolver the owner already lists for nanoDNS, when one of them answers DNS
+/* Where PS Export Bridge looks names up: a resolver the owner already lists for nanoDNS, when one of them answers DNS
    over HTTPS; else the default above. */
 static const char* doh_url(void)
 {
@@ -132,7 +132,8 @@ static CURL* handle(const char* url, bool own_lookup, answer* a)
 }
 
 /* ---- the relay: a console that cannot reach Sony has Home Assistant ask for it ----
-   ha_ps5 tells ps5-ha where its relay is (psn_set_relay). A request that fails to reach Sony goes there instead,
+   the PS Export Bridge integration tells the payload where its relay is (psn_set_relay). A request that fails to
+   reach Sony goes there instead,
    and so does every request for the next PSN_RELAY_HOLD_S; Home Assistant sends it to Sony as it is and answers
    with Sony's status, Location and body. Signing in, the lists and the joining stay here. */
 #define PSN_RELAY_HOLD_S 3600
@@ -197,7 +198,7 @@ static long via_relay(const char* url, bool post, const char* body, const char (
 	if (a->cap) a->text[0] = 0;
 	static char line[4500]; /* under g_psn, which every caller holds */
 	struct curl_slist* headers = NULL;
-	snprintf(line, sizeof(line), "X-PS5-HA-Token: %s", token);
+	snprintf(line, sizeof(line), "X-PS-Export-Bridge-Token: %s", token);
 	headers = curl_slist_append(headers, line);
 	snprintf(line, sizeof(line), "X-Relay-URL: %s", url);
 	headers = curl_slist_append(headers, line);
@@ -299,7 +300,7 @@ static void do_probe(Buf* b, const char* address_given)
 	   the answers hoped for: the server was reached). The last is a control outside Sony. */
 	static const struct {
 		const char* url;
-		const char* lookup; /* whose name lookup: the console's, ps5-ha's own, or an address given */
+		const char* lookup; /* whose name lookup: the console's, PS Export Bridge's own, or an address given */
 	} PROBES[] = { { "https://ca.account.sony.com/api/v1/ssocookie", "console" },
 		       { "https://ca.account.sony.com/api/v1/ssocookie", "own" },
 		       { "https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary", "console" },
@@ -583,7 +584,7 @@ static void do_overview(Buf* b)
 /* ---- the account's lists ---- */
 
 #define PSN_SETS_MAX 1024
-#define PSN_KEEP_FRESH_S 3600 /* how old the lists get before ps5-ha reads them by itself */
+#define PSN_KEEP_FRESH_S 3600 /* how old the lists get before PS Export Bridge reads them by itself */
 #define PSN_LISTS_FRESH_S 600 /* asked again after this; a page of the lists is a request to Sony each */
 
 static psn_set g_sets[PSN_SETS_MAX];

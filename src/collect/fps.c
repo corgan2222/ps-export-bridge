@@ -34,7 +34,7 @@
 #include <sys/types.h>
 #include <sys/user.h>
 
-/* ps5-ha: the display driver is only asked while a game runs in the foreground: an eboot.bin whose app info the
+/* PS Export Bridge: the display driver is only asked while a game runs in the foreground: an eboot.bin whose app info the
    system hands out (a suspended game in the background has none). Querying /dev/dce with a suspended game in the
    background is the likely cause of a kernel crash seen on a CFI-1216A with firmware 12.20. After a failed query
    the next one waits longer, 5 seconds doubling up to 20, as erickdavestech/ps5-hud-dualsense-overlay does. */
@@ -129,7 +129,7 @@ static void* sample(void* unused)
 	double last_at = 0.0;
 	unsigned backoff = 5;
 	for (;;) {
-		/* ps5-ha: switched off, the device stays closed and nothing is read. */
+		/* PS Export Bridge: switched off, the device stays closed and nothing is read. */
 		if (!measure_on(M_FPS)) {
 			if (fd >= 0) close(fd);
 			fd = -1;

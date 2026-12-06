@@ -156,7 +156,7 @@ static void add_device(Buf* b, const char* id, const readings* r, const char* ve
 	add_text(b, r->firmware, true);
 	buf_addf(b, "\"");
 	if (r->address[0]) buf_addf(b, ",\"configuration_url\":\"http://%s:%d/\"", r->address, DISCOVERY_WEB_PORT);
-	buf_addf(b, "},\"origin\":{\"name\":\"ps5-ha\",\"sw\":\"%s\",\"url\":\"https://github.com/corgan2222/ps5-ha\"}}",
+	buf_addf(b, "},\"origin\":{\"name\":\"PS Export Bridge\",\"sw\":\"%s\",\"url\":\"https://github.com/corgan2222/ps-export-bridge\"}}",
 	         version);
 }
 

@@ -48,12 +48,12 @@ static bool belongs(const char* stem, const char* key)
 int chain_running(const chain_payload* p, const char (*processes)[20], int count)
 {
 	if (count <= 0) return -1;
-	/* ps5-ha names its process ps5-hass.elf (main.c). */
-	const char* alias = strcmp(p->key, "ps5-ha") == 0 ? "ps5-hass" : NULL;
+	/* A process name has 19 characters here (procs.h): this payload shows as "ps5-export-bridge.e", which still
+	   belongs to the key "ps5-export-bridge". */
 	char stem[24];
 	for (int i = 0; i < count; i++) {
 		process_stem(processes[i], stem, sizeof(stem));
-		if (belongs(stem, p->key) || (alias && belongs(stem, alias))) return 1;
+		if (belongs(stem, p->key)) return 1;
 	}
 	return 0;
 }
@@ -100,7 +100,8 @@ int chain_parse(const char* text, size_t length, const char* dir, chain_payload*
 		for (char* c = p->object; *c; c++)
 			if (!isalnum((unsigned char)*c) && *c != '_') *c = '_';
 		p->can_start = !starts_with(p->key, "etahen") && !starts_with(p->key, "kstuff") &&
-		               strcmp(p->key, "ps5-ha") != 0;
+		               strcmp(p->key, "ps5-export-bridge") != 0 &&
+		               strcmp(p->key, "ps5-ha") != 0; /* this payload, also under its earlier file name */
 		count++;
 	}
 	return count;

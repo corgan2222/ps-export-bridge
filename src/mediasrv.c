@@ -287,7 +287,7 @@ static void serve_one(int fd)
 		answer_text(fd, 405, "Method Not Allowed", "application/json", "{\"error\":\"read only\"}");
 		return;
 	}
-	header(request, "X-PS5-HA-Token", given, sizeof(given));
+	header(request, "X-PS-Export-Bridge-Token", given, sizeof(given));
 	if (!token_ok(given)) {
 		answer_text(fd, 401, "Unauthorized", "application/json", "{\"error\":\"the token is missing or wrong\"}");
 		return;

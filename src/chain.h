@@ -17,7 +17,7 @@ typedef struct {
 	char key[32];              /* the file name cut: shadowmountplus, etahen, ps5-exporter */
 	char object[40];           /* the entity's object id: payload_<key> with '-' as '_' */
 	char name[64];             /* the file name without .elf, for the entity's name */
-	bool can_start;            /* not etaHEN, kstuff or ps5-ha itself (decision log D14) */
+	bool can_start;            /* not etaHEN, kstuff or PS Export Bridge itself (decision log D14) */
 } chain_payload;
 
 /* The payloads in an autoload.txt, in its order. Lines that are empty, comments (#), sleeps (!ms) or directives (@)

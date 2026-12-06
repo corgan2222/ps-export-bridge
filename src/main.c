@@ -1,4 +1,4 @@
-/* ps5-ha: the PS5 as a device in Home Assistant, over MQTT.
+/* PS Export Bridge: the PS5 as a device in Home Assistant, over MQTT.
  *
  * Measures the console (collect.c, ps5-exporter's collectors), publishes the values with Home Assistant's MQTT
  * discovery, and carries out what HA sends: a notification on the screen, rest mode, power off, starting a game
@@ -107,7 +107,7 @@ static int send_rich(const char* payload)
 #define ICON_PATH CONFIG_DIRECTORY "/home-assistant.png"
 /* The same file as the system UI names it: /data is the payload's name for /user/data, and the system UI only
    knows the latter (an icon at /data/... is not shown). */
-#define ICON_URL "/user/data/ps5-ha/home-assistant.png"
+#define ICON_URL "/user/data/ps-export-bridge/home-assistant.png"
 #define HOME_ASSISTANT_WEB_PORT 8123
 
 static void fetch_icon(const char* host)
@@ -211,7 +211,7 @@ static int handle(const char* method, const char* path, const char* request_body
 	if (strcmp(path, "/status") == 0 && strcmp(method, "GET") == 0) {
 		pthread_mutex_lock(&g_lock);
 		snprintf(body, cap,
-		         "{\"service\":\"ps5-ha\",\"version\":\"%s\",\"state\":\"%s\",\"error\":\"%s\",\"events\":\"%s\"}",
+		         "{\"service\":\"ps-export-bridge\",\"version\":\"%s\",\"state\":\"%s\",\"error\":\"%s\",\"events\":\"%s\"}",
 		         HA_VERSION, g_state, g_error, g_events_note);
 		pthread_mutex_unlock(&g_lock);
 		return 200;
@@ -276,12 +276,12 @@ static void* serve_api(void* unused)
 
 static char g_id[16]; /* the console's ID (console_id, below) */
 
-/* A change must come from the page itself: the X-PS5-HA header (a cross-site form can't set it, and the server
+/* A change must come from the page itself: the X-PS-Export-Bridge header (a cross-site form can't set it, and the server
    answers no CORS preflight) and, when the browser sends one, an Origin with the same host and port. */
 static bool same_site(const char* head)
 {
 	char marker[8], origin[160], host[160];
-	if (!http_header(head, "X-PS5-HA", marker, sizeof(marker)) || strcmp(marker, "1") != 0) return false;
+	if (!http_header(head, "X-PS-Export-Bridge", marker, sizeof(marker)) || strcmp(marker, "1") != 0) return false;
 	if (!http_header(head, "Origin", origin, sizeof(origin))) return true;
 	if (!http_header(head, "Host", host, sizeof(host))) return false;
 	const char* o = strstr(origin, "://");
@@ -418,7 +418,7 @@ static void web_state(char* out, size_t cap)
 	buf_init(&b, out, cap);
 	pthread_mutex_lock(&g_lock);
 	config_public_json(&g_config, conf, sizeof(conf));
-	buf_addf(&b, "{\"service\":\"ps5-ha\",\"version\":\"%s\",\"state\":\"%s\",\"error\":\"", HA_VERSION, g_state);
+	buf_addf(&b, "{\"service\":\"ps-export-bridge\",\"version\":\"%s\",\"state\":\"%s\",\"error\":\"", HA_VERSION, g_state);
 	add_json_text(&b, g_error);
 	buf_addf(&b, "\",\"events\":\"");
 	add_json_text(&b, g_events_note);
@@ -560,14 +560,14 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	/* Home Assistant's integration shows the media token it got by pairing instead; pairing itself needs only its
 	   code. */
 	char token[40] = "";
-	const bool paired = g_media_token[0] && http_header(head, "X-PS5-HA-Token", token, sizeof(token)) &&
+	const bool paired = g_media_token[0] && http_header(head, "X-PS-Export-Bridge-Token", token, sizeof(token)) &&
 	                    strcmp(token, g_media_token) == 0;
 	const bool pairing = strcmp(path, "/api/pair") == 0 && strcmp(method, "POST") == 0;
 	if (wanted[0] && !paired && !pairing && (!http_basic_password(head, given, sizeof(given)) || strcmp(given, wanted) != 0)) {
 		out->code = 401;
 		out->type = "application/json";
 		out->data = scratch;
-		out->header = "WWW-Authenticate: Basic realm=\"ps5-ha\", charset=\"UTF-8\"\r\n";
+		out->header = "WWW-Authenticate: Basic realm=\"PS Export Bridge\", charset=\"UTF-8\"\r\n";
 		snprintf(scratch, cap, "{\"error\":\"password required\"}");
 		return;
 	}
@@ -634,7 +634,7 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			snprintf(scratch, cap, "# the measurement did not work\n");
 			return;
 		}
-		/* ps5-ha's own: the trophies of every game and today's play time. */
+		/* PS Export Bridge's own: the trophies of every game and today's play time. */
 		Buf b = { scratch, cap, (size_t)n, false };
 		append_ps5ha_metrics(&b);
 		return;
@@ -775,11 +775,11 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		return;
 	}
 	if (strncmp(path, "/api/command/", 13) == 0 && strcmp(method, "POST") == 0) {
-		/* The commands MQTT carries on ps5/<id>/command/<action>, for an integration that talks to ps5-ha directly:
+		/* The commands MQTT carries on ps5/<id>/command/<action>, for an integration that talks to PS Export Bridge directly:
 		   notify, rest, power_off, game_select, start_game. From the page itself or a client that says so. */
 		if (!same_site(head)) {
 			out->code = 403;
-			snprintf(scratch, cap, "{\"error\":\"only with the header X-PS5-HA: 1\"}");
+			snprintf(scratch, cap, "{\"error\":\"only with the header X-PS-Export-Bridge: 1\"}");
 			return;
 		}
 		web_command(path + 13, body ? body : "", scratch, cap, out);
@@ -819,7 +819,7 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		return;
 	}
 	if (strcmp(path, "/api/ha/games") == 0 && strcmp(method, "GET") == 0) {
-		/* The games Home Assistant gets, with the same attributes MQTT sends: for an integration that asks ps5-ha
+		/* The games Home Assistant gets, with the same attributes MQTT sends: for an integration that asks PS Export Bridge
 		   directly instead of listening to MQTT. */
 		/* On the heap, made once: 3 MB more of static memory took the console down (tools/check_static.py). */
 		static char* big;
@@ -962,13 +962,13 @@ static void handle_web(const char* method, const char* path, const char* head, c
 				else break;
 			psn_games(&b, console, trophy_games_copy(console, 128), platforms);
 		} else if (strcmp(what, "relay") == 0 && strcmp(method, "PUT") == 0) {
-			/* ha_ps5's relay to Sony (psn.c), {"url": "http://…/api/ha_ps5/relay/…"} or {"url": ""}; only from a
+			/* the integration's relay to Sony (psn.c), {"url": "http://…/api/ps_export_bridge/relay/…"} or {"url": ""}; only from a
 			   paired Home Assistant, which calls back with the same token. */
 			char token[40] = "";
 			static json_document doc;
 			const json_node* url = body && json_parse(&doc, body, strlen(body)) && doc.nodes[0].type == JSON_OBJECT
 			                           ? json_member(&doc, &doc.nodes[0], "url") : NULL;
-			if (!g_media_token[0] || !http_header(head, "X-PS5-HA-Token", token, sizeof(token)) || strcmp(token, g_media_token) != 0) {
+			if (!g_media_token[0] || !http_header(head, "X-PS-Export-Bridge-Token", token, sizeof(token)) || strcmp(token, g_media_token) != 0) {
 				out->code = 403;
 				snprintf(scratch, cap, "{\"error\":\"only from a paired Home Assistant\"}");
 			} else if (!url || url->type != JSON_STRING || url->length >= 256 ||
@@ -1110,7 +1110,7 @@ static void console_id(void)
 	freeifaddrs(list);
 }
 
-/* Announces ps5-ha for Home Assistant's discovery (mdns.c): the web port, the console's ID and model.
+/* Announces PS Export Bridge for Home Assistant's discovery (mdns.c): the web port, the console's ID and model.
    ponytail: the address is read once at start; a console that gets a new address announces it after a restart. */
 static void announce(void)
 {
@@ -1128,13 +1128,13 @@ static void announce(void)
 	static readings r;
 	sources_read(&r);
 	snprintf(s.instance, sizeof(s.instance), "PS5 %s", g_id + (strlen(g_id) > 6 ? strlen(g_id) - 6 : 0));
-	snprintf(s.host, sizeof(s.host), "ps5-ha-%s", g_id);
+	snprintf(s.host, sizeof(s.host), "ps-export-bridge-%s", g_id);
 	s.port = WEB_PORT;
 	snprintf(s.txt[0], sizeof(s.txt[0]), "id=%s", g_id);
 	snprintf(s.txt[1], sizeof(s.txt[1]), "model=%.50s", r.model[0] ? r.model : "PS5");
 	snprintf(s.txt[2], sizeof(s.txt[2]), "version=%s", HA_VERSION);
 	snprintf(s.txt[3], sizeof(s.txt[3]), "media_port=%d", MEDIA_PORT);
-	if (!mdns_start(&s)) fprintf(stderr, "ps5-ha: mDNS port taken, no discovery\n");
+	if (!mdns_start(&s)) fprintf(stderr, "PS Export Bridge: mDNS port taken, no discovery\n");
 }
 
 static const char* topic(const char* suffix)
@@ -1294,7 +1294,7 @@ static void check_events(void)
 		snprintf(row.channel, sizeof(row.channel), "Trophies");
 		snprintf(row.use_case, sizeof(row.use_case), "NUC55");
 		snprintf(row.grade, sizeof(row.grade), "Gold");
-		snprintf(row.trophy_name, sizeof(row.trophy_name), "Test trophy from ps5-ha");
+		snprintf(row.trophy_name, sizeof(row.trophy_name), "Test trophy from PS Export Bridge");
 		snprintf(row.trophy_id, sizeof(row.trophy_id), "0");
 		snprintf(row.np_comm_id, sizeof(row.np_comm_id), "NPWR00000_00");
 		console_event simulated;
@@ -2061,7 +2061,7 @@ static void append_ps5ha_metrics(Buf* out)
 	pthread_mutex_lock(&g_tgames_lock);
 	buf_addf(out, "%s", g_trophy_metrics);
 	pthread_mutex_unlock(&g_tgames_lock);
-	buf_addf(out, "# HELP ps5_play_today_seconds How long a title ran today (ps5-ha counts while it runs).\n"
+	buf_addf(out, "# HELP ps5_play_today_seconds How long a title ran today (PS Export Bridge counts while it runs).\n"
 	              "# TYPE ps5_play_today_seconds gauge\n");
 	pthread_mutex_lock(&g_playtime_lock);
 	for (int i = 0; i < g_playtime.count; i++) buf_addf(out, "ps5_play_today_seconds{title_id=\"%s\"} %.0f\n", g_playtime.today[i].id, g_playtime.today[i].s);
@@ -2074,7 +2074,7 @@ static void append_ps5ha_metrics(Buf* out)
 	static const struct {
 		const char *name, *help, *type;
 	} FAMILIES[] = {
-		{ "ps5_play_total_seconds", "How long a title ran in all (the console's log of about two months, then ps5-ha).", "counter" },
+		{ "ps5_play_total_seconds", "How long a title ran in all (the console's log of about two months, then PS Export Bridge).", "counter" },
 		{ "ps5_play_sessions_total", "How often a title was started.", "counter" },
 		{ "ps5_play_last_timestamp_seconds", "When a title last ran.", "gauge" },
 	};
@@ -2895,7 +2895,7 @@ static void power_action(const command* c, mqtt* m, const config* conf)
 	const char* reason;
 	const bool rest = c->kind == COMMAND_REST;
 	if (!power_allowed(conf->power_actions, last, now_ms(), &reason)) {
-		printf("ps5-ha: %s refused: %s\n", rest ? "rest mode" : "power off", reason);
+		printf("PS Export Bridge: %s refused: %s\n", rest ? "rest mode" : "power off", reason);
 		return;
 	}
 	last = now_ms();
@@ -2907,9 +2907,9 @@ static void power_action(const command* c, mqtt* m, const config* conf)
 	sleep(2); /* the notification shows, and the message leaves */
 	int rc = rest ? power_rest() : power_off();
 	if (rc != 0) {
-		printf("ps5-ha: %s failed: 0x%08x\n", rest ? "rest mode" : "power off", (unsigned)rc);
+		printf("PS Export Bridge: %s failed: 0x%08x\n", rest ? "rest mode" : "power off", (unsigned)rc);
 		if (m) publish_text(m, will, "online", 1);
-		notify(rest ? "ps5-ha: rest mode did not start" : "ps5-ha: the console did not turn off");
+		notify(rest ? "PS Export Bridge: rest mode did not start" : "PS Export Bridge: the console did not turn off");
 	}
 }
 
@@ -3099,7 +3099,7 @@ static int session(const config* c)
 	static int greeted;
 	if (!greeted) {
 		greeted = 1;
-		notify("ps5-ha: connected to Home Assistant");
+		notify("PS Export Bridge: connected to Home Assistant");
 	}
 	long long next = now_ms() + (long long)publish_interval(c, &r) * 1000;
 	long long next_check = now_ms() + GAME_CHECK_MS;
@@ -3161,13 +3161,13 @@ int sceKernelSetProcessName(const char* name);
 
 int main(void)
 {
-	sceKernelSetProcessName("ps5-hass.elf");
+	sceKernelSetProcessName("ps5-export-bridge.elf");
 	signal(SIGPIPE, SIG_IGN);
 	console_id();
 	events_init(&g_events);
 	notifications_init(&g_notifications, NOTIFICATIONS_PATH);
 	char error[128];
-	config_migrate("/data/ps5-homeassistant");
+	config_migrate("/data/ps5-ha", "/data/ps5-homeassistant");
 	if (!config_load(&g_config, error, sizeof(error))) {
 		set_status("not configured", error);
 		config_defaults(&g_config);
@@ -3195,7 +3195,7 @@ int main(void)
 		g_reconfigured = 0;
 		pthread_mutex_unlock(&g_lock);
 		if (strcmp(c.link, "integration") == 0) {
-			/* Home Assistant's ha_ps5 asks the web API itself; the broker's settings stay for a switch back. */
+			/* the PS Export Bridge integration asks the web API itself; the broker's settings stay for a switch back. */
 			set_status("integration", "");
 			sleep(1);
 			continue;

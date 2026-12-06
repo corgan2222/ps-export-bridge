@@ -248,8 +248,8 @@ static void test_discovery(void)
 	ok("discovery: topic", strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/temperature/config") == 0);
 	ok("discovery: unique id and state topic", strstr(storage, "\"unique_id\":\"ps5_aabbccddeeff_temperature\"") &&
 	                                               strstr(storage, "\"state_topic\":\"ps5/aabbccddeeff/state\""));
-	ok("discovery: origin is ps5-ha", strstr(storage, "\"origin\":{\"name\":\"ps5-ha\"") &&
-	                                     strstr(storage, "\"url\":\"https://github.com/corgan2222/ps5-ha\"") != NULL);
+	ok("discovery: origin is PS Export Bridge", strstr(storage, "\"origin\":{\"name\":\"PS Export Bridge\"") &&
+	                                     strstr(storage, "\"url\":\"https://github.com/corgan2222/ps-export-bridge\"") != NULL);
 	ok("discovery: device with the model", strstr(storage, "\"model\":\"CFI-7121\"") != NULL &&
 	                                         strstr(storage, "\"name\":\"PS5\",\"manufacturer\"") != NULL);
 	char kept[sizeof(r.address)];
@@ -466,7 +466,7 @@ static void test_commands(void)
 	       http_local_host("GET / HTTP/1.1\r\nHost: [fe80::1]:9161\r\nOrigin: http://[fe80::1]:9161\r\n\r\n") &&
 	       http_local_host("GET / HTTP/1.1\r\nHost: localhost:9161\r\nsec-fetch-site: same-origin\r\n\r\n") &&
 	       http_local_host("GET / HTTP/1.1\r\nHost: ps5\r\nOrigin: http://ps5\r\n\r\n") &&
-	       http_local_host("GET / HTTP/1.1\r\nHost: ps5-ha-aabbcc.local.\r\nOrigin: x\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps-export-bridge-aabbcc.local.\r\nOrigin: x\r\n\r\n") &&
 	       http_local_host("GET / HTTP/1.1\r\nHost: ps5.fritz.box:9161\r\nOrigin: x\r\n\r\n") &&
 	       http_local_host("GET / HTTP/1.1\r\nHost: ps5.Home.Arpa\r\nOrigin: x\r\n\r\n"));
 	ok("host: a browser on a public name, or none, is refused",
@@ -610,6 +610,33 @@ static void test_config(void)
 	ok("config: the public view has the device name", strstr(text, "\"device_name\":\"Wohnzimmer PS5\"") != NULL);
 	ok("config: the public view has both rates", strstr(text, "\"interval\":15,\"interval_idle\":120") != NULL);
 	remove(CONFIG_PATH);
+
+	/* The data folder of earlier versions: /data/ps5-ha first, else /data/ps5-homeassistant. */
+	mkdir("build/migrate_old", 0755);
+	mkdir("build/migrate_older", 0755);
+	FILE* f = fopen("build/migrate_old/config.json", "w");
+	if (f) fputs("old", f), fclose(f);
+	f = fopen("build/migrate_older/config.json", "w");
+	if (f) fputs("older", f), fclose(f);
+	char got[16] = "";
+	ok("config: migrate from the old folder first", config_migrate("build/migrate_old", "build/migrate_older") &&
+	                                                    (f = fopen(CONFIG_PATH, "r")) != NULL &&
+	                                                    fgets(got, sizeof(got), f) && strcmp(got, "old") == 0);
+	if (f) fclose(f);
+	ok("config: no migration while config.json exists", !config_migrate("build/migrate_old", "build/migrate_older"));
+	remove(CONFIG_PATH);
+	got[0] = 0;
+	f = NULL;
+	ok("config: migrate from the older folder when the old one is missing",
+	   config_migrate("build/migrate_none", "build/migrate_older") && (f = fopen(CONFIG_PATH, "r")) != NULL &&
+	       fgets(got, sizeof(got), f) && strcmp(got, "older") == 0);
+	if (f) fclose(f);
+	remove(CONFIG_PATH);
+	ok("config: nothing to migrate", !config_migrate("build/migrate_none", "build/migrate_nothing"));
+	remove("build/migrate_old/config.json");
+	remove("build/migrate_older/config.json");
+	rmdir("build/migrate_old");
+	rmdir("build/migrate_older");
 }
 
 /* ---------------------------------------------------------------- events */
@@ -643,7 +670,7 @@ static void test_events(void)
 	console_event out[8];
 	{
 		/* The web interface's test trophy: one row, straight through, no baseline needed. */
-		notification_row t = trophy_row(1, now, "Gold", "Test trophy from ps5-ha");
+		notification_row t = trophy_row(1, now, "Gold", "Test trophy from PS Export Bridge");
 		snprintf(t.description, sizeof(t.description), "Your \"journey\" starts");
 		snprintf(t.set_name, sizeof(t.set_name), "EA SPORTS UFC 6");
 		snprintf(t.progress, sizeof(t.progress), "1 %%");
@@ -653,14 +680,14 @@ static void test_events(void)
 		t.unlocked[0] = 3, t.unlocked[1] = 1, t.unlocked[2] = 0, t.unlocked[3] = 0;
 		discovery_last_trophy(&t, 55, &tb);
 		ok("last trophy: name, grade, escaped description, game, progress, time",
-		   strstr(text, "\"trophy\":\"Test trophy from ps5-ha\"") && strstr(text, "\"grade\":\"gold\"") &&
+		   strstr(text, "\"trophy\":\"Test trophy from PS Export Bridge\"") && strstr(text, "\"grade\":\"gold\"") &&
 		       strstr(text, "\"description\":\"Your \\\"journey\\\" starts\"") && strstr(text, "\"game\":\"EA SPORTS UFC 6\"") &&
 		       strstr(text, "\"progress\":\"1 %\"") && strstr(text, "\"earned\":\"2027-01-15T08:00:00Z\"") &&
 		       strstr(text, "\"earned_bronze\":3") && strstr(text, "\"earned_total\":4,\"trophies\":55}"));
 		ok("events: a single row gives its trophy", events_from_row(&s, &t, &out[0]) == 1 &&
 		                                               strcmp(out[0].object, "trophy") == 0 &&
 		                                               strstr(out[0].payload, "\"event_type\":\"gold\"") &&
-		                                               strstr(out[0].payload, "\"trophy\":\"Test trophy from ps5-ha\""));
+		                                               strstr(out[0].payload, "\"trophy\":\"Test trophy from PS Export Bridge\""));
 		events_init(&s);
 	}
 
@@ -880,7 +907,7 @@ static void test_chain(void)
 
 	/* Marice's chain and process names on 23 October 2026 (decision log D14). */
 	const char* list = "nanodns.elf\n!1500\netaHEN-13.60.elf\n!12500\r\nshadowmountplus_1.7beta5.elf # mounts\n!2000\n"
-	                   "ps5-exporter.elf\n!1500\nps5-ha.elf\n@sync\n# ps5-medic-old.elf\n\n"
+	                   "ps5-exporter.elf\n!1500\nps5-export-bridge.elf\n@sync\n# ps5-medic-old.elf\n\n"
 	                   "/data/elsewhere/ps5-medic.elf\nps5-exporter.elf\n";
 	chain_payload chain[CHAIN_MAX];
 	int count = chain_parse(list, strlen(list), "/data/ps5_autoloader", chain, CHAIN_MAX);
@@ -893,7 +920,7 @@ static void test_chain(void)
 	ok("chain: no start for etaHEN or itself", !chain[1].can_start && !chain[4].can_start && chain[0].can_start &&
 	                                               chain[2].can_start && chain[3].can_start && chain[5].can_start);
 	static const char processes[][20] = { "kernel",           "elfldr.elf",       "etaHEN Critical ser", "nanodns.elf",
-	                                      "shadowmountplus.elf", "ps5-exporter.elf", "ps5-hass.elf",        "eboot.bin" };
+	                                      "shadowmountplus.elf", "ps5-exporter.elf", "ps5-export-bridge.e", "eboot.bin" };
 	const int n = (int)(sizeof(processes) / sizeof(processes[0]));
 	int all = 1;
 	for (int i = 0; i < 5; i++) all &= chain_running(&chain[i], processes, n) == 1;
@@ -1541,14 +1568,14 @@ static void test_mdns(void)
 	mdns_service s;
 	memset(&s, 0, sizeof(s));
 	snprintf(s.instance, sizeof(s.instance), "PS5 a1b2c3");
-	snprintf(s.host, sizeof(s.host), "ps5-ha-aabbcca1b2c3");
+	snprintf(s.host, sizeof(s.host), "ps-export-bridge-aabbcca1b2c3");
 	s.port = 9161;
 	s.ip[0] = 192, s.ip[1] = 168, s.ip[2] = 1, s.ip[3] = 23;
 	snprintf(s.txt[0], sizeof(s.txt[0]), "id=aabbcca1b2c3");
 	unsigned char q[300], a[1024];
-	ok("mdns: a question for the service type", mdns_wanted(q, mdns_query(q, "_ha-ps5._tcp.local", 12), &s));
-	ok("mdns: any type is fine too", mdns_wanted(q, mdns_query(q, "_ha-ps5._tcp.local", 255), &s));
-	ok("mdns: the host name", mdns_wanted(q, mdns_query(q, "ps5-ha-aabbcca1b2c3.local", 1), &s));
+	ok("mdns: a question for the service type", mdns_wanted(q, mdns_query(q, "_ps-bridge._tcp.local", 12), &s));
+	ok("mdns: any type is fine too", mdns_wanted(q, mdns_query(q, "_ps-bridge._tcp.local", 255), &s));
+	ok("mdns: the host name", mdns_wanted(q, mdns_query(q, "ps-export-bridge-aabbcca1b2c3.local", 1), &s));
 	ok("mdns: someone else's service is not ours", !mdns_wanted(q, mdns_query(q, "_googlecast._tcp.local", 12), &s));
 	q[2] = 0x84;
 	ok("mdns: an answer is no question", !mdns_wanted(q, 40, &s));
@@ -1558,7 +1585,7 @@ static void test_mdns(void)
 	for (size_t i = 0; i + 4 <= n; i++) ip_in |= memcmp(a + i, ip, 4) == 0;
 	for (size_t i = 0; i + 2 <= n; i++) port_in |= memcmp(a + i, port, 2) == 0;
 	ok("mdns: the answer names instance, host and TXT", n > 12 && a[7] == 4 && has_bytes(a, n, "PS5 a1b2c3") &&
-	                                                       has_bytes(a, n, "ps5-ha-aabbcca1b2c3") && has_bytes(a, n, "id=aabbcca1b2c3"));
+	                                                       has_bytes(a, n, "ps-export-bridge-aabbcca1b2c3") && has_bytes(a, n, "id=aabbcca1b2c3"));
 	ok("mdns: with port and address", port_in && ip_in);
 	ok("mdns: too small a buffer gives nothing", mdns_answer(&s, a, 40) == 0);
 }

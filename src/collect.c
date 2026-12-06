@@ -57,7 +57,7 @@ static int measure(void)
 	             "ps5_exporter_scrape_seconds %.4f\n", total);
 	buf_addf(&b, "# HELP ps5_exporter_collect_seconds Time per group of collectors.\n# TYPE ps5_exporter_collect_seconds gauge\n");
 	for (int g = 0; g < 5; g++) buf_addf(&b, "ps5_exporter_collect_seconds{group=\"%s\"} %.4f\n", groups[g], took[g]);
-	metrics_self(&b, ++g_scrapes, "ps5-ha " HA_VERSION);
+	metrics_self(&b, ++g_scrapes, "PS Export Bridge " HA_VERSION);
 	if (b.truncated) {
 		g_length = 0;
 		return -1;

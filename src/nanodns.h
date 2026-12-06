@@ -1,6 +1,6 @@
 /* Reads nanoDNS' configuration (github.com/drakmor/nanoDNS, /data/nanodns/nanodns.ini), read only (pure; tested
  * on the host). nanoDNS is the DNS proxy many consoles run: its [overrides] send names to an address, usually
- * 0.0.0.0 to block them, its [exceptions] let names through, both with shell-style masks. ps5-ha only wants to
+ * 0.0.0.0 to block them, its [exceptions] let names through, both with shell-style masks. PS Export Bridge only wants to
  * know whether a name it needs is caught, and which servers the console's owner trusts for lookups. */
 #ifndef NANODNS_H
 #define NANODNS_H

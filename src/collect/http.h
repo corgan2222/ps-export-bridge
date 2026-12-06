@@ -1,4 +1,4 @@
-/* The one HTTP call the collectors copied from ps5-exporter need (shadowmount.c), mapped onto ps5-ha's loopback
+/* The one HTTP call the collectors copied from ps5-exporter need (shadowmount.c), mapped onto PS Export Bridge's loopback
    client. Only 127.0.0.1 is supported, which is all ShadowMountPlus uses. */
 #ifndef COLLECT_HTTP_H
 #define COLLECT_HTTP_H

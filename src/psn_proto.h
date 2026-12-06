@@ -1,4 +1,4 @@
-/* What ps5-ha says to the PlayStation Network, as text (pure; tested on the host).
+/* What PS Export Bridge says to the PlayStation Network, as text (pure; tested on the host).
  *
  * Every request to Sony is built here from the account's tokens alone. Nothing in this file can see the console:
  * no model, firmware, serial, MAC or address goes into a request, and the tests check that. The requests are the

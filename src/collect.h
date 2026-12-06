@@ -1,4 +1,4 @@
-/* The console's values, measured inside ps5-ha with the collectors from ps5-exporter (src/collect/), so the
+/* The console's values, measured inside PS Export Bridge with the collectors from ps5-exporter (src/collect/), so the
    separate ps5-exporter payload is not needed. The result is Prometheus text, the same that ps5-exporter serves. */
 #ifndef COLLECT_H
 #define COLLECT_H
