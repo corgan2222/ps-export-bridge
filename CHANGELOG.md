@@ -1,3 +1,10 @@
+## cards 0.6.0
+
+- The games table has filters: by platform, and by how far a game is (100%, started, not started, played).
+- Its columns can be chosen in the editor (`columns`), and the platform column has a heading that sorts.
+- The trophies by grade show as coloured chips, full ones lit; play time has a bar next to the number.
+- "PSPC" never shows as a platform, and a `platforms` filter also finds a game that is for several.
+
 ## ps5-ha 0.41.2 · cards 0.5.0
 
 - Cards: one table "Games" in place of "Play time" and "Trophies": platform badges, columns that sort on a
