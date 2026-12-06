@@ -227,7 +227,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="card section fade">
     <h2>Trophies <small id="tgSub"></small></h2>
-    <div style="max-height:480px;overflow:auto"><table><thead><tr><th data-table="tgames" data-sort="name">Game</th><th data-table="tgames" data-sort="progress">Progress</th><th class="r" data-table="tgames" data-sort="earned">Earned</th><th class="r">P / G / S / B</th><th data-table="tgames" data-sort="last_earned">Last trophy</th><th class="r" data-table="tgames" data-sort="changed">Changed</th><th class="r" data-table="tgames" data-sort="ha">HA</th></tr></thead><tbody id="tgames"></tbody></table></div>
+    <div style="max-height:480px;overflow:auto"><table><thead><tr><th data-table="tgames" data-sort="ha">HA</th><th data-table="tgames" data-sort="name">Game</th><th data-table="tgames" data-sort="progress">Progress</th><th class="r" data-table="tgames" data-sort="earned">Earned</th><th class="r">P / G / S / B</th><th data-table="tgames" data-sort="last_earned">Last trophy</th><th class="r" data-table="tgames" data-sort="changed">Changed</th></tr></thead><tbody id="tgames"></tbody></table></div>
   </div>
 
   <div class="card section fade">
@@ -506,13 +506,13 @@ function renderTrophyGames(list) {
   games = sortBy(games, sorts.tgames);
   $("tgames").innerHTML = games.map(function (g) {
     var when = g.last_earned ? new Date(g.last_earned).toLocaleDateString() : "";
-    return "<tr><td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.set) + "</div></td>" +
+    return '<tr><td><input type="checkbox" data-set="' + esc(g.set) + '"' + (g.ha ? " checked" : "") + (g.recent ? ' disabled title="Changed in the last 6 months: always sent"' : ' title="Send to Home Assistant"') + "></td>" +
+      "<td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.set) + "</div></td>" +
       '<td style="min-width:150px;white-space:nowrap"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + g.progress + '%"></div></div><span class="v num">' + g.progress + " %</span></div></td>" +
       '<td class="r num" style="white-space:nowrap">' + g.earned + " / " + g.trophies + "</td>" +
       '<td class="r num" style="white-space:nowrap">' + [g.earned_platinum + "/" + g.platinum, g.earned_gold + "/" + g.gold, g.earned_silver + "/" + g.silver, g.earned_bronze + "/" + g.bronze].join(" · ") + "</td>" +
       "<td>" + esc(g.last_trophy || "") + (when ? '<div style="color:var(--faint);font-size:12px">' + esc(when) + "</div>" : "") + "</td>" +
-      '<td class="r num" style="white-space:nowrap">' + (g.changed ? esc(new Date(g.changed).toLocaleDateString()) : "") + "</td>" +
-      '<td class="r"><input type="checkbox" data-set="' + esc(g.set) + '"' + (g.ha ? " checked" : "") + (g.recent ? ' disabled title="Changed in the last 6 months: always sent"' : ' title="Send to Home Assistant"') + "></td></tr>";
+      '<td class="r num" style="white-space:nowrap">' + (g.changed ? esc(new Date(g.changed).toLocaleDateString()) : "") + "</td></tr>";
   }).join("") || '<tr><td colspan="7" class="empty">No trophy progress on this console</td></tr>';
   Array.prototype.forEach.call(document.querySelectorAll("#tgames input[data-set]"), function (i) { i.addEventListener("change", saveChosen); });
 }

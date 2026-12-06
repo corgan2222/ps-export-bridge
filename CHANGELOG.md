@@ -1,3 +1,7 @@
+## ps5-ha 0.16.1
+
+- Trophies box: the tick column comes first.
+
 ## ps5-ha 0.16.0
 
 - Trophy games in Home Assistant, independent of the console being on: an image per chosen game
