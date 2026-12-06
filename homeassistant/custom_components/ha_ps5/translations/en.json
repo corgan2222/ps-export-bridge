@@ -35,12 +35,14 @@
         "data": {
           "direct": "Talk to ps5-ha directly (no MQTT needed)",
           "npsso": "NPSSO (optional)",
+          "pin": "PIN from Link Device (pairs for waking)",
           "credential": "Remote Play credential (optional, for waking)"
         },
         "data_description": {
           "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities.",
-          "npsso": "Leave empty when ps5-ha has the account or the PlayStation Network integration runs.",
-          "credential": "Wakes the PS5 from rest mode over the network. The decimal user-credential or the 16-character RegistKey of a Remote Play registration with this console. Without it, waking goes through Sony's cloud, which knows only consoles signed in to the PlayStation Network."
+          "npsso": "Leave empty when ps5-ha has the account or the PlayStation Network integration runs. Pre-filled from Home Assistant's PlayStation Network integration when it runs.",
+          "credential": "Wakes the PS5 from rest mode over the network. The decimal user-credential or the 16-character RegistKey of a Remote Play registration with this console. Without it, waking goes through Sony's cloud, which knows only consoles signed in to the PlayStation Network.",
+          "pin": "On the PS5: Settings → System → Remote Play → turn Remote Play on → Link Device. Type the 8 digits shown there; the PIN works a few minutes. ha_ps5 pairs and keeps the credential below."
         },
         "description": "The PlayStation Network account comes from ps5-ha when its account box is connected, else from Home Assistant's PlayStation Network integration while it runs (its NPSSO is taken over and handed to ps5-ha, nothing to enter here), else from the NPSSO below. To get one: sign in at https://www.playstation.com in your browser, then open https://ca.account.sony.com/api/v1/ssocookie and copy the 64 characters after \"npsso\". It works like a password for the account and stays in this integration's settings."
       }
@@ -48,7 +50,8 @@
     "error": {
       "npsso_format": "An NPSSO is 64 letters and digits.",
       "npsso_refused": "Sony refused the NPSSO: {error}",
-      "credential_format": "Neither a decimal credential nor a 16-character RegistKey."
+      "credential_format": "Neither a decimal credential nor a 16-character RegistKey.",
+      "pin_failed": "Pairing failed: {error}"
     }
   },
   "services": {

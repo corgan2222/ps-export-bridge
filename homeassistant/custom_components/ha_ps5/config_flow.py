@@ -16,7 +16,11 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import CONF_CONSOLE_ID, CONF_CREDENTIAL, CONF_DIRECT, CONF_NPSSO, CONF_TOKEN, DOMAIN, WEB_PORT
 from .psn import PsnClient, PsnError, npsso_valid
+from .account import borrowed_npsso
+from .remoteplay import RegisterError, register
 from .titles import wake_credential
+
+CONF_PIN = "pin"
 
 CONF_CODE = "code"
 
@@ -108,36 +112,68 @@ class Ps5ConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class Ps5OptionsFlow(OptionsFlow):
-    """The direct way on or off, and an NPSSO for the PlayStation Network when neither ps5-ha nor Home Assistant's
-    PlayStation Network integration has the account: the same steps as ps5-ha's web page, signed in here."""
+    """The direct way on or off, the NPSSO (taken from Home Assistant's PlayStation Network integration when it runs),
+    and waking: either the PIN from the PS5's Link Device screen, which pairs and keeps the credential, or the
+    credential itself."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The one step: the NPSSO is checked by signing in before it is kept."""
+        """The one step: the NPSSO is checked by signing in, the PIN by pairing, before anything is kept."""
         errors: dict[str, str] = {}
         placeholders = {"error": ""}
         options = self.config_entry.options
         if user_input is not None:
             npsso = (user_input.get(CONF_NPSSO) or "").strip()
+            client = None
             if npsso and not npsso_valid(npsso):
                 errors[CONF_NPSSO] = "npsso_format"
-            elif npsso and npsso != options.get(CONF_NPSSO):
-                try:
-                    await PsnClient(self.hass, npsso).sign_in()
-                except PsnError as err:
-                    errors[CONF_NPSSO] = "npsso_refused"
-                    placeholders["error"] = str(err)
+            elif npsso:
+                client = PsnClient(self.hass, npsso)
+                if npsso != options.get(CONF_NPSSO):
+                    try:
+                        await client.sign_in()
+                    except PsnError as err:
+                        errors[CONF_NPSSO] = "npsso_refused"
+                        placeholders["error"] = str(err)
             credential = (user_input.get(CONF_CREDENTIAL) or "").strip()
             if credential and not wake_credential(credential):
                 errors[CONF_CREDENTIAL] = "credential_format"
+            pin = (user_input.get(CONF_PIN) or "").replace(" ", "")
+            if pin and not errors:
+                try:
+                    credential = await self._pair(pin, client)
+                except (RegisterError, PsnError) as err:
+                    errors[CONF_PIN] = "pin_failed"
+                    placeholders["error"] = str(err)
             if not errors:
                 return self.async_create_entry(data={CONF_DIRECT: user_input.get(CONF_DIRECT, True), CONF_NPSSO: npsso,
                                                      CONF_CREDENTIAL: credential})
         direct = options.get(CONF_DIRECT, self.config_entry.data.get(CONF_DIRECT, True))
+        npsso_default = options.get(CONF_NPSSO) or borrowed_npsso(self.hass) or ""
         schema = vol.Schema(
             {
                 vol.Optional(CONF_DIRECT, default=direct): bool,
-                vol.Optional(CONF_NPSSO, default=options.get(CONF_NPSSO, "")): str,
+                vol.Optional(CONF_NPSSO, default=npsso_default): str,
+                vol.Optional(CONF_PIN, default=""): str,
                 vol.Optional(CONF_CREDENTIAL, default=options.get(CONF_CREDENTIAL, "")): str,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors, description_placeholders=placeholders)
+
+    async def _pair(self, pin: str, client: PsnClient | None) -> str:
+        """Pairs with the PIN and returns the wake credential. The account's number, which Remote Play wants, comes
+        from Sony with the NPSSO."""
+        if client is None:
+            npsso = borrowed_npsso(self.hass)
+            if not npsso:
+                raise RegisterError("pairing needs the PlayStation Network account: fill in the NPSSO")
+            client = PsnClient(self.hass, npsso)
+        summary = await client.get("/trophy/v1/users/me/trophySummary")
+        account_id = summary.get("accountId")
+        if not account_id:
+            raise RegisterError("Sony did not name the account")
+        fields = await register(self.config_entry.data[CONF_HOST], account_id, pin)
+        key = fields.get("PS5-RegistKey") or ""
+        credential = wake_credential(key) if len(key) == 16 else None
+        if not credential:
+            raise RegisterError("the console answered without a RegistKey")
+        return credential

@@ -35,12 +35,14 @@
         "data": {
           "direct": "Direkt mit ps5-ha reden (ohne MQTT)",
           "npsso": "NPSSO (optional)",
+          "pin": "PIN aus „Gerät verknüpfen“ (koppelt zum Wecken)",
           "credential": "Remote-Play-Credential (optional, zum Wecken)"
         },
         "data_description": {
           "direct": "Die Integration fragt ps5-ha selbst und legt die Entitäten der Konsole an. Den Broker in ps5-ha dann leer lassen, sonst entstehen dieselben Entitäten doppelt.",
-          "npsso": "Leer lassen, wenn ps5-ha das Konto hat oder die PlayStation-Network-Integration läuft.",
-          "credential": "Weckt die PS5 über das Netzwerk aus dem Ruhemodus. Die dezimale user-credential oder der 16-stellige RegistKey einer Remote-Play-Registrierung mit dieser Konsole. Ohne sie weckt Sonys Cloud, die nur Konsolen kennt, die im PlayStation Network angemeldet sind."
+          "npsso": "Leer lassen, wenn ps5-ha das Konto hat oder die PlayStation-Network-Integration läuft. Aus der PlayStation-Network-Integration von Home Assistant vorausgefüllt, wenn sie läuft.",
+          "credential": "Weckt die PS5 über das Netzwerk aus dem Ruhemodus. Die dezimale user-credential oder der 16-stellige RegistKey einer Remote-Play-Registrierung mit dieser Konsole. Ohne sie weckt Sonys Cloud, die nur Konsolen kennt, die im PlayStation Network angemeldet sind.",
+          "pin": "Auf der PS5: Einstellungen → System → Remote Play → Remote Play aktivieren → Gerät verknüpfen. Die 8 Ziffern von dort eintragen; die PIN gilt einige Minuten. ha_ps5 koppelt und speichert die Credential unten."
         },
         "description": "Das PlayStation-Network-Konto kommt von ps5-ha, wenn dort der Konto-Kasten verbunden ist, sonst aus der PlayStation-Network-Integration von Home Assistant, solange sie läuft (ihr NPSSO wird übernommen und an ps5-ha weitergegeben, hier ist nichts einzutragen), sonst über das NPSSO unten. So bekommst du es: im Browser bei https://www.playstation.com anmelden, dann https://ca.account.sony.com/api/v1/ssocookie öffnen und die 64 Zeichen nach \"npsso\" kopieren. Es wirkt wie ein Passwort für das Konto und bleibt in den Einstellungen dieser Integration."
       }
@@ -48,7 +50,8 @@
     "error": {
       "npsso_format": "Ein NPSSO besteht aus 64 Buchstaben und Ziffern.",
       "npsso_refused": "Sony lehnt das NPSSO ab: {error}",
-      "credential_format": "Weder eine dezimale Credential noch ein 16-stelliger RegistKey."
+      "credential_format": "Weder eine dezimale Credential noch ein 16-stelliger RegistKey.",
+      "pin_failed": "Kopplung fehlgeschlagen: {error}"
     }
   },
   "services": {
