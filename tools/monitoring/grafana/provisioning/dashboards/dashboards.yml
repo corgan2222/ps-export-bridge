@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: ps5-ha
+    folder: ""
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

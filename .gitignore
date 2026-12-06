@@ -2,3 +2,4 @@
 /build/
 /docs/decision-log.md
 build/
+/tools/monitoring/prometheus/targets.json
