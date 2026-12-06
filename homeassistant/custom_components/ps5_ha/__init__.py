@@ -15,7 +15,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from .account import AccountCoordinator
+from .account import AccountCoordinator, borrowed_npsso, hand_to_console
 from .console import Console
 from .const import CONF_CONSOLE_ID, CONF_DIRECT, CONF_NPSSO, CONF_TOKEN, DOMAIN
 from .coordinator import CapturesCoordinator, ExtrasCoordinator, GamesCoordinator, Ps5Coordinator, get_json
@@ -69,6 +69,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry) -> bool:
     if direct or npsso:
         account = AccountCoordinator(hass, host, npsso)
         await account.async_refresh()
+    elif borrowed := borrowed_npsso(hass):
+        # Over MQTT ps5-ha sends the account itself, once it has one: hand it the PlayStation Network integration's.
+        # ponytail: looked at once at setup; a PSN integration that loads later is picked up at the next reload.
+        entry.async_create_background_task(hass, hand_to_console(hass, host, borrowed), f"{DOMAIN} hand over the account")
     captures = CapturesCoordinator(hass, console)
     await captures.async_refresh()
     entry.runtime_data = Ps5Data(console, direct, coordinator, extras, games, account, captures)

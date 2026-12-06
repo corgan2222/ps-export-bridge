@@ -40,6 +40,40 @@ INTEGRATION_KEYS = {
 }
 
 
+def borrowed_npsso(hass: HomeAssistant) -> str | None:
+    """The NPSSO of Home Assistant's PlayStation Network integration, while that integration runs."""
+    for entry in hass.config_entries.async_entries("playstation_network"):
+        if entry.state is ConfigEntryState.LOADED and npsso_valid(npsso := entry.data.get("npsso") or ""):
+            return npsso
+    return None
+
+
+async def hand_to_console(hass: HomeAssistant, host: str, npsso: str) -> bool:
+    """Gives ps5-ha the NPSSO, signs it in and turns on "Use the account", so ps5-ha joins console and account
+    trophies as its web page would, for MQTT and the direct way alike. Only when ps5-ha has no NPSSO of its own:
+    an account set up there is never replaced."""
+    session = async_get_clientsession(hass)
+    base, headers = f"http://{host}:{WEB_PORT}/api", {"X-PS5-HA": "1"}
+    try:
+        async with session.get(f"{base}/psn/status", timeout=aiohttp.ClientTimeout(total=8)) as answer:
+            if (await answer.json(content_type=None)).get("npsso_set"):
+                return False
+        async with session.put(f"{base}/psn/npsso", json={"npsso": npsso}, headers=headers,
+                               timeout=aiohttp.ClientTimeout(total=8)) as answer:
+            if answer.status != 200:
+                return False
+        async with session.post(f"{base}/psn/signin", headers=headers, timeout=aiohttp.ClientTimeout(total=40)) as answer:
+            if not (await answer.json(content_type=None)).get("signed_in"):
+                return False
+        async with session.put(f"{base}/config", json={"psn": True}, headers=headers,
+                               timeout=aiohttp.ClientTimeout(total=8)) as answer:
+            if answer.status == 200:
+                _LOGGER.info("ps5-ha at %s signed in with the PlayStation Network integration's account", host)
+            return answer.status == 200
+    except (aiohttp.ClientError, TimeoutError, ValueError):
+        return False
+
+
 class AccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """{"source", "level", "progress", "platinum", ..., "online_id", "avatar", "plus", "trophy_sets", "played_games",
     and with the own sign-in "sets": [...]}."""
@@ -87,41 +121,14 @@ class AccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 out["plus"] = state.state == "on"
         return out if "level" in out else None
 
-    def _borrowed_npsso(self) -> str | None:
-        """The NPSSO of Home Assistant's PlayStation Network integration, while that integration runs."""
-        for entry in self.hass.config_entries.async_entries("playstation_network"):
-            if entry.state is ConfigEntryState.LOADED and npsso_valid(npsso := entry.data.get("npsso") or ""):
-                return npsso
-        return None
-
-    async def _hand_to_console(self, npsso: str) -> bool:
-        """Gives ps5-ha the NPSSO and signs it in, so ps5-ha joins console and account as its web page would.
-        Only when ps5-ha has no NPSSO of its own, and tried once per start: a refusal is not repeated every 30 min."""
-        if self._handed:
-            return False
-        self._handed = True
-        session = async_get_clientsession(self.hass)
-        base = f"http://{self.host}:{WEB_PORT}/api/psn"
-        try:
-            async with session.get(f"{base}/status", timeout=aiohttp.ClientTimeout(total=8)) as answer:
-                if (await answer.json(content_type=None)).get("npsso_set"):
-                    return False
-            headers = {"X-PS5-HA": "1"}
-            async with session.put(f"{base}/npsso", json={"npsso": npsso}, headers=headers,
-                                   timeout=aiohttp.ClientTimeout(total=8)) as answer:
-                if answer.status != 200:
-                    return False
-            async with session.post(f"{base}/signin", headers=headers, timeout=aiohttp.ClientTimeout(total=40)) as answer:
-                return bool((await answer.json(content_type=None)).get("signed_in"))
-        except (aiohttp.ClientError, TimeoutError, ValueError):
-            return False
-
     async def _async_update_data(self) -> dict[str, Any]:
         if (data := await self._from_console()) is not None:
             return {**data, "source": "ps5-ha"}
-        borrowed = self._borrowed_npsso()
-        if borrowed and await self._hand_to_console(borrowed) and (data := await self._from_console()) is not None:
+        borrowed = borrowed_npsso(self.hass)
+        if borrowed and not self._handed and await hand_to_console(self.hass, self.host, borrowed) and (data := await self._from_console()) is not None:
             return {**data, "source": "ps5-ha"}
+        # Once per start, as soon as the PlayStation Network integration runs: a refusal is not repeated every 30 min.
+        self._handed = self._handed or bool(borrowed)
         if self.client is None and borrowed:
             # ps5-ha does not answer or refused it: sign in here with the same NPSSO.
             self.client = PsnClient(self.hass, borrowed)
