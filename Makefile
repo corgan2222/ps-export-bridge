@@ -7,7 +7,7 @@ PS5_HOST ?= 192.0.2.25
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-ha
-VERSION := 0.43.0
+VERSION := 0.44.1
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
@@ -68,6 +68,7 @@ build/host/sqlite3.o: $(SQLITE_SRC)
 
 $(TITLE).elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o build/stb.o
 	$(CC) $(CFLAGS) -o $@ $(SRCS) $(PSN_SRCS) build/sqlite3.o build/stb.o $(PSN_LIBS) $(LDLIBS)
+	$(PYTHON) tools/check_static.py $@ || (rm -f $@; false)
 
 dev: $(TITLE)-dev.elf
 

@@ -28,12 +28,19 @@
       "init": {
         "title": "PS5 (ps5-ha)",
         "data": {
-          "direct": "Talk to ps5-ha directly (no MQTT needed)"
+          "direct": "Talk to ps5-ha directly (no MQTT needed)",
+          "npsso": "NPSSO (optional)"
         },
         "data_description": {
-          "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities."
-        }
+          "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities.",
+          "npsso": "Leave empty when ps5-ha or the PlayStation Network integration has the account."
+        },
+        "description": "The PlayStation Network account comes from ps5-ha when its account box is connected, else from Home Assistant's PlayStation Network integration, else from the NPSSO below. To get one: sign in at https://www.playstation.com in your browser, then open https://ca.account.sony.com/api/v1/ssocookie and copy the 64 characters after \"npsso\". It works like a password for the account and stays in this integration's settings."
       }
+    },
+    "error": {
+      "npsso_format": "An NPSSO is 64 letters and digits.",
+      "npsso_refused": "Sony refused the NPSSO: {error}"
     }
   }
 }

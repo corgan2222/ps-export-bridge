@@ -1,3 +1,19 @@
+## ps5-ha 0.44.1 · integration 0.1.0
+
+- A Home Assistant integration, `homeassistant/custom_components/ps5_ha` (copy it to `custom_components`, restart,
+  add "PS5 (ps5-ha)" with the console's address, port 9162 and the token from ps5-ha's web page):
+  - The console's screenshots and videos in Home Assistant's media browser: console, screenshots or videos, game,
+    files, newest first. Home Assistant passes each file through from the console, with seeking; nothing is copied.
+  - Optional "direct": the integration asks ps5-ha itself instead of MQTT and makes the live values, "game
+    running", the games with their trophy lists and the account, with the entity IDs MQTT uses.
+  - The PlayStation Network account from ps5-ha, else from Home Assistant's PlayStation Network integration, else
+    from an NPSSO entered in the integration's options, signed in with the same requests ps5-ha makes.
+- ps5-ha serves the captures on port 9162 (list, files with Range, small pictures), only with its token, and
+  `/api/ha/games` gives the games with the attributes MQTT sends.
+- Two builds with 23 MB of static memory took the console down; the largest buffers are now made on the heap
+  (12 MB in all), and the build stops above 21 MB.
+- The account's sensor is no longer removed for a minute at every start of ps5-ha.
+
 ## ps5-ha 0.42.0
 
 - The newest screenshot goes to Home Assistant as `image.ps5_screenshot`, shrunk to 1280 pixels wide, with the

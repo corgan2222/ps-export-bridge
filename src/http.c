@@ -290,8 +290,11 @@ int http_download(const char* host, int port, const char* path, const char* file
 		close(fd);
 		return -1;
 	}
-	static char data[2 * 1024 * 1024]; /* a camera snapshot for a notification fits */
-	size_t cap = max_bytes + 1024 < sizeof(data) ? max_bytes + 1024 : sizeof(data);
+	/* On the heap, made once: large static buffers took the console down (tools/check_static.py). */
+	static char* data;
+	if (!data) data = malloc(2 * 1024 * 1024);
+	const size_t data_cap = data ? (size_t)(2 * 1024 * 1024) : 0;
+	size_t cap = max_bytes + 1024 < data_cap ? max_bytes + 1024 : data_cap;
 	size_t got = 0;
 	while (got < cap && now_ms() <= deadline) {
 		ssize_t n = recv(fd, data + got, cap - got, 0);

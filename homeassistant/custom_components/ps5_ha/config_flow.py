@@ -11,7 +11,8 @@ from homeassistant.core import callback
 from homeassistant.const import CONF_HOST, CONF_PORT
 
 from .console import Console, ConsoleAuthError, ConsoleError
-from .const import CONF_DIRECT, CONF_TOKEN, DEFAULT_PORT, DOMAIN
+from .const import CONF_DIRECT, CONF_NPSSO, CONF_TOKEN, DEFAULT_PORT, DOMAIN
+from .psn import PsnClient, PsnError, npsso_valid
 
 
 class Ps5ConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -58,11 +59,31 @@ class Ps5ConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class Ps5OptionsFlow(OptionsFlow):
-    """Switch the direct way on or off."""
+    """The direct way on or off, and an NPSSO for the PlayStation Network when neither ps5-ha nor Home Assistant's
+    PlayStation Network integration has the account: the same steps as ps5-ha's web page, signed in here."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The one step."""
+        """The one step: the NPSSO is checked by signing in before it is kept."""
+        errors: dict[str, str] = {}
+        placeholders = {"error": ""}
+        options = self.config_entry.options
         if user_input is not None:
-            return self.async_create_entry(data={**self.config_entry.options, **user_input})
-        current = self.config_entry.options.get(CONF_DIRECT, self.config_entry.data.get(CONF_DIRECT, False))
-        return self.async_show_form(step_id="init", data_schema=vol.Schema({vol.Optional(CONF_DIRECT, default=current): bool}))
+            npsso = (user_input.get(CONF_NPSSO) or "").strip()
+            if npsso and not npsso_valid(npsso):
+                errors[CONF_NPSSO] = "npsso_format"
+            elif npsso and npsso != options.get(CONF_NPSSO):
+                try:
+                    await PsnClient(self.hass, npsso).sign_in()
+                except PsnError as err:
+                    errors[CONF_NPSSO] = "npsso_refused"
+                    placeholders["error"] = str(err)
+            if not errors:
+                return self.async_create_entry(data={CONF_DIRECT: user_input.get(CONF_DIRECT, False), CONF_NPSSO: npsso})
+        direct = options.get(CONF_DIRECT, self.config_entry.data.get(CONF_DIRECT, False))
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_DIRECT, default=direct): bool,
+                vol.Optional(CONF_NPSSO, default=options.get(CONF_NPSSO, "")): str,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors, description_placeholders=placeholders)

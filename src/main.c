@@ -392,6 +392,7 @@ static void* count_playtime(void* unused)
 static bool game_trophies(const char* title_id, trophy_game* out);
 static bool trophy_game_by_set(const char* set, trophy_game* out);
 static int trophy_games_copy(trophy_game* out, int cap);
+static void ha_games_json(Buf* b);
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -751,6 +752,25 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		}
 		return;
 	}
+	if (strcmp(path, "/api/ha/games") == 0 && strcmp(method, "GET") == 0) {
+		/* The games Home Assistant gets, with the same attributes MQTT sends: for an integration that asks ps5-ha
+		   directly instead of listening to MQTT. */
+		/* On the heap, made once: 3 MB more of static memory took the console down (tools/check_static.py). */
+		static char* big;
+		if (!big) big = malloc(3u << 20);
+		if (!big) {
+			out->code = 503;
+			snprintf(scratch, cap, "{\"error\":\"no memory\"}");
+			return;
+		}
+		Buf b;
+		buf_init(&b, big, 3u << 20);
+		ha_games_json(&b);
+		out->code = b.truncated ? 507 : 200;
+		out->data = big;
+		out->length = b.len;
+		return;
+	}
 	if (strcmp(path, "/api/media") == 0 && strcmp(method, "GET") == 0) {
 		/* For the web page: where Home Assistant finds the captures, and the token it needs. */
 		if (!same_site(head)) {
@@ -866,12 +886,15 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	}
 	if (strncmp(path, "/api/trophies/", 14) == 0 && strcmp(method, "GET") == 0) {
 		/* Every trophy of a set, earned or not: /api/trophies/<set>, e.g. NPWR21085_00. */
-		static unsigned char data[1 << 20];
+		/* On the heap, made once: large static buffers took the console down (tools/check_static.py). */
+		static unsigned char* data;
+		if (!data) data = malloc(1 << 20);
+		const size_t data_cap = data ? (size_t)(1 << 20) : 0;
 		static trophy_entry list[512];
 		static trophy_game game;
 		const bool found = trophy_game_by_set(path + 14, &game);
 		FILE* f = found ? fopen(game.file, "rb") : NULL;
-		const size_t len = f ? fread(data, 1, sizeof(data), f) : 0;
+		const size_t len = f ? fread(data, 1, data_cap, f) : 0;
 		if (f) fclose(f);
 		const int n = trophies_all(data, len, list, (int)(sizeof(list) / sizeof(list[0])));
 		if (n <= 0) {
@@ -1505,9 +1528,12 @@ static void read_trophy_games(void)
 			snprintf(g.set, sizeof(g.set), "%s", e->d_name);
 			snprintf(g.file, sizeof(g.file), "%s", path);
 			g.changed = (long long)st.st_mtime;
-			static unsigned char data[1 << 20];
+			/* On the heap, made once: large static buffers took the console down (tools/check_static.py). */
+			static unsigned char* data;
+			if (!data) data = malloc(1 << 20);
+			const size_t data_cap = data ? (size_t)(1 << 20) : 0;
 			FILE* f = fopen(path, "rb");
-			size_t n = f ? fread(data, 1, sizeof(data), f) : 0;
+			size_t n = f ? fread(data, 1, data_cap, f) : 0;
 			if (f) fclose(f);
 			if (!trophies_summary(data, n, &g.s)) continue;
 			found[at >= 0 ? at : count++] = g;
@@ -1607,13 +1633,16 @@ static void build_trophy_metrics(const trophy_game* games, int count)
 	}
 	buf_addf(&b, "# HELP ps5_trophy_earned_timestamp_seconds When a trophy was earned: the trophy history of every game.\n"
 	             "# TYPE ps5_trophy_earned_timestamp_seconds gauge\n");
-	static unsigned char data[1 << 20];
+	/* On the heap, made once: large static buffers took the console down (tools/check_static.py). */
+	static unsigned char* data;
+	if (!data) data = malloc(1 << 20);
+	const size_t data_cap = data ? (size_t)(1 << 20) : 0;
 	static trophy_earned earned[256];
 	static const char* const LANGUAGES[] = { "tropmeta_de-DE.json", "tropmeta_en-US.json" };
 	for (int i = 0; i < count && !b.truncated; i++) {
 		FILE* f = fopen(games[i].file, "rb");
 		if (!f) continue;
-		size_t len = fread(data, 1, sizeof(data), f);
+		size_t len = fread(data, 1, data_cap, f);
 		fclose(f);
 		int n = trophies_earned(data, len, earned, (int)(sizeof(earned) / sizeof(earned[0])));
 		if (n <= 0) continue;
@@ -2011,8 +2040,11 @@ static int publish_account(mqtt* m, const readings* r, const config* c, bool for
 	static bool known;
 	char config_topic[192], state[96];
 	discovery_account_topics(g_id, config_topic, sizeof(config_topic), state, sizeof(state));
-	const bool on = c->trophies && c->psn && psn_account(text, sizeof(text));
+	const bool wanted = c->trophies && c->psn, on = wanted && psn_account(text, sizeof(text));
 	if (force) sent = 0, known = false;
+	/* Wanted but not read yet (the first minute after a start): leave Home Assistant's entity as it is. Removing
+	   it here took it away at every start, and another integration could take its entity ID meanwhile. */
+	if (wanted && !on) return 0;
 	if (!on) {
 		if (known || force) {
 			if (publish_text(m, config_topic, "", 1) != 0 || publish_text(m, state, "", 1) != 0) return -1;
@@ -2034,10 +2066,22 @@ static int publish_account(mqtt* m, const readings* r, const config* c, bool for
 	return 0;
 }
 
+static const char* trophy_list_text_locked(const trophy_game* g);
+
 /* A game's trophies as text for its attributes: ,"trophy_list":{"earned","total","set","icon_base","trophies":[...]}
    (discovery_trophy_sensor_state), "" when it has none. Built again only when the game's trophy file or the
    network's answer for its set changed, and kept until then: reading a set's metadata is not cheap. */
 static const char* trophy_list_text(const trophy_game* g)
+{
+	/* Called by the MQTT loop and by the web page's /api/ha/games: its buffers are shared. */
+	static pthread_mutex_t lists = PTHREAD_MUTEX_INITIALIZER;
+	pthread_mutex_lock(&lists);
+	const char* text = trophy_list_text_locked(g);
+	pthread_mutex_unlock(&lists);
+	return text;
+}
+
+static const char* trophy_list_text_locked(const trophy_game* g)
 {
 	static struct {
 		char set[16];
@@ -2097,6 +2141,32 @@ static const char* trophy_list_text(const trophy_game* g)
 	return kept[at].text ? kept[at].text : "";
 }
 
+
+static void ha_games_json(Buf* b)
+{
+	static trophy_game games[GAMES_HA_MAX];
+	static config c;
+	static char attributes[100 * 1024];
+	pthread_mutex_lock(&g_lock);
+	c = g_config;
+	pthread_mutex_unlock(&g_lock);
+	const int n = ha_games(&c, games, GAMES_HA_MAX);
+	buf_addf(b, "{\"games\":[");
+	for (int i = 0; i < n; i++) {
+		char key[16];
+		Buf a;
+		discovery_game_key(games[i].title_id, games[i].set, key, sizeof(key));
+		buf_init(&a, attributes, sizeof(attributes));
+		discovery_trophy_game(&games[i], true, &a);
+		const char* trophies = c.psn ? trophy_list_text(&games[i]) : "";
+		if (trophies[0] && !a.truncated && a.len + strlen(trophies) + 2 < sizeof(attributes)) {
+			buf_rewind(&a, buf_mark(&a) - 1);
+			buf_addf(&a, "%s}", trophies);
+		}
+		buf_addf(b, "%s{\"key\":\"%s\",\"attributes\":%s}", i ? "," : "", key, a.truncated ? "{}" : attributes);
+	}
+	buf_addf(b, "]}");
+}
 
 static int publish_trophy_games(mqtt* m, const readings* r, const config* c, bool force)
 {
@@ -2220,11 +2290,14 @@ static int trophy_history(const config* c, trophy_history_item* out, int cap)
 	static trophy_game games[TROPHY_GAMES_MAX];
 	int n = selected_trophy_games(c->trophy_games, c->games_off, games, TROPHY_GAMES_MAX);
 	int count = 0;
-	static unsigned char data[1 << 20];
+	/* On the heap, made once: large static buffers took the console down (tools/check_static.py). */
+	static unsigned char* data;
+	if (!data) data = malloc(1 << 20);
+	const size_t data_cap = data ? (size_t)(1 << 20) : 0;
 	for (int i = 0; i < n; i++) {
 		FILE* f = fopen(games[i].file, "rb");
 		if (!f) continue;
-		size_t len = fread(data, 1, sizeof(data), f);
+		size_t len = fread(data, 1, data_cap, f);
 		fclose(f);
 		trophy_earned earned[TROPHY_HISTORY_SLOTS];
 		int got = trophies_earned(data, len, earned, TROPHY_HISTORY_SLOTS);
@@ -2503,8 +2576,11 @@ static const char* notify_image(const char* url, bool cover)
 	snprintf(file, sizeof(file), "%s/download.tmp", NOTIFY_IMAGE_DIR);
 	if (http_download(host, port, path, file, NOTIFY_IMAGE_MAX, 8000) != 0) return NULL;
 	FILE* f = fopen(file, "rb");
-	static unsigned char data[NOTIFY_IMAGE_MAX];
-	size_t len = f ? fread(data, 1, sizeof(data), f) : 0;
+	/* On the heap, made once: large static buffers took the console down (tools/check_static.py). */
+	static unsigned char* data;
+	if (!data) data = malloc(NOTIFY_IMAGE_MAX);
+	const size_t data_cap = data ? (size_t)(NOTIFY_IMAGE_MAX) : 0;
+	size_t len = f ? fread(data, 1, data_cap, f) : 0;
 	if (f) fclose(f);
 	unlink(file);
 	int png_len = 0;
