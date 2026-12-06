@@ -46,7 +46,7 @@
 #endif
 #define API_PORT 9160
 /* The web interface (index page, values, MQTT login) on the network. */
-#define WEB_PORT 9161
+#define WEB_PORT DISCOVERY_WEB_PORT
 
 int sceKernelSendNotificationRequest(uint32_t device, void* request, size_t size, int blocking);
 
