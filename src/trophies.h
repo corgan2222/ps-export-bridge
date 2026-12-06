@@ -62,6 +62,16 @@ typedef struct {
 	long long when;     /* seconds since the epoch */
 } trophy_history_item;
 
+/* A trophy of a set, earned or not: when is seconds since the epoch, 0 while it is not earned. */
+typedef struct {
+	int id;
+	int grade;
+	bool earned;
+	long long when;
+} trophy_entry;
+
+/* Every trophy of the set, by id, at most cap; the count (0 when it is not a T2PD file). */
+int trophies_all(const unsigned char* data, size_t len, trophy_entry* out, int cap);
 /* False when it is not a T2PD file or holds no trophies. */
 bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out);
 /* The earned trophies, newest first, at most cap; the count (0 when none or not a T2PD file). */

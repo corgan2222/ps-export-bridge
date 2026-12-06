@@ -76,6 +76,12 @@ void discovery_game_key(const char* title_id, const char* set, char* out, size_t
    "platinum_earned", "last_earned", "last_trophy", "set", and with play time "played_hours", "sessions",
    "last_played"}; full adds per grade and "changed". */
 void discovery_trophy_game(const trophy_game* g, bool full, Buf* payload);
+/* "PS5" for a PPSA title, "PS4" for a CUSA title, "" when the title ID does not say (a game no longer installed). */
+const char* discovery_platform(const char* title_id);
+/* A set's trophies as JSON for the local API: id, grade, earned, earned_at, and the name and description in the
+   console's language (meta) and in English (meta_en); either metadata may be NULL. */
+void discovery_trophy_list(const trophy_game* g, const trophy_entry* list, int count, const char* meta, size_t meta_len,
+                           const char* meta_en, size_t meta_en_len, Buf* payload);
 /* The image of a game (image.ps5_game_<key>): its icon on <base>/icon, discovery_trophy_game() as its attributes
    on <base>, no availability, so it stays while the console is off. base is ps5/<id>/game/<key>; the config topic
    also serves to remove it. */

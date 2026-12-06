@@ -125,7 +125,7 @@ cores, the power rails and the single SoC sensors appear once **Extended values*
 screen the tables turn into stacked rows.
 
 To install, copy `ps5-cards.js` to `/config/www/`, then add it under Settings, Dashboards, Resources as
-`/local/ps5-cards.js?v=0.3.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
+`/local/ps5-cards.js?v=0.4.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
 keeps the old one.
 
 **Dashboard.** `dashboard.json` is a dashboard with two views: the dashboard card, and the

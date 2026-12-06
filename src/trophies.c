@@ -27,7 +27,8 @@ static int newest_first(const void* a, const void* b)
 }
 
 /* The summary, and the earned trophies into list (up to cap, when list is given). */
-static bool parse(const unsigned char* data, size_t len, trophy_summary* out, trophy_earned* list, int cap, int* listed)
+static bool parse(const unsigned char* data, size_t len, trophy_summary* out, trophy_earned* list, int cap, int* listed,
+                  unsigned long long* when_of)
 {
 	if (listed) *listed = 0;
 	memset(out, 0, sizeof(*out));
@@ -46,6 +47,8 @@ static bool parse(const unsigned char* data, size_t len, trophy_summary* out, tr
 		unsigned id = be32(s + o + 0x10), g = be32(s + o + 0x14);
 		if (id < MAX_ID && g >= 1 && g <= 4 && !grade[id]) {
 			grade[id] = (unsigned char)g;
+			/* For trophies_all: the grade in the low byte marks a trophy the set has, the time comes below. */
+			if (when_of) when_of[id] = g;
 			out->total++;
 			out->grade[g]++;
 		}
@@ -61,6 +64,7 @@ static bool parse(const unsigned char* data, size_t len, trophy_summary* out, tr
 		if (!(flags & 0x01) || when == 0 || !grade[id]) continue;
 		out->earned++;
 		out->earned_grade[grade[id]]++;
+		if (when_of) when_of[id] = when << 8 | grade[id];
 		if (list && *listed < cap) {
 			trophy_earned* e = &list[(*listed)++];
 			e->id = (int)id;
@@ -88,14 +92,37 @@ static bool parse(const unsigned char* data, size_t len, trophy_summary* out, tr
 
 bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out)
 {
-	return parse(data, len, out, NULL, 0, NULL);
+	return parse(data, len, out, NULL, 0, NULL, NULL);
+}
+
+int trophies_all(const unsigned char* data, size_t len, trophy_entry* out, int cap)
+{
+	trophy_summary s;
+	int n = 0;
+	/* Per id: the grade in the low byte, above it the time earned (it has room: microseconds since year 1 need
+	   56 bits until the year 2284). */
+	unsigned long long* state = calloc(MAX_ID, sizeof(*state));
+	if (!state) return 0;
+	if (parse(data, len, &s, NULL, 0, NULL, state)) {
+		for (int id = 0; id < MAX_ID && n < cap; id++) {
+			if (!state[id]) continue;
+			const unsigned long long when = state[id] >> 8;
+			out[n].id = id;
+			out[n].grade = (int)(state[id] & 0xff);
+			out[n].earned = when != 0;
+			out[n].when = when ? (long long)(when / 1000000ULL) - 62135596800LL : 0;
+			n++;
+		}
+	}
+	free(state);
+	return n;
 }
 
 int trophies_earned(const unsigned char* data, size_t len, trophy_earned* out, int cap)
 {
 	trophy_summary s;
 	int n = 0;
-	return parse(data, len, &s, out, cap, &n) ? n : 0;
+	return parse(data, len, &s, out, cap, &n, NULL) ? n : 0;
 }
 
 /* The JSON string that starts at s (after its opening quote) into out, decoded; false when it does not end. */

@@ -337,6 +337,7 @@ static void* count_playtime(void* unused)
 }
 
 static bool game_trophies(const char* title_id, trophy_game* out);
+static bool trophy_game_by_set(const char* set, trophy_game* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -694,6 +695,31 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		} else {
 			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
 		}
+		return;
+	}
+	if (strncmp(path, "/api/trophies/", 14) == 0 && strcmp(method, "GET") == 0) {
+		/* Every trophy of a set, earned or not: /api/trophies/<set>, e.g. NPWR21085_00. */
+		static unsigned char data[1 << 20];
+		static trophy_entry list[512];
+		static trophy_game game;
+		const bool found = trophy_game_by_set(path + 14, &game);
+		FILE* f = found ? fopen(game.file, "rb") : NULL;
+		const size_t len = f ? fread(data, 1, sizeof(data), f) : 0;
+		if (f) fclose(f);
+		const int n = trophies_all(data, len, list, (int)(sizeof(list) / sizeof(list[0])));
+		if (n <= 0) {
+			out->code = 404;
+			snprintf(scratch, cap, "{\"error\":\"no such trophy set\"}");
+			return;
+		}
+		size_t meta_len = 0, en_len = 0;
+		char* meta = (char*)ucp_read(game.set, "tropmeta_de-DE.json", &meta_len, NULL);
+		char* en = (char*)ucp_read(game.set, "tropmeta_en-US.json", &en_len, NULL);
+		Buf b;
+		buf_init(&b, scratch, cap);
+		discovery_trophy_list(&game, list, n, meta, meta_len, en, en_len, &b);
+		free(meta);
+		free(en);
 		return;
 	}
 	if (strncmp(path, "/api/game-trophies/", 19) == 0 && strcmp(method, "GET") == 0) {
@@ -1185,6 +1211,19 @@ static int g_tgames_count;
 static long long g_tgames_at; /* monotonic seconds of the last read, 0 for never */
 static pthread_mutex_t g_tgames_lock = PTHREAD_MUTEX_INITIALIZER;
 
+/* The game of a trophy set, from the last read of the trophy games; false when the console has no such set. */
+static bool trophy_game_by_set(const char* set, trophy_game* out)
+{
+	bool found = false;
+	pthread_mutex_lock(&g_tgames_lock);
+	for (int i = 0; i < g_tgames_count && !found; i++) {
+		found = strcmp(g_tgames[i].set, set) == 0;
+		if (found) *out = g_tgames[i];
+	}
+	pthread_mutex_unlock(&g_tgames_lock);
+	return found;
+}
+
 /* The trophy set of an installed title, from the last read of the trophy games; "" when unknown. */
 static void trophy_set_of_title(const char* title_id, char* set, size_t cap)
 {
@@ -1529,6 +1568,7 @@ static void playtime_json(const char* chosen, const char* off, bool trophies, Bu
 		for (int k = 0; k < g_tgames_count; k++)
 			if (strcmp(g_tgames[k].title_id, list[i].t.id) == 0) buf_addf(b, "\",\"set\":\"%s", g_tgames[k].set);
 		pthread_mutex_unlock(&g_tgames_lock);
+		buf_addf(b, "\",\"platform\":\"%s", discovery_platform(list[i].t.id));
 		buf_addf(b, "\",\"seconds\":%.0f,\"sessions\":%d,\"last\":%lld,\"chosen\":%s,\"via_trophies\":%s}", list[i].t.s,
 		         list[i].t.sessions, list[i].t.last, chosen_set(chosen, list[i].t.id) ? "true" : "false", via ? "true" : "false");
 	}

@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.3.0";
+const PS5_VERSION = "0.4.0";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -106,6 +106,15 @@ class Ps5Card extends HTMLElement {
   _gameIds() {
     const p = "image." + this._e("game_");
     return Object.keys(this._hass.states).filter((id) => id.startsWith(p) && id !== p + "art");
+  }
+  /* A game entity passes the card's `platforms` wish (["PS5"], ["PS4"]); every game passes without one. The
+     platform comes from ps5-ha 0.30.0 as an attribute, else from the title ID; a game with neither is left out
+     once a wish is set. */
+  _onPlatform(s) {
+    const want = this._config.platforms || [];
+    if (!want.length) return true;
+    const a = s.attributes, id = a.title_id || "";
+    return want.includes(a.platform || (id.startsWith("PPSA") ? "PS5" : id.startsWith("CUSA") ? "PS4" : ""));
   }
   _after() {}
   _moreInfo(entityId) {
@@ -316,6 +325,7 @@ class Ps5TrophyHistoryCard extends Ps5Card {
       const s = this._st("image." + this._e("trophy_history_" + i));
       if (!s || !s.attributes.trophy) continue;
       const a = s.attributes, g = a.game_entity && this._st(a.game_entity);
+      if (g && !this._onPlatform(g)) continue;
       const col = GRADE[a.grade] || GRADE.bronze;
       rows.push(`<div class="t" data-e="${esc(s.entity_id)}" title="${esc(a.grade || "")}"><img src="${esc(a.entity_picture)}" alt=""><div class="b">` +
         `<div class="n">${esc(a.trophy)}</div><div class="d">${esc(a.description || "")}</div>` +
@@ -357,7 +367,7 @@ class Ps5GamesCard extends Ps5Card {
       progress: (x, y) => (y.attributes.progress || 0) - (x.attributes.progress || 0),
       played: (x, y) => (y.attributes.played_hours || 0) - (x.attributes.played_hours || 0),
     };
-    const list = this._gameIds().map((id) => this._st(id)).filter((s) => s && s.attributes.name)
+    const list = this._gameIds().map((id) => this._st(id)).filter((s) => s && s.attributes.name && this._onPlatform(s))
       .sort(sorts[this._config.sort] || sorts.recent).slice(0, this._config.count || 999);
     const cells = list.map((s) => {
       const a = s.attributes, plat = a.platinum_earned === true || a.platinum_earned === "true";
@@ -430,7 +440,7 @@ Object.assign(TEXT.en, {
   tile: { temperature: "Temperature", power: "Power", cpu_load: "CPU load", fan: "Fan", gpu_clock: "GPU clock", gpu_power: "GPU power" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC hottest", temp_soc_avg: "SoC average" },
   disk: { free_space: "Internal", free_ext: "Extended storage", free_usb: "USB" },
-  form: { device: "PS5 (ps5-ha)", psn_device: "PlayStation Network account (optional)", sections: "Boxes (none ticked: all but the trophy history)", games: "Games (empty: all)",
+  form: { device: "PS5 (ps5-ha)", psn_device: "PlayStation Network account (optional)", sections: "Boxes (none ticked: all but the trophy history)", games: "Games (empty: all)", platforms: "Platforms (none ticked: all)",
     trophy_sort: "Sort trophies by", idle: "While no game runs", fps_minutes: "Frame rate curve", count: "Number", sort: "Sort by", title: "Title" },
   help: { psn_device: "Adds the avatar, trophy level and trophy totals to the header.", games: "The game entities, image.…_game_…" },
   opt: { now: "Now playing", live: "Live", temps: "Temperatures", cpu: "CPU and power rails (extended values)", storage: "Storage", playtime: "Play time", trophies: "Trophies",
@@ -445,7 +455,7 @@ Object.assign(TEXT.de, {
   tile: { temperature: "Temperatur", power: "Leistung", cpu_load: "CPU-Last", fan: "Lüfter", gpu_clock: "GPU-Takt", gpu_power: "GPU-Leistung" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC heißester", temp_soc_avg: "SoC Mittel" },
   disk: { free_space: "Intern", free_ext: "Erweiterter Speicher", free_usb: "USB" },
-  form: { device: "PS5 (ps5-ha)", psn_device: "PlayStation-Network-Konto (optional)", sections: "Kästen (keiner angehakt: alle außer Trophäen-Verlauf)", games: "Spiele (leer: alle)",
+  form: { device: "PS5 (ps5-ha)", psn_device: "PlayStation-Network-Konto (optional)", sections: "Kästen (keiner angehakt: alle außer Trophäen-Verlauf)", games: "Spiele (leer: alle)", platforms: "Plattformen (keine angehakt: alle)",
     trophy_sort: "Trophäen sortieren nach", idle: "Ohne laufendes Spiel", fps_minutes: "FPS-Kurve", count: "Anzahl", sort: "Sortieren nach", title: "Titel" },
   help: { psn_device: "Zeigt Avatar, Trophäen-Level und Gesamtzahlen in der Kopfzeile.", games: "Die Spiel-Entitäten, image.…_game_…" },
   opt: { now: "Läuft gerade", live: "Live", temps: "Temperaturen", cpu: "CPU und Stromschienen (erweiterte Werte)", storage: "Speicher", playtime: "Spielzeit", trophies: "Trophäen",
@@ -463,10 +473,11 @@ const form = (fields) => () => ({ schema: fields(), computeLabel: (s) => uiText(
   computeHelper: (s) => uiText().help[s.name] });
 const F_IDLE = () => pick("idle", ["last", "hide"]);
 const F_FPS = () => pick("fps_minutes", [10, 30, 60, 180]);
+const F_PLATFORMS = () => pick("platforms", ["PS5", "PS4"], { multiple: true, mode: "list" });
 Ps5NowPlayingCard.getConfigForm = form(() => [F_DEVICE, F_IDLE(), F_FPS()]);
-Ps5TrophyHistoryCard.getConfigForm = form(() => [F_DEVICE, { name: "count", selector: { number: { min: 1, max: 10, mode: "slider" } } },
+Ps5TrophyHistoryCard.getConfigForm = form(() => [F_DEVICE, F_PLATFORMS(), { name: "count", selector: { number: { min: 1, max: 10, mode: "slider" } } },
   { name: "title", selector: { text: {} } }]);
-Ps5GamesCard.getConfigForm = form(() => [F_DEVICE, pick("sort", ["recent", "progress", "played"]),
+Ps5GamesCard.getConfigForm = form(() => [F_DEVICE, F_PLATFORMS(), pick("sort", ["recent", "progress", "played"]),
   { name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }, { name: "title", selector: { text: {} } }]);
 
 const SECTIONS = ["now", "live", "temps", "cpu", "storage", "playtime", "trophies", "history"];
@@ -665,7 +676,7 @@ class Ps5DashboardCard extends Ps5Card {
       row(hero, "hero") + row(mid, "mid") + (cpu && disks ? row([disks], "low") : "") + box("playtime", "playtime", t.playtime) + box("trophies", "trophies", t.trophies) +
       (this._has("history") ? `<div id="history"></div>` : "") + `</div></ha-card>`;
     this._kids = [];
-    const base = { device: c.device, prefix: c.prefix };
+    const base = { device: c.device, prefix: c.prefix, platforms: c.platforms };
     if (this._has("now")) this._kid("ps5-now-playing-card", Object.assign({ idle: c.idle, fps_minutes: c.fps_minutes }, base), "now");
     if (this._has("history")) this._kid("ps5-trophy-history-card", Object.assign({ count: 10 }, base), "history");
     this._built = true; this._L = L; this._sig = null; this._html = {};
@@ -686,7 +697,7 @@ class Ps5DashboardCard extends Ps5Card {
   }
   _games() {
     const only = this._config.games || [];
-    return this._gameIds().filter((id) => !only.length || only.includes(id)).map((id) => this._st(id)).filter((s) => s && s.attributes.name);
+    return this._gameIds().filter((id) => !only.length || only.includes(id)).map((id) => this._st(id)).filter((s) => s && s.attributes.name && this._onPlatform(s));
   }
   _spark(key, color) {
     const h = (this._h || {})["sensor." + this._e(key)] || [];
@@ -794,7 +805,7 @@ class Ps5DashboardCard extends Ps5Card {
 }
 Ps5DashboardCard.getConfigForm = form(() => [F_DEVICE,
   { name: "psn_device", selector: { device: { filter: [{ integration: "playstation_network" }] } } },
-  pick("sections", SECTIONS, { multiple: true, mode: "list" }), F_GAMES,
+  pick("sections", SECTIONS, { multiple: true, mode: "list" }), F_GAMES, F_PLATFORMS(),
   pick("trophy_sort", ["progress", "recent", "name"]), F_IDLE(), F_FPS()]);
 
 /* One box of the page as a card of its own. */
@@ -806,8 +817,8 @@ const part = (section, size) => class extends Ps5DashboardCard {
 const Ps5LiveCard = part("live", 5), Ps5TemperaturesCard = part("temps", 5), Ps5CpuCard = part("cpu", 5),
   Ps5StorageCard = part("storage", 4), Ps5PlayTimeCard = part("playtime", 6), Ps5TrophiesCard = part("trophies", 8);
 [Ps5LiveCard, Ps5TemperaturesCard, Ps5CpuCard, Ps5StorageCard].forEach((c) => { c.getConfigForm = form(() => [F_DEVICE]); });
-Ps5PlayTimeCard.getConfigForm = form(() => [F_DEVICE, F_GAMES]);
-Ps5TrophiesCard.getConfigForm = form(() => [F_DEVICE, F_GAMES, pick("trophy_sort", ["progress", "recent", "name"])]);
+Ps5PlayTimeCard.getConfigForm = form(() => [F_DEVICE, F_GAMES, F_PLATFORMS()]);
+Ps5TrophiesCard.getConfigForm = form(() => [F_DEVICE, F_GAMES, F_PLATFORMS(), pick("trophy_sort", ["progress", "recent", "name"])]);
 
 /* The running game in one row, with gauges for frame rate, GPU power, CPU load and total power: small enough
    to sit among other cards. While no game runs: the game played last, the gauges of the console as it is. */
