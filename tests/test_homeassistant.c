@@ -17,6 +17,7 @@
 #include "../src/notifications.h"
 #include "../src/playtime.h"
 #include "../src/power.h"
+#include "../src/trophies.h"
 #include "../src/sources.h"
 #include "../third_party/sqlite/sqlite3.h"
 #include "../third_party/stb/stb_image_write.h"
@@ -788,6 +789,68 @@ static void test_chain(void)
 	ok("command: a start needs PRESS", cmd("ps5/aabbccddeeff/command/start/payload_x", "go").kind == COMMAND_NONE);
 }
 
+/* -------------------------------------------------------------- trophies */
+
+static void put32(unsigned char* p, unsigned v)
+{
+	p[0] = (unsigned char)(v >> 24), p[1] = (unsigned char)(v >> 16), p[2] = (unsigned char)(v >> 8), p[3] = (unsigned char)v;
+}
+
+static void test_trophies(void)
+{
+	/* A made-up T2PD: header, then two blocks of 0x400 data bytes, each followed by 32 hash bytes (left zero). The
+	   records lie in the data stream; the second block's records only line up when the hashes are skipped. */
+	enum { STREAM = 0x40 + 2 * 0x400, FILE_LEN = 0x40 + 2 * 0x420 };
+	static unsigned char stream[STREAM], file[FILE_LEN];
+	memset(stream, 0, sizeof(stream));
+	memcpy(stream, "T2PD", 4);
+	/* grades: id 0 platinum, 1 gold, 2 bronze, 3 bronze */
+	const unsigned grades[4] = { 1, 2, 4, 4 };
+	size_t at = 0x1c0;
+	for (unsigned id = 0; id < 4; id++, at += 0xc0) {
+		put32(stream + at, 0x500), put32(stream + at + 4, 0xc0), put32(stream + at + 0x10, id), put32(stream + at + 0x14, grades[id]);
+	}
+	/* id 3's grade record (0x400-0x4c0) straddles the first block's end at 0x440. States: id 2 and 1 earned (1
+	   later), 3 not. */
+	const unsigned long long t1 = (1800000000ULL + 62135596800ULL) * 1000000ULL, t2 = t1 + 60000000ULL;
+	const struct {
+		unsigned id, flags;
+		unsigned long long when;
+	} states[] = { { 2, 0x11, t1 }, { 3, 0x10, 0 }, { 1, 0x11, t2 }, { 0, 0, 0 } };
+	at = 0x4c0;
+	for (size_t i = 0; i < 4; i++, at += 0x50) {
+		put32(stream + at, 0x800), put32(stream + at + 4, 0x50), put32(stream + at + 0x10, states[i].id), put32(stream + at + 0x14, states[i].flags);
+		put32(stream + at + 0x20, (unsigned)(states[i].when >> 32)), put32(stream + at + 0x24, (unsigned)states[i].when);
+	}
+	memcpy(file, stream, 0x40);
+	memcpy(file + 0x40, stream + 0x40, 0x400);
+	memcpy(file + 0x40 + 0x420, stream + 0x440, 0x400);
+	trophy_summary s;
+	ok("trophies: counted by grade", trophies_summary(file, sizeof(file), &s) && s.total == 4 && s.grade[1] == 1 &&
+	                                     s.grade[2] == 1 && s.grade[4] == 2);
+	ok("trophies: earned ones, the newest last", s.earned == 2 && s.earned_grade[2] == 1 && s.earned_grade[4] == 1 &&
+	                                                 s.last_id == 1 && s.last_unix == 1800000060LL);
+	/* points: 180 + 90 + 15 + 15 = 300, earned 90 + 15 = 105 */
+	ok("trophies: progress by points", s.progress == 35);
+	ok("trophies: not a T2PD file", !trophies_summary(stream, 100, &s) && !trophies_summary(file, sizeof(file) - 1, &s));
+	char set[16];
+	const unsigned char npbind[] = "\x00\x01junk NPWR4967_00 NPWR49679_00\x00tail";
+	ok("trophies: the set from npbind.dat", trophies_set_from_npbind(npbind, sizeof(npbind), set, sizeof(set)) &&
+	                                            strcmp(set, "NPWR49679_00") == 0);
+	ok("trophies: no set in npbind.dat", !trophies_set_from_npbind((const unsigned char*)"nothing", 7, set, sizeof(set)));
+	static char text[1024];
+	Buf b;
+	buf_init(&b, text, sizeof(text));
+	trophies_summary(file, sizeof(file), &s);
+	discovery_game_trophies("NPWR49679_00", &s, &b);
+	ok("trophies: the state message", strstr(text, "\"progress\":35,\"earned\":2,\"trophies\":4") &&
+	                                      strstr(text, "\"earned_bronze\":1,\"bronze\":2") &&
+	                                      strstr(text, "\"last_earned\":\"2027-01-15T08:01:00Z\""));
+	buf_init(&b, text, sizeof(text));
+	discovery_game_trophies("", NULL, &b);
+	ok("trophies: none is a null progress", strcmp(text, "{\"progress\":null}") == 0);
+}
+
 /* -------------------------------------------------------------- playtime */
 
 static void test_playtime(void)
@@ -897,6 +960,7 @@ int main(void)
 	test_chain();
 	test_art();
 	test_playtime();
+	test_trophies();
 	printf("\n%s (%d failure%s)\n", g_failures ? "FAIL" : "PASS", g_failures, g_failures == 1 ? "" : "s");
 	return g_failures != 0;
 }

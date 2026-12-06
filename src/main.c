@@ -34,6 +34,8 @@
 #include "playtime.h"
 #include "power.h"
 #include "procs.h"
+#include "trophies.h"
+#include <dirent.h>
 #include "sources.h"
 #include "collect.h"
 #include "measure.h"
@@ -398,6 +400,8 @@ static size_t trophy_icon_jpeg(const notification_row* t, int* total, unsigned c
 	return size;
 }
 
+static bool game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out);
+
 static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
                        size_t cap, http_response* out)
 {
@@ -482,6 +486,17 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			out->data = (const char*)jpeg;
 			out->length = size;
 		}
+		return;
+	}
+	if (strncmp(path, "/api/game-trophies/", 19) == 0 && strcmp(method, "GET") == 0) {
+		/* A game's trophy progress as MQTT sends it, by title ID. */
+		char set[16];
+		trophy_summary t;
+		Buf b;
+		buf_init(&b, scratch, cap);
+		bool have = game_trophies(path + 19, set, sizeof(set), &t);
+		discovery_game_trophies(set, have ? &t : NULL, &b);
+		out->code = have ? 200 : 404;
 		return;
 	}
 	if (strcmp(path, "/api/simulate/trophy") == 0 && strcmp(method, "POST") == 0) {
@@ -870,6 +885,68 @@ static int publish_art(mqtt* m, const readings* r)
 
 static long long g_trophy_sent;  /* the notification id sent last */
 
+/* The newest TRPTITLE.DAT of this trophy set among the console's users (the one that played last). */
+static bool read_game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out);
+
+/* The web interface and the MQTT loop both ask; the read shares one buffer. */
+static bool game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out)
+{
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+	pthread_mutex_lock(&lock);
+	bool ok = read_game_trophies(title_id, set, set_cap, out);
+	pthread_mutex_unlock(&lock);
+	return ok;
+}
+
+static bool read_game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out)
+{
+	bool valid = title_id[0] && strlen(title_id) <= 12;
+	for (const char* c = title_id; valid && *c; c++) valid = (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9');
+	if (!valid) return false;
+	char path[160];
+	static unsigned char buffer[1 << 20];
+	snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/trophy2/npbind.dat", title_id);
+	FILE* f = fopen(path, "rb");
+	if (!f) return false;
+	size_t n = fread(buffer, 1, 64 * 1024, f);
+	fclose(f);
+	if (!trophies_set_from_npbind(buffer, n, set, set_cap)) return false;
+	DIR* d = opendir("/user/home");
+	if (!d) return false;
+	char best[160] = "";
+	long long newest = -1;
+	struct dirent* e;
+	while ((e = readdir(d)) != NULL) {
+		if (e->d_name[0] == '.' || strlen(e->d_name) > 16) continue;
+		struct stat st;
+		snprintf(path, sizeof(path), "/user/home/%s/trophy2/nobackup/data/%s/TRPTITLE.DAT", e->d_name, set);
+		if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && (long long)st.st_mtime > newest) {
+			newest = (long long)st.st_mtime;
+			snprintf(best, sizeof(best), "%s", path);
+		}
+	}
+	closedir(d);
+	if (!best[0] || !(f = fopen(best, "rb"))) return false;
+	n = fread(buffer, 1, sizeof(buffer), f);
+	fclose(f);
+	return trophies_summary(buffer, n, out);
+}
+
+/* ps5/<id>/game_trophies for the running game, when it changed. */
+static int publish_game_trophies(mqtt* m, const readings* r, bool force)
+{
+	static char last[1024];
+	char storage[1024], set[16];
+	trophy_summary t;
+	Buf b;
+	buf_init(&b, storage, sizeof(storage));
+	bool have = r->game_running && game_trophies(r->game_id, set, sizeof(set), &t);
+	discovery_game_trophies(set, have ? &t : NULL, &b);
+	if (b.truncated || (!force && strcmp(storage, last) == 0)) return 0;
+	snprintf(last, sizeof(last), "%s", storage);
+	return publish_text(m, topic("game_trophies"), storage, 1);
+}
+
 static int publish_last_trophy(mqtt* m)
 {
 	if (!g_trophy_due) return 0;
@@ -1077,7 +1154,7 @@ static int session(const config* c)
 	g_trophy_sent = 0;
 	if (publish_all_discovery(&m, &r, c) != 0 || publish_text(&m, will, "online", 1) != 0 ||
 	    mqtt_subscribe(&m, topic("command/#")) != 0 || mqtt_subscribe(&m, DISCOVERY_PREFIX "/status") != 0 ||
-	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 || publish_last_trophy(&m) != 0 ||
+	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 || publish_last_trophy(&m) != 0 || publish_game_trophies(&m, &r, true) != 0 ||
 	    (c->extended && publish_details(&m, &r) != 0)) {
 		mqtt_close(&m);
 		set_status("disconnected", "the connection dropped");
@@ -1116,7 +1193,9 @@ static int session(const config* c)
 		if (now_ms() >= next) {
 			sources_read(&r);
 			fill_playtime(&r);
-			if (publish_state(&m, &r) != 0 || reading_events(&m, &r) != 0 || publish_art(&m, &r) != 0) break;
+			if (publish_state(&m, &r) != 0 || reading_events(&m, &r) != 0 || publish_art(&m, &r) != 0 ||
+			    publish_game_trophies(&m, &r, false) != 0)
+				break;
 			if (c->extended && publish_details(&m, &r) != 0) break;
 			if (load_chain() && publish_chain_discovery(&m, &r) != 0) break;
 			if (publish_chain_state(&m) != 0) break;
