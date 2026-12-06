@@ -34,6 +34,7 @@
 #include "notifications.h"
 #include "json.h"
 #include "playtime.h"
+#include "captures.h"
 #include "psn.h"
 #include "power.h"
 #include "procs.h"
@@ -139,6 +140,13 @@ static void notify_rich(const char* title, const char* body, const char* icon)
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static config g_config;
+/* Where the console keeps its captures, and its screenshots among them: photo/NPXS40087/<title ID>/<three
+   characters>/<date>_<time>_<number>.jpg, each with a .meta and a .dat beside it (seen on firmware 12.20, 2026-12-06). */
+#define CAPTURES_ROOT "/user/av_contents"
+#define SCREENSHOTS_ROOT "/user/av_contents/photo"
+#define SCREENSHOT_WIDTH 1280
+#define SCREENSHOT_MAX (24LL << 20) /* a larger file is left alone: decoding it takes several times its size */
+
 static volatile int g_send_total, g_send_sent; /* games on their way to Home Assistant: of total, sent are through */
 static volatile int g_reconfigured; /* the config changed: connect again */
 static volatile int g_quit;
@@ -705,6 +713,45 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		} else {
 			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
 		}
+		return;
+	}
+	if (strncmp(path, "/api/captures", 13) == 0 && (path[13] == 0 || path[13] == '/') && strcmp(method, "GET") == 0) {
+		/* What the console keeps below its captures folder: /api/captures lists the folder itself,
+		   /api/captures/<folders> one below it. Names, sizes and times only, and nothing outside that folder. */
+		char folder[400];
+		Buf b;
+		buf_init(&b, scratch, cap);
+		const char* below = path[13] ? path + 14 : "";
+		if (strstr(below, "..") || strlen(below) > 300) {
+			out->code = 400;
+			snprintf(scratch, cap, "{\"error\":\"not a folder below the captures\"}");
+			return;
+		}
+		snprintf(folder, sizeof(folder), CAPTURES_ROOT "%s%s", below[0] ? "/" : "", below);
+		char newest[512];
+		long long changed = 0, size = 0;
+		const bool found = captures_newest(SCREENSHOTS_ROOT, 4, newest, sizeof(newest), &changed, &size);
+		buf_addf(&b, "{\"folder\":\"");
+		add_json_text(&b, folder);
+		buf_addf(&b, "\",\"newest_screenshot\":\"");
+		add_json_text(&b, found ? newest : "");
+		buf_addf(&b, "\",\"newest_changed\":%lld,\"newest_size\":%lld,\"entries\":[", changed, size);
+		DIR* d = opendir(folder);
+		struct dirent* e;
+		int n = 0;
+		while (d && (e = readdir(d)) != NULL && n < 200) {
+			char one[700];
+			struct stat st;
+			if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+			snprintf(one, sizeof(one), "%s/%s", folder, e->d_name);
+			if (stat(one, &st) != 0) continue;
+			buf_addf(&b, "%s{\"name\":\"", n++ ? "," : "");
+			add_json_text(&b, e->d_name);
+			buf_addf(&b, "\",\"dir\":%s,\"size\":%lld,\"changed\":%lld}", S_ISDIR(st.st_mode) ? "true" : "false", (long long)st.st_size,
+			         (long long)st.st_mtime);
+		}
+		if (d) closedir(d);
+		buf_addf(&b, "],\"readable\":%s}", d ? "true" : "false");
 		return;
 	}
 	if (strncmp(path, "/api/psn/reach", 14) == 0 && (path[14] == 0 || path[14] == '/') && strcmp(method, "GET") == 0) {
@@ -1861,6 +1908,54 @@ static size_t account_icon(const char* key, const char* url, unsigned char* out,
 	return size;
 }
 
+/* The newest screenshot as an image for Home Assistant, sent when a newer one appeared; looked for once a minute.
+   Not while a game runs: shrinking a 4K picture needs tens of megabytes for a moment. */
+static int publish_screenshot(mqtt* m, const readings* r, const config* c, bool force)
+{
+	static char sent_path[512], entity[2048], attributes[600];
+	static long long sent_changed, next_look;
+	static bool known;
+	static unsigned char jpeg[400 * 1024];
+	char config_topic[192], base[64], t[96], path[512];
+	long long changed = 0, size = 0;
+	if (force) known = false, sent_changed = 0, next_look = 0;
+	(void)c;
+	if (r->game_running || now_ms() < next_look) return 0;
+	next_look = now_ms() + 60000;
+	if (!captures_newest(SCREENSHOTS_ROOT, 4, path, sizeof(path), &changed, &size)) return 0;
+	if (known && changed == sent_changed && strcmp(path, sent_path) == 0) return 0;
+	discovery_screenshot_topics(g_id, config_topic, sizeof(config_topic), base, sizeof(base));
+	size_t len = 0;
+	if (size > 0 && size <= SCREENSHOT_MAX) {
+		unsigned char* data = malloc((size_t)size);
+		FILE* f = data ? fopen(path, "rb") : NULL;
+		const size_t got = f ? fread(data, 1, (size_t)size, f) : 0;
+		if (f) fclose(f);
+		if (got == (size_t)size) len = art_jpeg_width(data, got, SCREENSHOT_WIDTH, jpeg, sizeof(jpeg));
+		free(data);
+	}
+	/* A picture that cannot be read or shrunk is not tried again until a newer one appears. */
+	snprintf(sent_path, sizeof(sent_path), "%s", path);
+	sent_changed = changed;
+	if (!len) {
+		known = true;
+		return 0;
+	}
+	if (!known) {
+		Buf e;
+		buf_init(&e, entity, sizeof(entity));
+		discovery_screenshot(g_id, r, HA_VERSION, &e);
+		if (!e.truncated && publish_text(m, config_topic, entity, 1) != 0) return -1;
+	}
+	known = true;
+	Buf a;
+	buf_init(&a, attributes, sizeof(attributes));
+	discovery_screenshot_state(path, changed, &a);
+	snprintf(t, sizeof(t), "%s/icon", base);
+	if (mqtt_publish(m, t, jpeg, len, 1) != 0 || publish_text(m, base, attributes, 1) != 0) return -1;
+	return 0;
+}
+
 /* The account as a sensor (sensor.ps5_psn_account): the trophy level as its state, the name, picture and counts
    as attributes. Sent when the account is in use and its answer changed; removed when it is not in use. */
 static int publish_account(mqtt* m, const readings* r, const config* c, bool force)
@@ -2069,6 +2164,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	}
 	if (f) fclose(f);
 	g_send_sent = n;
+	if (publish_screenshot(m, r, c, force) != 0) return -1;
 	return publish_account(m, r, c, force);
 }
 

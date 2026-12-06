@@ -19,6 +19,7 @@
 #include "../src/playtime.h"
 #include "../src/power.h"
 #include "../src/nanodns.h"
+#include "../src/captures.h"
 #include "../src/psn_merge.h"
 #include "../src/psn_proto.h"
 #include "../src/trophies.h"
@@ -27,6 +28,8 @@
 #include "../third_party/stb/stb_image_write.h"
 
 #include <unistd.h>
+#include <utime.h>
+#include <sys/stat.h>
 
 static int g_failures;
 
@@ -1361,6 +1364,50 @@ static void test_psn(void)
 	                                   psn_number("{\"a\": 7}", "a", -1) == 7 && psn_number("{}", "a", -1) == -1 && psn_number(NULL, "a", -1) == -1);
 }
 
+static void test_captures(void)
+{
+	/* A folder of its own per run: several runs may test at once. */
+	char root[128], sub[160], path[512], file[200];
+	long long changed = 0, size = 0;
+	snprintf(root, sizeof(root), "build/config/captures-%d", (int)getpid());
+	snprintf(sub, sizeof(sub), "%s/PPSA00001", root);
+	mkdir(root, 0755);
+	ok("captures: an empty folder has none", !captures_newest(root, 4, path, sizeof(path), &changed, &size) && path[0] == 0);
+	mkdir(sub, 0755);
+	const struct {
+		const char* name;
+		const char* text;
+		long long when;
+	} files[] = { { "old.jpg", "old", 1000 }, { "new.PNG", "newer", 3000 }, { "clip.mp4", "video", 9000 }, { ".hidden.jpg", "x", 9500 } };
+	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+		snprintf(file, sizeof(file), "%s/%s", i == 0 ? root : sub, files[i].name);
+		FILE* f = fopen(file, "w");
+		if (f) fputs(files[i].text, f), fclose(f);
+		struct utimbuf times = { (time_t)files[i].when, (time_t)files[i].when };
+		utime(file, &times);
+	}
+	ok("captures: the newest picture, also in a folder below, whatever the case of its ending; no video, no hidden file",
+	   captures_newest(root, 4, path, sizeof(path), &changed, &size) && strstr(path, "/PPSA00001/new.PNG") && changed == 3000 && size == 5);
+	ok("captures: not deeper than asked", captures_newest(root, 0, path, sizeof(path), &changed, &size) && strstr(path, "/old.jpg") && changed == 1000);
+	static char text[600];
+	Buf b;
+	buf_init(&b, text, sizeof(text));
+	discovery_screenshot_state(path, 1700000000, &b);
+	buf_init(&b, text, sizeof(text));
+	discovery_screenshot_state("/user/av_contents/photo/NPXS40087/PPSA38500/1f5/20261206_044343_00969866.jpg", 1700000000, &b);
+	ok("captures: the game a screenshot is from, out of its path",
+	   strcmp(text, "{\"file\":\"20261206_044343_00969866.jpg\",\"title_id\":\"PPSA38500\",\"game_entity\":\"image.ps5_game_ppsa38500\",\"taken\":\"2023-11-14T22:13:20Z\"}") == 0);
+	buf_init(&b, text, sizeof(text));
+	discovery_screenshot_state(path, 1700000000, &b);
+	ok("captures: the attributes name the file and the time", strcmp(text, "{\"file\":\"old.jpg\",\"taken\":\"2023-11-14T22:13:20Z\"}") == 0);
+	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+		snprintf(file, sizeof(file), "%s/%s", i == 0 ? root : sub, files[i].name);
+		remove(file);
+	}
+	rmdir(sub);
+	rmdir(root);
+}
+
 static void test_psn_lists(void)
 {
 	/* Shaped like Sony's answers of 2026-12-06, with invented games. */
@@ -1537,6 +1584,7 @@ int main(void)
 	test_nanodns();
 	test_psn();
 	test_psn_lists();
+	test_captures();
 	test_mqtt();
 	test_sources();
 	test_discovery();

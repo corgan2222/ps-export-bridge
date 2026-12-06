@@ -90,6 +90,11 @@ void discovery_game_topics(const char* key, const char* id, char* config_topic, 
                            size_t base_cap);
 bool discovery_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version, char* topic,
                            size_t topic_cap, Buf* payload);
+/* The newest screenshot as an image (image.ps5_screenshot): its topics, the discovery message, and the attributes
+   {"file","title_id","game_entity","taken"}: the file's name, the game it is from when the path says so, and when it was taken. The picture itself goes to <base>/icon. */
+void discovery_screenshot_topics(const char* id, char* config_topic, size_t config_cap, char* base, size_t base_cap);
+void discovery_screenshot(const char* id, const readings* r, const char* version, Buf* b);
+void discovery_screenshot_state(const char* path, long long taken, Buf* b);
 /* The account as a sensor: its topics, and the discovery message. The state is psn_overview's JSON: the trophy
    level is the sensor's value, everything else its attributes. */
 void discovery_account_topics(const char* id, char* config_topic, size_t config_cap, char* state, size_t state_cap);
