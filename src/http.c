@@ -205,6 +205,36 @@ int http_request(int port, const char* method, const char* path, const char* bod
 	return status;
 }
 
+int http_parse_url(const char* url, char* host, size_t host_cap, int* port, char* path, size_t path_cap)
+{
+	if (strncmp(url, "http://", 7) != 0) return 0;
+	const char* h = url + 7;
+	size_t n = strcspn(h, ":/");
+	if (n == 0 || n >= host_cap) return 0;
+	for (size_t i = 0; i < n; i++) {
+		char c = h[i];
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-')) return 0;
+	}
+	memcpy(host, h, n);
+	host[n] = 0;
+	const char* rest = h + n;
+	*port = 80;
+	if (*rest == ':') {
+		char* end = NULL;
+		long p = strtol(rest + 1, &end, 10);
+		if (end == rest + 1 || p < 1 || p > 65535) return 0;
+		*port = (int)p;
+		rest = end;
+	}
+	if (*rest == 0) rest = "/";
+	if (*rest != '/' || strlen(rest) >= path_cap) return 0;
+	/* No spaces or control characters: the path goes into the request line as it is. */
+	for (const char* c = rest; *c; c++)
+		if ((unsigned char)*c <= ' ' || *c == 127) return 0;
+	snprintf(path, path_cap, "%s", rest);
+	return 1;
+}
+
 int http_download(const char* host, int port, const char* path, const char* file, size_t max_bytes, int timeout_ms)
 {
 	char service[8];
@@ -228,7 +258,7 @@ int http_download(const char* host, int port, const char* path, const char* file
 		close(fd);
 		return -1;
 	}
-	static char data[256 * 1024];
+	static char data[2 * 1024 * 1024]; /* a camera snapshot for a notification fits */
 	size_t cap = max_bytes + 1024 < sizeof(data) ? max_bytes + 1024 : sizeof(data);
 	size_t got = 0;
 	while (got < cap && now_ms() <= deadline) {

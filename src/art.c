@@ -6,6 +6,9 @@
 #include "../third_party/stb/stb_image.h"
 #include "../third_party/stb/stb_image_write.h"
 
+/* In stb_image_write's implementation (stb.o), not in its header. */
+unsigned char* stbi_write_png_to_mem(const unsigned char* pixels, ptrdiff_t stride_bytes, int x, int y, int n, int* out_len);
+
 typedef struct {
 	unsigned char* out;
 	size_t cap, used;
@@ -88,6 +91,49 @@ size_t art_placeholder(unsigned char* out, size_t cap)
 	return size;
 }
 
+/* Each target pixel is the average of the source pixels it covers. */
+static void shrink(const unsigned char* pixels, int w, int h, unsigned char* small, int nw, int nh)
+{
+	for (int y = 0; y < nh; y++) {
+		int y0 = (int)((long long)y * h / nh), y1 = (int)((long long)(y + 1) * h / nh);
+		if (y1 <= y0) y1 = y0 + 1;
+		for (int x = 0; x < nw; x++) {
+			int x0 = (int)((long long)x * w / nw), x1 = (int)((long long)(x + 1) * w / nw);
+			if (x1 <= x0) x1 = x0 + 1;
+			unsigned sum[3] = { 0, 0, 0 }, n = 0;
+			for (int sy = y0; sy < y1; sy++)
+				for (int sx = x0; sx < x1; sx++, n++)
+					for (int c = 0; c < 3; c++) sum[c] += pixels[((size_t)sy * (size_t)w + (size_t)sx) * 3 + (size_t)c];
+			for (int c = 0; c < 3; c++) small[((size_t)y * (size_t)nw + (size_t)x) * 3 + (size_t)c] = (unsigned char)(sum[c] / n);
+		}
+	}
+}
+
+unsigned char* art_png(const unsigned char* data, size_t len, int max_side, int* out_len)
+{
+	*out_len = 0;
+	if (len == 0 || len > 64u * 1024 * 1024) return NULL;
+	int w, h, channels;
+	unsigned char* pixels = stbi_load_from_memory(data, (int)len, &w, &h, &channels, 3);
+	if (!pixels) return NULL;
+	int longer = w > h ? w : h, nw = w, nh = h;
+	if (longer > max_side) {
+		nw = (int)((long long)w * max_side / longer);
+		nh = (int)((long long)h * max_side / longer);
+		if (nw < 1) nw = 1;
+		if (nh < 1) nh = 1;
+	}
+	unsigned char* small = malloc((size_t)nw * (size_t)nh * 3);
+	unsigned char* png = NULL;
+	if (small) {
+		shrink(pixels, w, h, small, nw, nh);
+		png = stbi_write_png_to_mem(small, nw * 3, nw, nh, 3, out_len);
+		free(small);
+	}
+	stbi_image_free(pixels);
+	return png;
+}
+
 size_t art_jpeg(const unsigned char* png, size_t len, unsigned char* out, size_t cap)
 {
 	return art_jpeg_width(png, len, ART_WIDTH, out, cap);
@@ -107,20 +153,7 @@ size_t art_jpeg_width(const unsigned char* png, size_t len, int width, unsigned 
 		stbi_image_free(pixels);
 		return 0;
 	}
-	/* Each target pixel is the average of the source pixels it covers. */
-	for (int y = 0; y < nh; y++) {
-		int y0 = (int)((long long)y * h / nh), y1 = (int)((long long)(y + 1) * h / nh);
-		if (y1 <= y0) y1 = y0 + 1;
-		for (int x = 0; x < nw; x++) {
-			int x0 = (int)((long long)x * w / nw), x1 = (int)((long long)(x + 1) * w / nw);
-			if (x1 <= x0) x1 = x0 + 1;
-			unsigned sum[3] = { 0, 0, 0 }, n = 0;
-			for (int sy = y0; sy < y1; sy++)
-				for (int sx = x0; sx < x1; sx++, n++)
-					for (int c = 0; c < 3; c++) sum[c] += pixels[((size_t)sy * (size_t)w + (size_t)sx) * 3 + (size_t)c];
-			for (int c = 0; c < 3; c++) small[((size_t)y * (size_t)nw + (size_t)x) * 3 + (size_t)c] = (unsigned char)(sum[c] / n);
-		}
-	}
+	shrink(pixels, w, h, small, nw, nh);
 	stbi_image_free(pixels);
 	size_t size = encode(small, nw, nh, out, cap);
 	free(small);

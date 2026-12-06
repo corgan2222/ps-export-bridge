@@ -11,6 +11,7 @@
 #include "../src/config.h"
 #include "../src/discovery.h"
 #include "../src/events.h"
+#include "../src/http.h"
 #include "../src/json.h"
 #include "../src/measure.h"
 #include "../src/mqtt.h"
@@ -345,6 +346,22 @@ static void test_commands(void)
 	ok("notify: JSON without a message refused", cmd("ps5/aabbccddeeff/command/notify", "{\"title\":\"x\"}").kind == COMMAND_NONE);
 	ok("notify: \\u escapes refused", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"\\u0007\"}").kind == COMMAND_NONE);
 	ok("notify: broken JSON refused", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":").kind == COMMAND_NONE);
+	c = cmd("ps5/aabbccddeeff/command/notify", "{\"title\":\"Door\",\"message\":\"Ring\",\"image\":\"http:\\/\\/ha.local:8123\\/api\\/camera_proxy\\/camera.door?token=ab12\"}");
+	ok("notify: a picture for the icon", c.kind == COMMAND_NOTIFY && strcmp(c.image, "http://ha.local:8123/api/camera_proxy/camera.door?token=ab12") == 0);
+	ok("notify: no picture is the default", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\"}").image[0] == 0);
+	ok("notify: only http pictures", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"https://a/b.png\"}").kind == COMMAND_NONE &&
+	                                     cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"file:///etc\"}").kind == COMMAND_NONE);
+	char host[64], path[128];
+	int port = 0;
+	ok("url: host, port and path", http_parse_url("http://ha.local:8123/api/x?t=1", host, sizeof(host), &port, path, sizeof(path)) &&
+	                                   strcmp(host, "ha.local") == 0 && port == 8123 && strcmp(path, "/api/x?t=1") == 0);
+	ok("url: port 80 and / by default", http_parse_url("http://10.0.0.5", host, sizeof(host), &port, path, sizeof(path)) &&
+	                                        port == 80 && strcmp(path, "/") == 0);
+	ok("url: refused", !http_parse_url("https://a/b", host, sizeof(host), &port, path, sizeof(path)) &&
+	                       !http_parse_url("http://:80/x", host, sizeof(host), &port, path, sizeof(path)) &&
+	                       !http_parse_url("http://a b/x", host, sizeof(host), &port, path, sizeof(path)) &&
+	                       !http_parse_url("http://a:99999/x", host, sizeof(host), &port, path, sizeof(path)) &&
+	                       !http_parse_url("http://a/x y", host, sizeof(host), &port, path, sizeof(path)));
 	ok("beep and blink are gone", cmd("ps5/aabbccddeeff/command/beep", "PRESS").kind == COMMAND_NONE &&
 	                              cmd("ps5/aabbccddeeff/command/blink", "PRESS").kind == COMMAND_NONE);
 	ok("the light colour is gone", cmd("ps5/aabbccddeeff/command/colour", "Purple").kind == COMMAND_NONE);
@@ -965,7 +982,7 @@ static void test_playtime(void)
 /* ------------------------------------------------------------------- art */
 
 /* In stb_image_write's implementation (stb.o), not in its header. */
-unsigned char* stbi_write_png_to_mem(const unsigned char* pixels, int stride_bytes, int x, int y, int n, int* out_len);
+unsigned char* stbi_write_png_to_mem(const unsigned char* pixels, ptrdiff_t stride_bytes, int x, int y, int n, int* out_len);
 
 static void test_art(void)
 {
@@ -1018,6 +1035,25 @@ static void test_art(void)
 		                                           off == 0xa0);
 		ok("ucp: a missing name", !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop0007.png", &off, &len) &&
 		                              !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop", &off, &len));
+	}
+	{
+		/* A notification's picture: the JPEG made above and the PNG, each as a PNG at most 512 on its longer side. */
+		int out_len = 0, png_len2 = 0;
+		unsigned char* png2 = stbi_write_png_to_mem(pixels, W * 3, W, H, 3, &png_len2);
+		unsigned char* from_png = png2 ? art_png(png2, (size_t)png_len2, 512, &out_len) : NULL;
+		/* IHDR: width and height, big-endian, at bytes 16 and 20. */
+		int pw = from_png ? from_png[16] << 24 | from_png[17] << 16 | from_png[18] << 8 | from_png[19] : 0;
+		int ph = from_png ? from_png[20] << 24 | from_png[21] << 16 | from_png[22] << 8 | from_png[23] : 0;
+		ok("notify image: a PNG shrunk to 512 on its longer side", from_png && memcmp(from_png, "\x89PNG", 4) == 0 &&
+		                                                              pw == 512 && ph == 288);
+		free(from_png);
+		free(png2);
+		int len2 = 0;
+		size_t jsize = art_placeholder(jpeg, sizeof(jpeg)); /* a JPEG to read back */
+		unsigned char* from_jpeg = art_png(jpeg, jsize, 512, &len2);
+		ok("notify image: a JPEG becomes a PNG", from_jpeg && memcmp(from_jpeg, "\x89PNG", 4) == 0 && len2 > 0);
+		free(from_jpeg);
+		ok("notify image: not a picture", art_png((const unsigned char*)"nope", 4, 512, &len2) == NULL);
 	}
 	size = art_placeholder(jpeg, sizeof(jpeg));
 	ok("art: the placeholder is a small JPEG", size > 100 && size < 8192 && jpeg[0] == 0xff && jpeg[1] == 0xd8);

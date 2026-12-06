@@ -103,6 +103,7 @@ typedef struct {
 	command_kind kind;
 	char text[257];     /* COMMAND_NOTIFY: the message; START_PAYLOAD: the object id; SELECT_GAME: the title ID */
 	char title[65];     /* COMMAND_NOTIFY: its title, "" for the default */
+	char image[512];    /* COMMAND_NOTIFY: an http:// address of a picture for its icon, "" for the default */
 } command;
 
 /* Checks a message on ps5/<id>/command/<action>: the action from the topic, the payload validated.
