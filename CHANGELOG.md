@@ -2,7 +2,6 @@
 
 - Grafana dashboard: the data source is a choice at the top, so the file imports into any Grafana.
 - README: a guide to `/metrics`, Prometheus and the Grafana dashboard, with pictures.
-
 - Web page, demo mode: `?demo=auto` walks through the installed games, one every 20 seconds, without a reload;
   `&rotate=<id>,<id>` names the games. The choice of game switches without a reload in that mode.
 - `tools/make-demo.mjs` builds a static copy of the page with saved answers under `docs/demo`, for GitHub Pages.
