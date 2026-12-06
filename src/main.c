@@ -1233,6 +1233,23 @@ static void ring_add(const console_event* events, int count)
 	pthread_mutex_unlock(&g_ring_lock);
 }
 
+/* Reads and clears a flag ring_add sets from the events thread (g_trophy_due, g_tgames_stale_due). */
+static bool take_flag(bool* flag)
+{
+	pthread_mutex_lock(&g_ring_lock);
+	const bool was = *flag;
+	*flag = false;
+	pthread_mutex_unlock(&g_ring_lock);
+	return was;
+}
+
+static void set_flag(bool* flag)
+{
+	pthread_mutex_lock(&g_ring_lock);
+	*flag = true;
+	pthread_mutex_unlock(&g_ring_lock);
+}
+
 /* The kept events after number `after`, oldest first, at most EVENT_RING; returns how many, *newest the last number. */
 static int ring_since(long long after, console_event* out, long long* seqs, long long* newest)
 {
@@ -2416,8 +2433,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	if (force) sent_count = 0, last[0] = 0;
 	Buf b;
 	buf_init(&b, storage, sizeof(storage));
-	trophy_games_json(false, g_tgames_stale_due, c->trophy_games, c->games_off, &b);
-	g_tgames_stale_due = false;
+	trophy_games_json(false, take_flag(&g_tgames_stale_due), c->trophy_games, c->games_off, &b);
 	if (!c->trophies) snprintf(storage, sizeof(storage), "%s", ""); /* the retained list goes too */
 	if (!b.truncated && strcmp(storage, last) != 0) {
 		snprintf(last, sizeof(last), "%s", storage);
@@ -2740,8 +2756,7 @@ static int publish_game_trophies(mqtt* m, const readings* r, bool force)
 static int publish_last_trophy(mqtt* m)
 {
 	if (!g_send_trophies) return 0;
-	if (!g_trophy_due) return 0;
-	g_trophy_due = false;
+	if (!take_flag(&g_trophy_due)) return 0;
 	static notification_row t;
 	if (!notifications_last_trophy(NOTIFICATIONS_PATH, &t) || t.id == g_trophy_sent) return 0;
 	static unsigned char jpeg[60 * 1024];
@@ -3023,7 +3038,7 @@ static int session(const config* c)
 	session_context context = { &m, c };
 	load_chain();
 	g_art_due = true;
-	g_trophy_due = true;
+	set_flag(&g_trophy_due);
 	g_trophy_sent = 0;
 	if (publish_all_discovery(&m, &r, c) != 0 || publish_text(&m, will, "online", 1) != 0 ||
 	    mqtt_subscribe(&m, topic("command/#")) != 0 || mqtt_subscribe(&m, DISCOVERY_PREFIX "/status") != 0 ||
