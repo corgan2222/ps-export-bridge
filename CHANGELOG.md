@@ -1,3 +1,8 @@
+## ps5-ha 0.33.1
+
+- "Connect" no longer reports "could not save" although the NPSSO was saved: the check after saving failed on the
+  console while the file was there. ps5-ha now goes by the result of the write itself.
+
 ## ps5-ha 0.33.0
 
 - ps5-ha reads nanoDNS' configuration (`/data/nanodns/nanodns.ini`), read only. The reachability test names the
