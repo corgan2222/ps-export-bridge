@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PS5 (ps5-ha)",
+        "description": "The console's screenshots and videos in the media browser. Address, port and token stand on ps5-ha's web page, in the box \"Screenshots and videos in Home Assistant\".",
+        "data": {
+          "host": "Console address",
+          "port": "Port",
+          "token": "Token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The console does not answer. Is it on, and does ps5-ha 0.43 or newer run on it?",
+      "invalid_token": "The console refused the token. Copy it again from ps5-ha's web page."
+    },
+    "abort": {
+      "already_configured": "This console is already set up."
+    }
+  }
+}
