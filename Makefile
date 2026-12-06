@@ -73,6 +73,7 @@ dev: $(TITLE)-dev.elf
 
 $(TITLE)-dev.elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o build/stb.o
 	$(CC) $(CFLAGS) -DHA_DEV -o $@ $(SRCS) $(PSN_SRCS) build/sqlite3.o build/stb.o $(PSN_LIBS) $(LDLIBS)
+	$(PYTHON) tools/check_static.py $@ || (rm -f $@; false)
 
 test: build/host/sqlite3.o build/host/stb.o
 	@mkdir -p build/config
