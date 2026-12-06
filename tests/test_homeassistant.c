@@ -817,7 +817,7 @@ static void test_trophies(void)
 	const struct {
 		unsigned id, flags;
 		unsigned long long when;
-	} states[] = { { 2, 0x11, t1 }, { 3, 0x10, 0 }, { 1, 0x11, t2 }, { 0, 0, 0 } };
+	} states[] = { { 2, 0x11, t1 }, { 3, 0x10, 0 }, { 1, 0x01, t2 }, { 0, 0, 0 } }; /* 0x01: an older file */
 	at = 0x4c0;
 	for (size_t i = 0; i < 4; i++, at += 0x50) {
 		put32(stream + at, 0x800), put32(stream + at + 4, 0x50), put32(stream + at + 0x10, states[i].id), put32(stream + at + 0x14, states[i].flags);
@@ -829,7 +829,7 @@ static void test_trophies(void)
 	trophy_summary s;
 	ok("trophies: counted by grade", trophies_summary(file, sizeof(file), &s) && s.total == 4 && s.grade[1] == 1 &&
 	                                     s.grade[2] == 1 && s.grade[4] == 2);
-	ok("trophies: earned ones, the newest last", s.earned == 2 && s.earned_grade[2] == 1 && s.earned_grade[4] == 1 &&
+	ok("trophies: earned ones (0x11 and the older 0x01), the newest last", s.earned == 2 && s.earned_grade[2] == 1 && s.earned_grade[4] == 1 &&
 	                                                 s.last_id == 1 && s.last_unix == 1800000060LL);
 	/* points: 180 + 90 + 15 + 15 = 300, earned 90 + 15 = 105 */
 	ok("trophies: progress by points", s.progress == 35);

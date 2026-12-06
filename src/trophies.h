@@ -4,7 +4,7 @@
  * of 0x400 data bytes each followed by its SHA-256 (stride 0x420). Records lie in the data without the hashes, on
  * 16 byte steps from 0x1c0, each starting with its type and size (big-endian u32): 0x500/0xc0 holds a trophy's id
  * (+0x10) and grade (+0x14: 1 platinum, 2 gold, 3 silver, 4 bronze); 0x800/0x50 its state, id (+0x10), flags
- * (+0x14, 0x11 when earned) and the time (+0x20, microseconds since 0001-01-01). Layout from
+ * (+0x14, bit 0 when earned: 0x11, or 0x01 in older files) and the time (+0x20, microseconds since 0001-01-01). Layout from
  * github.com/kauansilvalopes/trophy (src/t2pd.hpp), checked against a console on firmware 12.20, 2026-12-06.
  *
  * The game's trophy set is named in /system_data/priv/appmeta/<title id>/trophy2/npbind.dat as NPWRnnnnn_00. */
