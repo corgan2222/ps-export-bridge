@@ -3,3 +3,4 @@
 /docs/decision-log.md
 build/
 /tools/monitoring/prometheus/targets.json
+/src/cacert_pem.h

@@ -1,3 +1,11 @@
+## ps5-ha 0.31.0
+
+- Experimental: `GET /api/psn/reach` on the web port asks three HTTPS addresses once (Sony's sign-in server, the
+  trophy server, GitHub as a control) and says how far each request got. `/api/psn/reach/<IPv4>` asks the trophy
+  server at that address as well, past the console's own name lookup. No sign-in, no account data.
+- The payload carries curl with mbedTLS and Mozilla's CA roots for this (`third_party/cacert`); the ELF grows from
+  1.5 to 3.1 MB.
+
 ## ps5-ha 0.30.0
 
 - `GET /api/trophies/<set>` on the web port: every trophy of a set with grade, state, the time earned and its names.
