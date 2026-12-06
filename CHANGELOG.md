@@ -1,3 +1,7 @@
+## ps5-ha 0.15.1
+
+- Trophies earned in older progress files (flag 0x01 instead of 0x11) count as earned.
+
 ## ps5-ha 0.15.0
 
 - Web page: the running game's trophy progress under Now playing, and a Trophies box with every game that has

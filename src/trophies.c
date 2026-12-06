@@ -46,10 +46,11 @@ bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out
 	for (size_t o = RECORDS_FROM; o + 0x50 <= n; o += 16) {
 		if (be32(s + o) != 0x800 || be32(s + o + 4) != 0x50) continue;
 		unsigned id = be32(s + o + 0x10), flags = be32(s + o + 0x14);
-		if (id >= MAX_ID || seen[id] || (flags != 0 && flags != 0x10 && flags != 0x11)) continue;
+		if (id >= MAX_ID || seen[id] || (flags & ~0x11u) != 0) continue;
 		seen[id] = true;
 		unsigned long long when = be64(s + o + 0x20);
-		if (flags != 0x11 || when == 0 || !grade[id]) continue;
+		/* Earned is bit 0: 0x11 in files written lately, 0x01 in older ones (seen on sets from 2022-2023). */
+		if (!(flags & 0x01) || when == 0 || !grade[id]) continue;
 		out->earned++;
 		out->earned_grade[grade[id]]++;
 		if (when > last) {
