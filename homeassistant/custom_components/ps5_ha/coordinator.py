@@ -71,17 +71,15 @@ class Ps5Coordinator(DataUpdateCoordinator[dict[str, Any]]):
 
 
 class ExtrasCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """{"last_trophy", "game_trophies", "history": [10], "selected", "games": [{"id", "name"}]}."""
+    """{"last_trophy", "game_trophies", "history": [10], "titles": [{"id", "name"}], "selected"}: the titles
+    are the game select's, the same list MQTT offers."""
 
     def __init__(self, hass: HomeAssistant, host: str) -> None:
         super().__init__(hass, _LOGGER, name=f"{DOMAIN} extras {host}", update_interval=timedelta(seconds=30))
         self.host = host
 
     async def _async_update_data(self) -> dict[str, Any]:
-        data = own_names(await get_json(self.hass, self.host, "/api/ha/extras", 20))
-        games = await get_json(self.hass, self.host, "/api/games", 20)
-        data["games"] = games.get("games", [])
-        return data
+        return own_names(await get_json(self.hass, self.host, "/api/ha/extras", 20))
 
 
 class CapturesCoordinator(DataUpdateCoordinator[dict[str, Any]]):

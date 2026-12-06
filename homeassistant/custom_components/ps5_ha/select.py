@@ -26,7 +26,7 @@ def _option(game: dict) -> str:
 
 
 class GameSelect(Ps5Entity, SelectEntity):
-    """The installed games; choosing one tells ps5-ha (/api/command/select_game)."""
+    """The installed games; choosing one tells ps5-ha (/api/command/game_select)."""
 
     _attr_icon = "mdi:gamepad-variant-outline"
 
@@ -35,7 +35,7 @@ class GameSelect(Ps5Entity, SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        return [_option(g) for g in (self.coordinator.data or {}).get("games", [])]
+        return [_option(g) for g in (self.coordinator.data or {}).get("titles", [])]
 
     @property
     def current_option(self) -> str | None:
@@ -44,7 +44,7 @@ class GameSelect(Ps5Entity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         try:
-            await post(self.hass, self.coordinator.host, "/api/command/select_game", option)
+            await post(self.hass, self.coordinator.host, "/api/command/game_select", option)
         except ConsoleError as err:
             raise HomeAssistantError(str(err)) from err
         await self.coordinator.async_request_refresh()
