@@ -32,6 +32,7 @@ typedef struct {
 	int interval_idle; /* the same while none runs */
 	bool power_actions;
 	bool extended;    /* "detail": "extended" */
+	char trophy_games[1024]; /* trophy sets sent besides those of the last six months, "NPWR..,NPWR.." */
 	unsigned measure; /* which measurements run (measure.h), default MEASURE_SAFE; "measure": "info,fan,..." */
 } config;
 

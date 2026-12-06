@@ -62,8 +62,23 @@ void discovery_last_trophy(const notification_row* trophy, int total, Buf* paylo
    <grade>, "trophy_set", "last_earned"}; {"progress": null} for a NULL summary (no game, or no trophies). */
 void discovery_game_trophies(const char* set, const trophy_summary* summary, Buf* payload);
 /* One game of the trophy list: {"name", "progress", "earned", "trophies", "platinum_earned",
-   "last_earned", "last_trophy"}; full adds "set", per grade and "changed". */
+   "last_earned", "last_trophy", "set", "entity"}; full adds per grade and "changed". */
 void discovery_trophy_game(const trophy_game* g, bool full, Buf* payload);
+/* The image of a chosen trophy game (image.ps5_trophies_<set>): its icon on <base>/icon, the game's
+   discovery_trophy_game() as its attributes on <base>, no availability, so it stays while the console is off.
+   base is ps5/<id>/trophy_game/<set>; the config topic also serves to remove it. */
+void discovery_trophy_game_topics(const char* set, const char* id, char* config_topic, size_t config_cap, char* base,
+                                  size_t base_cap);
+bool discovery_trophy_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version,
+                                  char* topic, size_t topic_cap, Buf* payload);
+/* The trophy history: TROPHY_HISTORY_SLOTS images (image.ps5_trophy_history_<n>), newest first, each the
+   trophy's icon on ps5/<id>/trophy_history/<n>/icon and discovery_history_item() on ps5/<id>/trophy_history/<n>. */
+#define TROPHY_HISTORY_SLOTS 10
+bool discovery_history_entity(int slot, const char* id, const readings* r, const char* version, char* topic,
+                              size_t topic_cap, Buf* payload);
+/* {"trophy", "description", "grade", "game", "trophy_set", "trophy_id", "game_entity", "earned"};
+   {"trophy": null} for an empty slot (NULL). */
+void discovery_history_item(const trophy_history_item* h, Buf* payload);
 /* {"temp_soc0": 61.0, ...} */
 void discovery_details_state(const detail* details, int count, Buf* payload);
 

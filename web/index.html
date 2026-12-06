@@ -49,6 +49,16 @@ header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:26p
 .card h2{margin:0 0 14px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:10px}
 .card h2 small{letter-spacing:0;text-transform:none;font-weight:500;color:var(--faint)}
 .card h2 .right{margin-left:auto}
+.card h2 .ico{width:16px;height:16px;flex-shrink:0;color:var(--cyan);opacity:.85}
+.card.fold h2{cursor:pointer;user-select:none}
+.card.fold h2::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-left:auto;transition:transform .2s}
+.card.fold.closed h2::after{transform:rotate(-45deg)}
+.card.fold.closed > :not(h2){display:none}
+.card.fold.closed h2{margin-bottom:0}
+th[data-sort]{cursor:pointer;user-select:none;white-space:nowrap}
+th[data-sort]:hover{color:var(--text)}
+th[data-sort].asc::after{content:" \25B2";font-size:9px}
+th[data-sort].desc::after{content:" \25BC";font-size:9px}
 
 /* game */
 .game{overflow:hidden;min-height:250px;display:flex;flex-direction:column}
@@ -217,7 +227,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="card section fade">
     <h2>Trophies <small id="tgSub"></small></h2>
-    <div style="max-height:480px;overflow:auto"><table><thead><tr><th>Game</th><th>Progress</th><th class="r">Earned</th><th class="r">P / G / S / B</th><th>Last trophy</th><th class="r">HA</th></tr></thead><tbody id="tgames"></tbody></table></div>
+    <div style="max-height:480px;overflow:auto"><table><thead><tr><th data-table="tgames" data-sort="name">Game</th><th data-table="tgames" data-sort="progress">Progress</th><th class="r" data-table="tgames" data-sort="earned">Earned</th><th class="r">P / G / S / B</th><th data-table="tgames" data-sort="last_earned">Last trophy</th><th class="r" data-table="tgames" data-sort="changed">Changed</th><th class="r" data-table="tgames" data-sort="ha">HA</th></tr></thead><tbody id="tgames"></tbody></table></div>
   </div>
 
   <div class="card section fade">
@@ -228,7 +238,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="card section fade">
     <h2>Processes <small id="procSub"></small><span class="right"><input type="search" id="procFilter" placeholder="Filter processes" style="padding:8px 12px;width:220px"></span></h2>
-    <div style="max-height:420px;overflow:auto"><table><thead><tr><th>Name</th><th class="r">Instances</th><th class="r">Memory</th><th class="r">CPU time</th></tr></thead><tbody id="procs"></tbody></table></div>
+    <div style="max-height:420px;overflow:auto"><table><thead><tr><th data-table="procs" data-sort="n">Name</th><th class="r" data-table="procs" data-sort="inst">Instances</th><th class="r" data-table="procs" data-sort="mem">Memory</th><th class="r" data-table="procs" data-sort="cpu">CPU time</th></tr></thead><tbody id="procs"></tbody></table></div>
   </div>
 
   <div class="card section fade">
@@ -433,8 +443,9 @@ function renderDetails() {
   var procs = res.map(function (r) {
     var n = r.labels.name, inst = one("ps5_process_instances", function (l) { return l.name === n; }), cpu = one("ps5_process_cpu_seconds_total", function (l) { return l.name === n; });
     return { n: n, mem: r.value, inst: inst ? inst.value : null, cpu: cpu ? cpu.value : null };
-  }).filter(function (p) { return !q || String(p.n).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return b.mem - a.mem; });
-  var count = one("ps5_processes"); $("procSub").textContent = (count ? count.value + " processes · " : "") + "sorted by memory";
+  }).filter(function (p) { return !q || String(p.n).toLowerCase().indexOf(q) >= 0; });
+  procs = sortBy(procs, sorts.procs);
+  var count = one("ps5_processes"); $("procSub").textContent = count ? count.value + " processes" : "";
   $("procs").innerHTML = procs.slice(0, 200).map(function (p) { return '<tr><td class="mono">' + esc(p.n) + '</td><td class="r num">' + fmtNum(p.inst) + '</td><td class="r num">' + fmtBytes(p.mem) + '</td><td class="r num">' + (p.cpu == null ? "–" : fmtValue("x_seconds", p.cpu)) + "</td></tr>"; }).join("") || '<tr><td colspan="4" class="empty">' + (off("processes") ? "Switched off under Measurements" : "No processes") + "</td></tr>";
 }
 
@@ -488,8 +499,11 @@ function fillForm(force) {
 /* Every game with trophy progress (api/trophy-games); those marked HA changed in the last six months and go to
    Home Assistant as attributes of the game art. */
 function renderTrophyGames(list) {
-  var games = list.games || [], sent = games.filter(function (g) { return g.recent; }).length;
-  $("tgSub").textContent = games.length + " games · " + sent + " sent to Home Assistant (changed in the last 6 months)";
+  lastTrophyList = list;
+  var games = (list.games || []).map(function (g) { g.ha = g.recent ? 2 : g.chosen ? 1 : 0; return g; });
+  var sent = games.filter(function (g) { return g.ha; }).length;
+  $("tgSub").textContent = games.length + " games · " + sent + " sent to Home Assistant (changed in the last 6 months, or ticked)";
+  games = sortBy(games, sorts.tgames);
   $("tgames").innerHTML = games.map(function (g) {
     var when = g.last_earned ? new Date(g.last_earned).toLocaleDateString() : "";
     return "<tr><td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.set) + "</div></td>" +
@@ -497,8 +511,10 @@ function renderTrophyGames(list) {
       '<td class="r num" style="white-space:nowrap">' + g.earned + " / " + g.trophies + "</td>" +
       '<td class="r num" style="white-space:nowrap">' + [g.earned_platinum + "/" + g.platinum, g.earned_gold + "/" + g.gold, g.earned_silver + "/" + g.silver, g.earned_bronze + "/" + g.bronze].join(" · ") + "</td>" +
       "<td>" + esc(g.last_trophy || "") + (when ? '<div style="color:var(--faint);font-size:12px">' + esc(when) + "</div>" : "") + "</td>" +
-      '<td class="r">' + (g.recent ? "✓" : "") + "</td></tr>";
-  }).join("") || '<tr><td colspan="6" class="empty">No trophy progress on this console</td></tr>';
+      '<td class="r num" style="white-space:nowrap">' + (g.changed ? esc(new Date(g.changed).toLocaleDateString()) : "") + "</td>" +
+      '<td class="r"><input type="checkbox" data-set="' + esc(g.set) + '"' + (g.ha ? " checked" : "") + (g.recent ? ' disabled title="Changed in the last 6 months: always sent"' : ' title="Send to Home Assistant"') + "></td></tr>";
+  }).join("") || '<tr><td colspan="7" class="empty">No trophy progress on this console</td></tr>';
+  Array.prototype.forEach.call(document.querySelectorAll("#tgames input[data-set]"), function (i) { i.addEventListener("change", saveChosen); });
 }
 var trophyTick = 0;
 
@@ -508,7 +524,7 @@ function tick() {
   getJSON("api/state").then(function (s) {
     state = s; var r = s.readings || {};
     push("temperature", r.temperature); push("power", r.power); push("cpu", r.cpu_load); push("fan", r.fan); push("gpu", r.gpu_clock); push("gpupw", r.gpu_power); if (r.game_running) push("fps", r.fps); else hist.fps = [];
-    renderHeader(); renderTiles();
+    renderHeader(); renderTiles(); foldMqtt(s);
     if (firstState) { fillForm(true); renderMeasures(true); firstState = false; }
   }).catch(function () { var p = $("mqttPill"); p.className = "pill bad"; $("mqttText").textContent = "console not reachable"; });
   fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
@@ -547,6 +563,78 @@ $("saveMeasure").addEventListener("click", function () {
     .catch(function (err) { msg.className = "msg bad"; msg.textContent = err.message; })
     .then(function () { btn.disabled = false; });
 });
+
+/* Icons for the boxes, matched by the start of their heading (stroke icons in the style of Lucide). */
+var ICONS = {
+  "Now playing": '<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13" r="1"/>',
+  "Live": '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  "Temperatures": '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>',
+  "CPU": '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  "Power rails": '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  "Storage": '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  "Network": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  "Memory": '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M11 7v10M15 7v10M19 17v3M5 17v3"/>',
+  "MQTT broker": '<path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="2"/><path d="M12 18v3"/>',
+  "Trophies": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/>',
+  "Measurements": '<path d="M4 21V14M4 10V3M12 21V12M12 8V3M20 21V16M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  "Processes": '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  "All values": '<path d="M4 4h16v16H4z"/><path d="M4 10h16M10 4v16"/>'
+};
+Array.prototype.forEach.call(document.querySelectorAll(".card h2"), function (h) {
+  var title = h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent.trim() : "";
+  Object.keys(ICONS).forEach(function (k) {
+    if (title === k) h.insertAdjacentHTML("afterbegin", '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + "</svg>");
+  });
+});
+
+/* The MQTT box folds; it closes by itself once the broker is connected, until it is opened by hand. */
+var mqttCard = $("cfg").closest(".card"), mqttTouched = false;
+mqttCard.classList.add("fold");
+mqttCard.querySelector("h2").addEventListener("click", function () { mqttTouched = true; mqttCard.classList.toggle("closed"); });
+function foldMqtt(s) {
+  if (mqttTouched) return;
+  var connected = s && s.state === "connected" && s.config && s.config.host;
+  mqttCard.classList.toggle("closed", !!connected);
+}
+
+/* Sortable columns: a click on a heading sorts by it, a second click turns the order around. */
+var sorts = { tgames: { key: "changed", dir: -1 }, procs: { key: "mem", dir: -1 } };
+function sortBy(list, s) {
+  return list.slice().sort(function (a, b) {
+    var x = a[s.key], y = b[s.key];
+    if (x == null) x = typeof y === "string" ? "" : -Infinity;
+    if (y == null) y = typeof x === "string" ? "" : -Infinity;
+    if (typeof x === "string" || typeof y === "string") return String(x).localeCompare(String(y)) * s.dir;
+    return (x < y ? -1 : x > y ? 1 : 0) * s.dir;
+  });
+}
+function markSort(table) {
+  Array.prototype.forEach.call(document.querySelectorAll('th[data-table="' + table + '"]'), function (th) {
+    th.classList.toggle("asc", th.getAttribute("data-sort") === sorts[table].key && sorts[table].dir > 0);
+    th.classList.toggle("desc", th.getAttribute("data-sort") === sorts[table].key && sorts[table].dir < 0);
+  });
+}
+Array.prototype.forEach.call(document.querySelectorAll("th[data-sort]"), function (th) {
+  th.addEventListener("click", function () {
+    var t = th.getAttribute("data-table"), k = th.getAttribute("data-sort"), s = sorts[t];
+    if (s.key === k) s.dir = -s.dir; else { s.key = k; s.dir = k === "name" || k === "n" ? 1 : -1; }
+    markSort(t);
+    if (t === "tgames") renderTrophyGames(lastTrophyList); else renderDetails();
+  });
+});
+markSort("tgames"); markSort("procs");
+
+/* The trophy games Home Assistant gets: those of the last six months always, others ticked here. */
+var lastTrophyList = { games: [] };
+function saveChosen() {
+  var sets = Array.prototype.filter.call(document.querySelectorAll("#tgames input[data-set]"), function (i) { return i.checked && !i.disabled; })
+    .map(function (i) { return i.getAttribute("data-set"); });
+  $("tgSub").textContent = "Saving…";
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ trophy_games: sets.join(",") }) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return getJSON("api/trophy-games"); }).then(renderTrophyGames)
+    .catch(function () { $("tgSub").textContent = "Could not save the selection"; });
+}
+
 renderTiles(); tick(); setInterval(tick, 3000);
 </script>
 </body>

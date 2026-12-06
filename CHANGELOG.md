@@ -1,3 +1,13 @@
+## ps5-ha 0.16.0
+
+- Trophy games in Home Assistant, independent of the console being on: an image per chosen game
+  (`image.ps5_trophies_<set>`, its icon from the trophy set, progress and last trophy as attributes) and ten
+  history slots (`image.ps5_trophy_history_1` ... `_10`, the newest earned trophies with their icons). All retained,
+  without availability. The sensor "Trophy games" lists the chosen games with their entities.
+- Chosen are the games changed in the last six months and those ticked in the Trophies box (`trophy_games`).
+- The game art no longer carries the trophy list.
+- Web page: icons on the boxes, sortable columns in Trophies and Processes, the MQTT box folds once connected.
+
 ## ps5-ha 0.15.3
 
 - Trophies box: progress and counts do not wrap in a narrow window.

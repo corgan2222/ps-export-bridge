@@ -20,8 +20,16 @@ static unsigned long long be64(const unsigned char* p)
 	return (unsigned long long)be32(p) << 32 | be32(p + 4);
 }
 
-bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out)
+static int newest_first(const void* a, const void* b)
 {
+	const trophy_earned *x = a, *y = b;
+	return x->when < y->when ? 1 : x->when > y->when ? -1 : x->id - y->id;
+}
+
+/* The summary, and the earned trophies into list (up to cap, when list is given). */
+static bool parse(const unsigned char* data, size_t len, trophy_summary* out, trophy_earned* list, int cap, int* listed)
+{
+	if (listed) *listed = 0;
 	memset(out, 0, sizeof(*out));
 	out->last_id = -1;
 	if (len < HEAD + STRIDE || (len - HEAD) % STRIDE != 0 || memcmp(data, "T2PD", 4) != 0) return false;
@@ -53,6 +61,12 @@ bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out
 		if (!(flags & 0x01) || when == 0 || !grade[id]) continue;
 		out->earned++;
 		out->earned_grade[grade[id]]++;
+		if (list && *listed < cap) {
+			trophy_earned* e = &list[(*listed)++];
+			e->id = (int)id;
+			e->grade = grade[id];
+			e->when = (long long)(when / 1000000ULL) - 62135596800LL;
+		}
 		if (when > last) {
 			last = when;
 			out->last_id = (int)id;
@@ -67,7 +81,20 @@ bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out
 		got += out->earned_grade[g] * POINTS[g];
 	}
 	out->progress = all ? got * 100 / all : 0;
+	if (list && *listed > 1) qsort(list, (size_t)*listed, sizeof(list[0]), newest_first);
 	return out->total > 0;
+}
+
+bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out)
+{
+	return parse(data, len, out, NULL, 0, NULL);
+}
+
+int trophies_earned(const unsigned char* data, size_t len, trophy_earned* out, int cap)
+{
+	trophy_summary s;
+	int n = 0;
+	return parse(data, len, &s, out, cap, &n) ? n : 0;
 }
 
 /* The JSON string that starts at s (after its opening quote) into out, decoded; false when it does not end. */
@@ -114,12 +141,29 @@ bool trophies_meta_title(const char* json, size_t len, char* out, size_t cap)
 	return at && json_string_at(at, json + len, out, cap);
 }
 
-bool trophies_meta_trophy(const char* json, size_t len, int id, char* out, size_t cap)
+bool trophies_meta_trophy(const char* json, size_t len, int id, char* out, size_t cap, char* detail, size_t detail_cap)
 {
 	char needle[40];
 	snprintf(needle, sizeof(needle), "{\"id\":\"%04d\",\"name\":\"", id);
 	const char* at = find(json, len, needle);
-	return at && json_string_at(at, json + len, out, cap);
+	if (!at || !json_string_at(at, json + len, out, cap)) return false;
+	if (detail && detail_cap) {
+		detail[0] = 0;
+		/* The detail follows the name: skip the name's string, then expect ,"detail":" */
+		const char* end = json + len;
+		for (const char* p = at; p < end; p++) {
+			if (*p == '\\') {
+				p++;
+				continue;
+			}
+			if (*p != '"') continue;
+			static const char KEY[] = ",\"detail\":\"";
+			if ((size_t)(end - p - 1) > sizeof(KEY) - 1 && memcmp(p + 1, KEY, sizeof(KEY) - 1) == 0)
+				json_string_at(p + sizeof(KEY), end, detail, detail_cap);
+			break;
+		}
+	}
+	return true;
 }
 
 bool trophies_set_from_npbind(const unsigned char* data, size_t len, char* out, size_t cap)

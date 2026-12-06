@@ -11,6 +11,8 @@
 /* Decodes png, shrinks it to at most ART_WIDTH pixels wide (box filter, aspect kept) and writes a JPEG into out,
    lowering the quality until it fits cap. Its size, or 0 when the PNG can't be read or no quality fits. */
 size_t art_jpeg(const unsigned char* png, size_t len, unsigned char* out, size_t cap);
+/* The same at most width pixels wide (an icon needs less than the game art). */
+size_t art_jpeg_width(const unsigned char* png, size_t len, int width, unsigned char* out, size_t cap);
 /* What Home Assistant shows while no game runs: ART_WIDTH x 270 in the web page's background colour. Its size, or
    0 when it does not fit cap. */
 size_t art_placeholder(unsigned char* out, size_t cap);
@@ -24,7 +26,8 @@ size_t art_placeholder(unsigned char* out, size_t cap);
 int art_ucp_count(const unsigned char* header, size_t len);
 /* How many trophies the set has: its trop<NNNN>.png entries. */
 int art_ucp_trophies(const unsigned char* entries, size_t len);
-/* Finds name ("trop0006.png") in the entries; false when it is not there. */
+/* Finds name ("trop0006.png") in the entries, or the first that starts with it when it ends in '*' ("icon0*");
+   false when it is not there. */
 bool art_ucp_find(const unsigned char* entries, size_t len, const char* name, unsigned long long* offset,
                   unsigned long long* size);
 

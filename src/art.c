@@ -61,9 +61,11 @@ bool art_ucp_find(const unsigned char* entries, size_t len, const char* name, un
 {
 	size_t n = strlen(name);
 	if (n == 0 || n >= 32) return false;
+	const bool prefix = name[n - 1] == '*';
+	if (prefix) n--;
 	for (size_t i = 0; i + ART_UCP_ENTRY <= len; i += ART_UCP_ENTRY) {
 		const unsigned char* e = entries + i;
-		if (memcmp(e, name, n) != 0 || e[n] != 0) continue;
+		if (memcmp(e, name, n) != 0 || (!prefix && e[n] != 0)) continue;
 		*offset = be64(e + 32);
 		*size = be64(e + 40);
 		return true;
@@ -88,11 +90,16 @@ size_t art_placeholder(unsigned char* out, size_t cap)
 
 size_t art_jpeg(const unsigned char* png, size_t len, unsigned char* out, size_t cap)
 {
+	return art_jpeg_width(png, len, ART_WIDTH, out, cap);
+}
+
+size_t art_jpeg_width(const unsigned char* png, size_t len, int width, unsigned char* out, size_t cap)
+{
 	if (len == 0 || len > 64u * 1024 * 1024) return 0;
 	int w, h, channels;
 	unsigned char* pixels = stbi_load_from_memory(png, (int)len, &w, &h, &channels, 3);
 	if (!pixels) return 0;
-	int nw = w > ART_WIDTH ? ART_WIDTH : w;
+	int nw = w > width ? width : w;
 	int nh = (int)((long long)h * nw / w);
 	if (nh < 1) nh = 1;
 	unsigned char* small = malloc((size_t)nw * (size_t)nh * 3);

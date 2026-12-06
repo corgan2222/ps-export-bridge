@@ -140,6 +140,13 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 			return fail(error, error_size, "detail: basic or extended");
 		c.extended = n->length == 8;
 	}
+	if ((n = json_member(&doc, root, "trophy_games")) != NULL) {
+		/* Trophy set names (NPWR12345_00) and commas only: the list goes into the file as it is. */
+		bool valid = n->type == JSON_STRING && copy_string(n, c.trophy_games, sizeof(c.trophy_games));
+		for (const char* p = c.trophy_games; valid && *p; p++)
+			valid = (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == ',';
+		if (!valid) return fail(error, error_size, "trophy_games: trophy set names, comma-separated");
+	}
 	if ((n = json_member(&doc, root, "measure")) != NULL) {
 		if (n->type != JSON_STRING || !measure_parse(n->text, n->length, &c.measure))
 			return fail(error, error_size, "measure: names of measurements, comma-separated");
@@ -196,9 +203,9 @@ bool config_save(const config* c, char* error, size_t error_size)
 	if (c->host[0]) snprintf(host_line, sizeof(host_line), "\n  \"host\": %s,", host);
 	int written = fprintf(f,
 	                      "{%s\n  \"device_name\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
-	                      "  \"power_actions\": %s,\n  \"detail\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
+	                      "  \"power_actions\": %s,\n  \"detail\": \"%s\",\n  \"trophy_games\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
 	                      host_line, name, c->port, user, pass, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
-	                      c->extended ? "extended" : "basic", measure);
+	                      c->extended ? "extended" : "basic", c->trophy_games, measure);
 	int closed = fclose(f);
 	if (written < 0 || closed != 0 || rename(temporary, CONFIG_PATH) != 0) {
 		unlink(temporary);
@@ -216,7 +223,7 @@ void config_public_json(const config* c, char* out, size_t cap)
 	json_string(user, sizeof(user), c->username);
 	measure_csv(c->measure, measure, sizeof(measure));
 	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,"
-	                   "\"detail\":\"%s\",\"measure\":\"%s\"}",
+	                   "\"detail\":\"%s\",\"trophy_games\":\"%s\",\"measure\":\"%s\"}",
 	         host, name, c->port, user, c->password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
-	         c->extended ? "extended" : "basic", measure);
+	         c->extended ? "extended" : "basic", c->trophy_games, measure);
 }

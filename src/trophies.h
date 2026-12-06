@@ -24,22 +24,44 @@ typedef struct {
 	int last_id;          /* its id, -1 when none */
 } trophy_summary;
 
+/* An earned trophy: its id, grade (1 platinum ... 4 bronze) and when (seconds since the epoch). */
+typedef struct {
+	int id;
+	int grade;
+	long long when;
+} trophy_earned;
+
 /* A game in the list of trophy sets on the console (main.c fills it, discovery.c writes it). */
 typedef struct {
 	char set[16];          /* NPWRnnnnn_nn */
 	char name[96];         /* the game's name from the set's metadata, else the set */
 	char last_trophy[96];  /* the newest earned trophy's name, "" when none */
 	long long changed;     /* when the progress file last changed, seconds since the epoch */
+	char file[192];        /* its TRPTITLE.DAT */
 	trophy_summary s;
 } trophy_game;
 
+/* A trophy of the history: one earned trophy with its game and names. */
+typedef struct {
+	char set[16];
+	char game[96];
+	char name[96];
+	char detail[192];
+	int id;
+	int grade;          /* 1 platinum ... 4 bronze */
+	long long when;     /* seconds since the epoch */
+} trophy_history_item;
+
 /* False when it is not a T2PD file or holds no trophies. */
 bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out);
+/* The earned trophies, newest first, at most cap; the count (0 when none or not a T2PD file). */
+int trophies_earned(const unsigned char* data, size_t len, trophy_earned* out, int cap);
 /* From a trophy set's tropmeta_<language>.json (inside its TROPHY.UCP): the game's name
    (metadata.titleMetadata.name) and a trophy's name by id. JSON escapes are decoded, \uXXXX to UTF-8. False when
    it is not there. */
 bool trophies_meta_title(const char* json, size_t len, char* out, size_t cap);
-bool trophies_meta_trophy(const char* json, size_t len, int id, char* out, size_t cap);
+/* detail (may be NULL) gets the trophy's description, "" when it has none. */
+bool trophies_meta_trophy(const char* json, size_t len, int id, char* out, size_t cap, char* detail, size_t detail_cap);
 /* The first NPWRnnnnn_nn in an npbind.dat into out. False when there is none. */
 bool trophies_set_from_npbind(const unsigned char* data, size_t len, char* out, size_t cap);
 
