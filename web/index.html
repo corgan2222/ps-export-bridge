@@ -634,22 +634,40 @@ function renderNowPlaying(r, tr) {
   if ($("npTrophy").getAttribute("data-k") !== t) { $("npTrophy").innerHTML = t; $("npTrophy").setAttribute("data-k", t); }
 }
 
-/* ?demo=gta6: the page acts as if GTA VI ran, with its real trophy data from the console; play time and frame
-   rate are made up. Nothing is sent anywhere. */
-var DEMO = /[?&]demo=gta6\b/.test(location.search), demoTrophies = null, demoStart = Date.now();
+/* ?demo=gta6 or ?demo=yotei: the page acts as if GTA VI or Ghost of Yōtei ran, with the game's real trophy data
+   from the console; play time and frame rate are made up. Nothing is sent anywhere. */
+var DEMO_GAMES = {
+  gta6: { name: "Grand Theft Auto VI", id: "PPSA38500", run: 72.4, today: 186.2, total: 41.7 },
+  yotei: { name: "Ghost of Yōtei", id: "NPWR51746_00", set: "NPWR51746_00", run: 48.9, today: 131.5, total: 96.3 }
+};
+var demoMatch = /[?&]demo=(gta6|yotei)\b/.exec(location.search);
+var DEMO = !!demoMatch, demoGame = demoMatch ? DEMO_GAMES[demoMatch[1]] : null, demoTrophies = null, demoStart = Date.now();
 function applyDemo(s) {
   if (!DEMO) return s;
   var r = s.readings = s.readings || {};
   var minutes = (Date.now() - demoStart) / 60000;
-  r.game_running = true; r.game = "Grand Theft Auto VI"; r.game_id = "PPSA38500";
+  r.game_running = true; r.game = demoGame.name; r.game_id = demoGame.id;
   s.console = { model: "CFI-1000A", firmware: "10.00", id: "0a1b2c3d4e5f" };
   r.ip_address = "192.168.1.50"; r.uptime = 2 * 3600 + 17 * 60;
   if (s.config) { s.config.host = "192.168.1.10"; s.config.username = "ps5"; s.config.device_name = "PS5"; }
-  r.fps = 57 + Math.random() * 3; r.play_run = 72.4 + minutes; r.play_today = 186.2 + minutes; r.play_total = 41.7 + minutes / 60;
+  r.fps = 57 + Math.random() * 3; r.play_run = demoGame.run + minutes; r.play_today = demoGame.today + minutes;
+  r.play_total = demoGame.total + minutes / 60;
   if (demoTrophies) s.trophies = demoTrophies;
   return s;
 }
-if (DEMO) getJSON("api/game-trophies/PPSA38500").then(function (t) { demoTrophies = t; }).catch(function () {});
+if (DEMO && !demoGame.set) getJSON("api/game-trophies/" + demoGame.id).then(function (t) { demoTrophies = t; }).catch(function () {});
+/* A game that is not installed: its trophies from the list of trophy games, in the shape api/game-trophies has. */
+if (DEMO && demoGame.set) getJSON("api/trophy-games").then(function (list) {
+  (list.games || []).forEach(function (g) {
+    if (g.set !== demoGame.set) return;
+    demoTrophies = { progress: g.progress, earned: g.earned, trophies: g.trophies, trophy_set: g.set, game: g.name, running: true,
+      earned_platinum: g.earned_platinum, platinum: g.platinum, earned_gold: g.earned_gold, gold: g.gold,
+      earned_silver: g.earned_silver, silver: g.silver, earned_bronze: g.earned_bronze, bronze: g.bronze,
+      last_trophy: g.last_trophy, last_trophy_en: g.last_trophy_en, last_description: g.last_description,
+      last_description_en: g.last_description_en, last_grade: g.last_grade, last_trophy_id: g.last_id,
+      last_earned: new Date(Date.now() - 12 * 60000).toISOString() }; /* made up, as the play time: "12 min ago" */
+  });
+}).catch(function () {});
 
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
 var firstState = true;

@@ -1,3 +1,10 @@
+## ps5-ha 0.27.2
+
+- Demo mode also with Ghost of Yōtei (`?demo=yotei`); a game that is not installed shows its trophy set's icon as
+  art. The play time list shows the cleaned game names.
+- `docs/screenshots/`: screenshots of the web page in demo mode, wide and narrow; `node tools/readme-shots.mjs
+  http://<console-ip>:9161 docs/screenshots [narrow]` takes them again.
+
 ## ps5-ha 0.27.1
 
 - The measurement choice moved into the MQTT broker box, below the connection settings: settings in one box, data in
