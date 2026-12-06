@@ -68,6 +68,31 @@ static const char* reason(int code)
 	}
 }
 
+int http_body_length(const char* req, size_t cap, size_t* want)
+{
+	*want = 0;
+	const char* end = strstr(req, "\r\n\r\n");
+	if (end == NULL) return 400;
+	for (const char* line = strstr(req, "\r\n"); line && line < end; line = strstr(line + 2, "\r\n")) {
+		if (strncasecmp(line + 2, "Content-Length:", 15) != 0) continue;
+		/* Digits only: strtoul would take "-1" and wrap it to SIZE_MAX. */
+		const char* v = line + 17;
+		while (*v == ' ' || *v == '\t') v++;
+		if (*v < '0' || *v > '9') return 400;
+		char* stop = NULL;
+		errno = 0;
+		unsigned long n = strtoul(v, &stop, 10);
+		while (*stop == ' ' || *stop == '\t') stop++;
+		if (*stop != '\r') return 400;
+		if (errno == ERANGE) return 413;
+		*want = n;
+	}
+	size_t head = (size_t)(end + 4 - req);
+	/* No addition: head + want could wrap around. */
+	if (head >= cap || *want > cap - 1 - head) return 413;
+	return 0;
+}
+
 /* Reads one request: the head, then Content-Length bytes of body. 0, or the status to answer. */
 static int read_request(int fd, char* req, size_t cap, char** body)
 {
@@ -88,11 +113,9 @@ static int read_request(int fd, char* req, size_t cap, char** body)
 	}
 	*body = end + 4;
 	size_t want = 0;
-	for (char* line = strstr(req, "\r\n"); line && line < end; line = strstr(line + 2, "\r\n")) {
-		if (strncasecmp(line + 2, "Content-Length:", 15) == 0) want = strtoul(line + 17, NULL, 10);
-	}
+	int status = http_body_length(req, cap, &want);
+	if (status != 0) return status;
 	size_t head = (size_t)(*body - req);
-	if (head + want + 1 > cap) return 413;
 	while (got < head + want) {
 		if (now_ms() > deadline) return 400;
 		ssize_t n = recv(fd, req + got, head + want - got, 0);

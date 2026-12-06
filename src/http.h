@@ -30,6 +30,11 @@ typedef void (*http_handler_ex)(const char* method, const char* path, const char
 /* Like http_serve, with http_handler_ex. */
 int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile int* stop);
 
+/* The Content-Length of a request head (ending in a blank line) into want; 0 for none. 0 when head and body fit
+   into a buffer of cap bytes with a closing NUL, else the status to answer: 400 for a value that is not plain
+   digits, 413 for one too large. */
+int http_body_length(const char* req, size_t cap, size_t* want);
+
 /* The password of an "Authorization: Basic" header (base64 of user:password) into out; the user is ignored.
    False when there is no such header or it does not decode. */
 int http_basic_password(const char* head, char* out, size_t cap);

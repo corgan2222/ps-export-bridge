@@ -438,6 +438,17 @@ static void test_commands(void)
 	                       !http_parse_url("http://a b/x", host, sizeof(host), &port, path, sizeof(path)) &&
 	                       !http_parse_url("http://a:99999/x", host, sizeof(host), &port, path, sizeof(path)) &&
 	                       !http_parse_url("http://a/x y", host, sizeof(host), &port, path, sizeof(path)));
+	size_t want = 1;
+	ok("content length: a plain number", http_body_length("POST / HTTP/1.0\r\nContent-Length: 12\r\n\r\n", 8192, &want) == 0 && want == 12);
+	ok("content length: none is 0", http_body_length("GET / HTTP/1.0\r\nHost: x\r\n\r\n", 8192, &want) == 0 && want == 0);
+	ok("content length: a sign or text is refused",
+	   http_body_length("POST / HTTP/1.0\r\nContent-Length: -1\r\n\r\n", 8192, &want) == 400 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: +5\r\n\r\n", 8192, &want) == 400 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: 12abc\r\n\r\n", 8192, &want) == 400);
+	ok("content length: too large, also near the top of size_t",
+	   http_body_length("POST / HTTP/1.0\r\nContent-Length: 9000\r\n\r\n", 8192, &want) == 413 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: 18446744073709551615\r\n\r\n", 8192, &want) == 413 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: 99999999999999999999999\r\n\r\n", 8192, &want) == 413);
 	ok("beep and blink are gone", cmd("ps5/aabbccddeeff/command/beep", "PRESS").kind == COMMAND_NONE &&
 	                              cmd("ps5/aabbccddeeff/command/blink", "PRESS").kind == COMMAND_NONE);
 	ok("the light colour is gone", cmd("ps5/aabbccddeeff/command/colour", "Purple").kind == COMMAND_NONE);
