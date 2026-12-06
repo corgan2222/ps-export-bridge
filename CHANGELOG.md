@@ -1,3 +1,8 @@
+## ps5-ha 0.47.3
+
+- CPU load: the sampling thread no longer gives up for good when its symbol or memory is missing at the start; it
+  tries again every 30 seconds. `/metrics` says why there is no figure (`# ps5-ha cpu_usage: …`).
+
 ## ps5-ha 0.47.2
 
 - Web page: the folding boxes come back open or closed as left on the last visit (kept in the browser).
