@@ -241,7 +241,9 @@ static void test_discovery(void)
 	discovery_clean_title("DAYS GONE REMASTERED\xc2\xae", clean, sizeof(clean));
 	ok("titles: capitals", strcmp(clean, "Days Gone Remastered") == 0);
 	discovery_clean_title("God of War Ragnar\xc3\xb6k \xc2\xa9 ", clean, sizeof(clean));
-	ok("titles: non-ASCII kept, no space left over", strcmp(clean, "God Of War Ragnar\xc3\xb6k") == 0);
+	ok("titles: words in small or mixed letters stay", strcmp(clean, "God of War Ragnar\xc3\xb6k") == 0);
+	discovery_clean_title("STAR WARS Jedi: Survivor", clean, sizeof(clean));
+	ok("titles: only words in capitals change", strcmp(clean, "Star Wars Jedi: Survivor") == 0);
 	discovery_clean_title("FIFA 23-Troph\xc3\xa4" "en", clean, sizeof(clean));
 	ok("titles: the trophy set's suffix goes", strcmp(clean, "Fifa 23") == 0);
 	discovery_clean_title("Marvel's Wolverine: \"X\"", clean, sizeof(clean));
@@ -967,7 +969,7 @@ static void test_trophies(void)
 	g.changed = 1800000000LL;
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, false, &b);
-	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"Quoted\\\" Game\",\"entity\":\"image.ps5_game_npwr46385_00\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
+	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"entity\":\"image.ps5_game_npwr46385_00\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
 	                                                 strstr(text, "\"last_trophy\":\"Hall of Fame\"") &&
 	                                                 strstr(text, "\"set\":\"NPWR46385_00\"") && !strstr(text, "played_hours") &&
 	                                                 !strstr(text, "\"changed\""));
@@ -985,7 +987,7 @@ static void test_trophies(void)
 	   discovery_game_entity(&g, "aabbccddeeff", &none, "0.1.0", topic, sizeof(topic), &b) && valid_json(entity) &&
 	       strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/game_npwr46385_00/config") == 0 &&
 	       strstr(entity, "\"default_entity_id\":\"image.ps5_game_npwr46385_00\"") &&
-	       strstr(entity, "\"name\":\"Game A \\\"Quoted\\\" Game\"") &&
+	       strstr(entity, "\"name\":\"Game A \\\"quoted\\\" game\"") &&
 	       strstr(entity, "\"image_topic\":\"ps5/aabbccddeeff/game/npwr46385_00/icon\"") &&
 	       strstr(entity, "\"json_attributes_topic\":\"ps5/aabbccddeeff/game/npwr46385_00\"") && !strstr(entity, "availability"));
 	/* With its title ID and play time the game is keyed by the title. */

@@ -377,20 +377,22 @@ void discovery_clean_title(const char* in, char* out, size_t cap)
 		const size_t n = strlen(SUFFIXES[s]);
 		if (j > n && strcmp(out + j - n, SUFFIXES[s]) == 0) out[j -= n] = 0;
 	}
-	/* Word by word: a word of roman numerals stays as it is (VI), others get one capital (DAYS -> Days). */
+	/* Word by word: a word in capitals gets one capital (DAYS -> Days); a word written in mixed or small letters
+	   (of, Ragnarök) and one of roman numerals (VI) stay as they are. */
 	for (char* w = out; *w;) {
 		char* end = w;
 		while (*end && *end != ' ') end++;
-		bool roman = true;
+		bool roman = true, capitals = true;
 		int letters = 0;
-		for (char* c = w; c < end; c++)
+		for (char* c = w; c < end; c++) {
 			if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z')) letters++, roman &= strchr("IVX", *c) != NULL;
-		if (!(roman && letters > 0 && letters <= 4)) {
+			if ((*c >= 'a' && *c <= 'z') || (unsigned char)*c >= 0x80) capitals = false;
+		}
+		if (capitals && letters >= 2 && !(roman && letters <= 4)) {
 			bool first = true;
 			for (char* c = w; c < end; c++) {
-				if (*c >= 'a' && *c <= 'z' && first) *c = (char)(*c - 32);
-				else if (*c >= 'A' && *c <= 'Z' && !first) *c = (char)(*c + 32);
-				if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || (unsigned char)*c >= 0x80) first = false;
+				if (*c >= 'A' && *c <= 'Z' && !first) *c = (char)(*c + 32);
+				if (*c >= 'A' && *c <= 'Z') first = false;
 			}
 		}
 		w = *end ? end + 1 : end;

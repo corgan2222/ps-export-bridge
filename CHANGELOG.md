@@ -1,8 +1,8 @@
-## ps5-ha 0.25.0
+## ps5-ha 0.25.1
 
 - Game entities are named "Game <game>" (Home Assistant shows "PS5 Game <game>"). Game names lose the trade mark,
-  registered and copyright signs and a trophy set's own suffix, and get one capital per word (DAYS GONE ->
-  Days Gone); roman numerals stay (VI).
+  registered and copyright signs and a trophy set's own suffix, and a word in capitals gets one capital (DAYS GONE
+  -> Days Gone); words in small or mixed letters (God of War) and roman numerals (VI) stay.
 - The device in Home Assistant links to the web page ("Visit", `configuration_url`).
 
 ## ps5-ha 0.24.0
