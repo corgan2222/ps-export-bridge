@@ -436,7 +436,7 @@ const char* discovery_platform(const char* title_id)
 static const char* game_platform(const trophy_game* g)
 {
 	const char* by_title = discovery_platform(g->title_id);
-	return by_title[0] ? by_title : g->set[0] ? "PS5" : "";
+	return g->platform[0] ? g->platform : by_title[0] ? by_title : g->set[0] ? "PS5" : "";
 }
 
 void discovery_trophy_list(const trophy_game* g, const trophy_entry* list, int count, const char* meta, size_t meta_len,
