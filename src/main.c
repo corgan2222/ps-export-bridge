@@ -1589,7 +1589,12 @@ static bool read_game_trophies(const char* title_id, trophy_game* out)
 	for (const char* c = title_id; valid && *c; c++) valid = (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9');
 	if (!valid) return false;
 	char path[160];
-	static unsigned char buffer[1 << 20];
+	/* On the heap, made once: large static buffers took the console down (tools/check_static.py). Only
+	   game_trophies calls this, under its lock. */
+	static unsigned char* buffer;
+	if (!buffer) buffer = malloc(1 << 20);
+	if (!buffer) return false;
+	const size_t buffer_cap = 1 << 20;
 	snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/trophy2/npbind.dat", title_id);
 	FILE* f = fopen(path, "rb");
 	if (!f) {
@@ -1619,7 +1624,7 @@ static bool read_game_trophies(const char* title_id, trophy_game* out)
 	}
 	closedir(d);
 	if (!best[0] || !(f = fopen(best, "rb"))) return false;
-	n = fread(buffer, 1, sizeof(buffer), f);
+	n = fread(buffer, 1, buffer_cap, f);
 	fclose(f);
 	if (!trophies_summary(buffer, n, &out->s)) return false;
 	trophy_game_names(out);
