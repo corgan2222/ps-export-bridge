@@ -72,10 +72,15 @@ class AccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             key = INTEGRATION_KEYS[entry.translation_key]
             out[key] = state.state if key == "online_id" else _number(state.state)
         for entry in registry.entities.values():
-            if entry.platform == "playstation_network" and entry.domain == "image" and entry.translation_key == "avatar":
-                state = self.hass.states.get(entry.entity_id)
-                if state is not None:
-                    out["avatar"] = state.attributes.get("entity_picture")
+            if entry.platform != "playstation_network":
+                continue
+            state = self.hass.states.get(entry.entity_id)
+            if state is None:
+                continue
+            if entry.domain == "image" and entry.translation_key == "avatar":
+                out["avatar"] = state.attributes.get("entity_picture")
+            elif entry.translation_key == "ps_plus_status" and state.state in ("on", "off"):
+                out["plus"] = state.state == "on"
         return out if "level" in out else None
 
     async def _async_update_data(self) -> dict[str, Any]:

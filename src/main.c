@@ -2040,8 +2040,11 @@ static int publish_account(mqtt* m, const readings* r, const config* c, bool for
 	static bool known;
 	char config_topic[192], state[96];
 	discovery_account_topics(g_id, config_topic, sizeof(config_topic), state, sizeof(state));
-	const bool on = c->trophies && c->psn && psn_account(text, sizeof(text));
+	const bool wanted = c->trophies && c->psn, on = wanted && psn_account(text, sizeof(text));
 	if (force) sent = 0, known = false;
+	/* Wanted but not read yet (the first minute after a start): leave Home Assistant's entity as it is. Removing
+	   it here took it away at every start, and another integration could take its entity ID meanwhile. */
+	if (wanted && !on) return 0;
 	if (!on) {
 		if (known || force) {
 			if (publish_text(m, config_topic, "", 1) != 0 || publish_text(m, state, "", 1) != 0) return -1;
