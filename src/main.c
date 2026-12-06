@@ -31,6 +31,7 @@
 #include "launch.h"
 #include "mqtt.h"
 #include "notifications.h"
+#include "json.h"
 #include "playtime.h"
 #include "psn.h"
 #include "power.h"
@@ -708,6 +709,45 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		Buf b;
 		buf_init(&b, scratch, cap);
 		psn_probe(&b, plain ? address : "");
+		return;
+	}
+	if (strncmp(path, "/api/psn/", 9) == 0 && strncmp(path, "/api/psn/reach", 14) != 0) {
+		/* Experimental: the PlayStation Network account. status and overview read; npsso, signin and forget change
+		   something and come from the page only. None of them answers with the NPSSO or a token. */
+		const char* what = path + 9;
+		const bool get = strcmp(method, "GET") == 0;
+		char error[200] = "";
+		Buf b;
+		buf_init(&b, scratch, cap);
+		if (get && strcmp(what, "status") == 0) {
+			psn_status(&b);
+		} else if (get && strcmp(what, "overview") == 0) {
+			psn_overview(&b);
+		} else if (get || !same_site(head)) {
+			out->code = get ? 404 : 403;
+			snprintf(scratch, cap, get ? "{\"error\":\"not found\"}" : "{\"error\":\"only from the page itself\"}");
+		} else if (strcmp(what, "npsso") == 0 && strcmp(method, "PUT") == 0) {
+			static json_document doc;
+			char npsso[65] = "";
+			const json_node* value = body && json_parse(&doc, body, strlen(body)) && doc.nodes[0].type == JSON_OBJECT
+			                             ? json_member(&doc, &doc.nodes[0], "npsso") : NULL;
+			if (value && value->type == JSON_STRING && value->length == 64) memcpy(npsso, value->text, 64);
+			if (!psn_set_npsso(npsso, error, sizeof(error))) {
+				out->code = 400;
+				snprintf(scratch, cap, "{\"error\":\"%s\"}", error);
+			} else {
+				psn_status(&b);
+			}
+		} else if (strcmp(what, "signin") == 0 && strcmp(method, "POST") == 0) {
+			psn_sign_in(error, sizeof(error));
+			psn_status(&b);
+		} else if (strcmp(what, "forget") == 0 && strcmp(method, "POST") == 0) {
+			psn_forget();
+			psn_status(&b);
+		} else {
+			out->code = 404;
+			snprintf(scratch, cap, "{\"error\":\"not found\"}");
+		}
 		return;
 	}
 	if (strncmp(path, "/api/trophies/", 14) == 0 && strcmp(method, "GET") == 0) {

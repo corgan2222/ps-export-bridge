@@ -18,6 +18,7 @@
 #include "../src/notifications.h"
 #include "../src/playtime.h"
 #include "../src/power.h"
+#include "../src/psn_proto.h"
 #include "../src/trophies.h"
 #include "../src/sources.h"
 #include "../third_party/sqlite/sqlite3.h"
@@ -1266,8 +1267,87 @@ static void test_art(void)
 	ok("art: the placeholder is a small JPEG", size > 100 && size < 8192 && jpeg[0] == 0xff && jpeg[1] == 0xd8);
 }
 
+/* Everything a request to Sony carries, as one text. */
+static const char* psn_text(const psn_request* r)
+{
+	static char all[16 * 1024];
+	snprintf(all, sizeof(all), "%s\n%s\n%s\n%s\n%s", r->url, r->headers[0], r->headers[1], r->headers[2], r->body);
+	return all;
+}
+
+/* No request may name the console: these come from the test console's model, firmware, id, addresses and the
+   payload's own name. The builders take tokens only, so this holds by construction; the test keeps it so. */
+static bool psn_private(const psn_request* r)
+{
+	static const char* const FORBIDDEN[] = { "CFI-", "ps5", "PS5", "firmware", "13.60", "aabbccddeeff", "192.168.", "aa:bb:cc",
+		                                 "User-Agent", "X-", "serial", "duid", "device" };
+	const char* text = psn_text(r);
+	for (size_t i = 0; i < sizeof(FORBIDDEN) / sizeof(FORBIDDEN[0]); i++)
+		if (strstr(text, FORBIDDEN[i])) return false;
+	/* Only these header names, and only Sony's two hosts. */
+	for (int h = 0; h < PSN_HEADERS; h++)
+		if (r->headers[h][0] && strncmp(r->headers[h], "Cookie: npsso=", 14) != 0 &&
+		    strncmp(r->headers[h], "Content-Type: application/x-www-form-urlencoded", 47) != 0 &&
+		    strncmp(r->headers[h], "Authorization: ", 15) != 0)
+			return false;
+	return strncmp(r->url, "https://ca.account.sony.com/", 28) == 0 || strncmp(r->url, "https://m.np.playstation.com/", 29) == 0;
+}
+
+static void test_psn(void)
+{
+	static psn_request r;
+	const char npsso[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab";
+	ok("psn: an NPSSO is 64 letters and digits", psn_npsso_valid(npsso) && !psn_npsso_valid("short") && !psn_npsso_valid(NULL) &&
+	                                                 !psn_npsso_valid("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012345678\r\nX"));
+	ok("psn: the request for a code", psn_request_code(&r, npsso) && !r.post && r.body[0] == 0 && r.headers[1][0] == 0 &&
+	       strcmp(r.url, "https://ca.account.sony.com/api/authz/v3/oauth/authorize?access_type=offline"
+	                     "&client_id=09515159-7237-4370-9b40-3806e67c0891&redirect_uri=com.scee.psxandroid.scecompcall%3A%2F%2Fredirect"
+	                     "&response_type=code&scope=psn%3Amobile.v2.core%20psn%3Aclientapp") == 0 &&
+	       strcmp(r.headers[0], "Cookie: npsso=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab") == 0);
+	bool private = psn_private(&r);
+	ok("psn: a bad NPSSO builds no request", !psn_request_code(&r, "not-an-npsso") && r.url[0] == 0);
+
+	char code[128];
+	ok("psn: the code from the redirect", psn_code_from_redirect("com.scee.psxandroid.scecompcall://redirect/?code=v3.AbC-1_2&cid=x", code, sizeof(code)) &&
+	                                          strcmp(code, "v3.AbC-1_2") == 0);
+	ok("psn: a redirect without a code, or with another field ending in code",
+	   !psn_code_from_redirect("https://example.invalid/?error=login_required", code, sizeof(code)) &&
+	       !psn_code_from_redirect("https://example.invalid/?barcode=1", code, sizeof(code)) && !psn_code_from_redirect(NULL, code, sizeof(code)));
+
+	ok("psn: the code for tokens", psn_request_tokens(&r, "v3.AbC-1_2") && r.post &&
+	       strcmp(r.url, "https://ca.account.sony.com/api/authz/v3/oauth/token") == 0 &&
+	       strcmp(r.headers[0], "Content-Type: application/x-www-form-urlencoded") == 0 &&
+	       strncmp(r.headers[1], "Authorization: Basic MDk1MTUx", 28) == 0 &&
+	       strcmp(r.body, "code=v3.AbC-1_2&redirect_uri=com.scee.psxandroid.scecompcall%3A%2F%2Fredirect&grant_type=authorization_code&token_format=jwt") == 0);
+	private = private && psn_private(&r);
+	ok("psn: a code that could add a field or a header is refused", !psn_request_tokens(&r, "v3&grant_type=x") && !psn_request_tokens(&r, "v3\r\nX: 1") && r.url[0] == 0);
+	ok("psn: the refresh token for new tokens", psn_request_refresh(&r, "abc-DEF_123") &&
+	       strcmp(r.body, "refresh_token=abc-DEF_123&grant_type=refresh_token&token_format=jwt&scope=psn%3Amobile.v2.core%20psn%3Aclientapp") == 0);
+	private = private && psn_private(&r);
+
+	ok("psn: a data request", psn_request_data(&r, "/trophy/v1/users/me/trophyTitles?limit=800", "eyJ.abc.def") && !r.post && r.body[0] == 0 &&
+	       strcmp(r.url, "https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=800") == 0 &&
+	       strcmp(r.headers[0], "Authorization: Bearer eyJ.abc.def") == 0 && r.headers[1][0] == 0);
+	private = private && psn_private(&r);
+	ok("psn: a path that leaves the server or carries a space is refused", !psn_request_data(&r, "@example.invalid/x", "t") &&
+	       !psn_request_data(&r, "/x y", "t") && !psn_request_data(&r, "/x\r\nHost: example.invalid", "t") && !psn_request_data(&r, "/x", "bad token"));
+	ok("psn: no request names the console, its address or this payload", private);
+
+	static psn_tokens t;
+	const char answer[] = "{\"access_token\":\"eyJ.abc.def\",\"token_type\":\"bearer\",\"expires_in\":3599,\"scope\":\"psn:mobile.v2.core psn:clientapp\","
+	                      "\"id_token\":\"eyJ.x.y\",\"refresh_token\":\"abc-DEF_123\",\"refresh_token_expires_in\":5183999}";
+	ok("psn: tokens from the answer", psn_tokens_from_json(answer, strlen(answer), &t) && strcmp(t.access, "eyJ.abc.def") == 0 &&
+	                                      strcmp(t.refresh, "abc-DEF_123") == 0 && t.access_for == 3599 && t.refresh_for == 5183999);
+	const char refused[] = "{\"error\":\"invalid_grant\",\"error_description\":\"Invalid refresh token\",\"error_code\":4159}";
+	ok("psn: an error answer has no tokens", !psn_tokens_from_json(refused, strlen(refused), &t) && t.access[0] == 0 &&
+	                                             !psn_tokens_from_json("<html>", 6, &t));
+	ok("psn: a number by its key", psn_number("{\"trophyTitles\":[],\"totalItemCount\":56}", "totalItemCount", -1) == 56 &&
+	                                   psn_number("{\"a\": 7}", "a", -1) == 7 && psn_number("{}", "a", -1) == -1 && psn_number(NULL, "a", -1) == -1);
+}
+
 int main(void)
 {
+	test_psn();
 	test_mqtt();
 	test_sources();
 	test_discovery();

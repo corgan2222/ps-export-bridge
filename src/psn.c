@@ -1,67 +1,357 @@
 #include "psn.h"
 
 #include <curl/curl.h>
-#include <stdbool.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
+#include <time.h>
+#include <unistd.h>
 
 #include "cacert_pem.h"
+#include "config.h"
+#include "json.h"
+#include "psn_proto.h"
 
-static size_t discard(char* data, size_t size, size_t count, void* user)
+#define PSN_PATH CONFIG_DIRECTORY "/psn.json"
+/* ps5-ha's own name lookup: DNS over HTTPS at an address, so it needs no lookup itself. Consoles often resolve
+   playstation.com to nothing; measured on firmware 12.20, 2026-12-06: the sign-in server resolves, the trophy
+   server does not, and both answer once the name is resolved elsewhere. */
+#define PSN_DOH "https://1.1.1.1/dns-query"
+/* Says nothing about what asks: no payload name, no console. */
+#define PSN_AGENT "Mozilla/5.0"
+
+static struct {
+	bool loaded;
+	char npsso[65];
+	psn_tokens tokens;
+	long long access_until;  /* unix seconds, 0 for none */
+	long long refresh_until;
+	char error[200];         /* why the last sign-in or request failed, "" when it worked */
+} g;
+
+typedef struct {
+	char* text;
+	size_t cap;
+	size_t len;
+	char location[1024]; /* the Location header of a redirect */
+} answer;
+
+static size_t on_body(char* data, size_t size, size_t count, void* user)
 {
-	(void)data;
-	(void)user;
-	return size * count;
+	answer* a = user;
+	const size_t n = size * count, room = a->cap ? a->cap - 1 - a->len : 0;
+	const size_t take = n < room ? n : room;
+	if (take) memcpy(a->text + a->len, data, take);
+	a->len += take;
+	if (a->cap) a->text[a->len] = 0;
+	return n;
+}
+
+static size_t on_header(char* data, size_t size, size_t count, void* user)
+{
+	answer* a = user;
+	const size_t n = size * count;
+	if (n > 9 && strncasecmp(data, "location:", 9) == 0) {
+		const char* from = data + 9;
+		size_t len = n - 9;
+		while (len && (*from == ' ' || *from == '\t')) from++, len--;
+		while (len && (from[len - 1] == '\r' || from[len - 1] == '\n')) len--;
+		if (len < sizeof(a->location)) {
+			memcpy(a->location, from, len);
+			a->location[len] = 0;
+		}
+	}
+	return n;
+}
+
+static bool ready(void)
+{
+	static bool tried, fine;
+	if (!tried) {
+		tried = true;
+		fine = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
+	}
+	return fine;
+}
+
+/* A handle with what every request shares: the CA roots, checks on, no redirects followed, the neutral agent. */
+static CURL* handle(const char* url, bool own_lookup, answer* a)
+{
+	CURL* curl = ready() ? curl_easy_init() : NULL;
+	if (!curl) return NULL;
+	struct curl_blob roots = { (void*)CACERT_PEM, sizeof(CACERT_PEM) - 1, CURL_BLOB_NOCOPY };
+	curl_easy_setopt(curl, CURLOPT_URL, url);
+	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8L);
+	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, PSN_AGENT);
+	curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &roots);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "https");
+	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_body);
+	curl_easy_setopt(curl, CURLOPT_WRITEDATA, a);
+	curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, on_header);
+	curl_easy_setopt(curl, CURLOPT_HEADERDATA, a);
+	if (own_lookup) curl_easy_setopt(curl, CURLOPT_DOH_URL, PSN_DOH);
+	return curl;
+}
+
+/* Sends a request of psn_proto.c as it is. The HTTP status, or 0 with curl's reason in error. */
+static long send_request(const psn_request* r, answer* a, char* error, size_t cap)
+{
+	a->len = 0;
+	a->location[0] = 0;
+	if (a->cap) a->text[0] = 0;
+	CURL* curl = handle(r->url, true, a);
+	if (!curl) {
+		snprintf(error, cap, "HTTPS is not available");
+		return 0;
+	}
+	struct curl_slist* headers = NULL;
+	for (int i = 0; i < PSN_HEADERS; i++)
+		if (r->headers[i][0]) headers = curl_slist_append(headers, r->headers[i]);
+	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+	if (r->post) curl_easy_setopt(curl, CURLOPT_POSTFIELDS, r->body);
+	long status = 0;
+	const CURLcode result = curl_easy_perform(curl);
+	if (result == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+	else snprintf(error, cap, "%s", curl_easy_strerror(result));
+	curl_slist_free_all(headers);
+	curl_easy_cleanup(curl);
+	return status;
 }
 
 void psn_probe(Buf* b, const char* address_given)
 {
-	/* With an address given, the trophy server is asked once more at that address, past the console's own name
-	   lookup: that tells a blocked name from a blocked connection. */
+	/* The first is where a sign-in starts, the second where trophies come from (400 and 401 without a token are
+	   the answers hoped for: the server was reached). The last is a control outside Sony. */
+	static const struct {
+		const char* url;
+		const char* lookup; /* whose name lookup: the console's, ps5-ha's own, or an address given */
+	} PROBES[] = { { "https://ca.account.sony.com/api/v1/ssocookie", "console" },
+		       { "https://ca.account.sony.com/api/v1/ssocookie", "own" },
+		       { "https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary", "console" },
+		       { "https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary", "own" },
+		       { "https://api.github.com/zen", "console" },
+		       { "https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary", "given" } };
 	char pinned[96] = "";
 	struct curl_slist* pin = NULL;
 	if (address_given && address_given[0]) {
 		snprintf(pinned, sizeof(pinned), "m.np.playstation.com:443:%s", address_given);
 		pin = curl_slist_append(NULL, pinned);
 	}
-	/* The first is where a sign-in starts, the second where trophies come from (401 without a token is the
-	   answer hoped for: the server was reached). The third is a control outside Sony. */
-	static const char* const URLS[] = { "https://ca.account.sony.com/api/v1/ssocookie",
-		                            "https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary",
-		                            "https://api.github.com/zen" };
-	static bool ready;
-	if (!ready) ready = curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
-	buf_addf(b, "{\"curl\":\"%s\",\"probes\":[", curl_version());
-	const size_t count = sizeof(URLS) / sizeof(URLS[0]);
-	for (size_t n = 0; n < count + (pin ? 1 : 0); n++) {
-		const size_t i = n < count ? n : 1; /* the extra round asks the trophy server again */
-		CURL* curl = ready ? curl_easy_init() : NULL;
+	buf_addf(b, "{\"curl\":\"%s\",\"probes\":[", ready() ? curl_version() : "");
+	const size_t count = sizeof(PROBES) / sizeof(PROBES[0]) - (pin ? 0 : 1);
+	for (size_t i = 0; i < count; i++) {
+		answer none = { NULL, 0, 0, "" };
+		const bool given = strcmp(PROBES[i].lookup, "given") == 0;
+		CURL* curl = handle(PROBES[i].url, strcmp(PROBES[i].lookup, "own") == 0, &none);
 		CURLcode result = CURLE_FAILED_INIT;
 		long status = 0;
 		char* address = NULL;
 		double seconds = 0;
 		if (curl) {
-			struct curl_blob roots = { (void*)CACERT_PEM, sizeof(CACERT_PEM) - 1, CURL_BLOB_NOCOPY };
-			curl_easy_setopt(curl, CURLOPT_URL, URLS[i]);
-			curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-			curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8L);
 			curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
-			curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, discard);
-			curl_easy_setopt(curl, CURLOPT_USERAGENT, "ps5-ha/" HA_VERSION);
-			curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &roots);
-			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
-			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
-			if (n >= count) curl_easy_setopt(curl, CURLOPT_RESOLVE, pin);
+			if (given) curl_easy_setopt(curl, CURLOPT_RESOLVE, pin);
 			result = curl_easy_perform(curl);
 			curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
 			curl_easy_getinfo(curl, CURLINFO_PRIMARY_IP, &address);
 			curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &seconds);
 		}
-		buf_addf(b, "%s{\"url\":\"%s\",\"address_given\":%s,\"curl\":%d,\"error\":\"%s\",\"status\":%ld,\"ip\":\"%s\",\"seconds\":%.2f}",
-		         n ? "," : "", URLS[i], n >= count ? "true" : "false", (int)result,
-		         result == CURLE_OK ? "" : curl_easy_strerror(result), status, address ? address : "", seconds);
+		buf_addf(b, "%s{\"url\":\"%s\",\"lookup\":\"%s\",\"curl\":%d,\"error\":\"%s\",\"status\":%ld,\"ip\":\"%s\",\"seconds\":%.2f}",
+		         i ? "," : "", PROBES[i].url, PROBES[i].lookup, (int)result, result == CURLE_OK ? "" : curl_easy_strerror(result),
+		         status, address ? address : "", seconds);
 		if (curl) curl_easy_cleanup(curl);
 	}
 	curl_slist_free_all(pin);
 	buf_addf(b, "]}");
+}
+
+/* ---- the NPSSO and the tokens ---- */
+
+static void save(void)
+{
+	/* The NPSSO and the refresh token only: letters, digits and a few signs, so they need no escaping. The access
+	   token lasts an hour and is asked for again after a restart. */
+	char text[1024];
+	const int n = snprintf(text, sizeof(text), "{\"npsso\":\"%s\",\"refresh\":\"%s\",\"refresh_until\":%lld}\n", g.npsso,
+	                       g.tokens.refresh, g.refresh_until);
+	const int fd = open(PSN_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0) return;
+	if (write(fd, text, (size_t)n) != n) unlink(PSN_PATH);
+	close(fd);
+}
+
+static void load(void)
+{
+	static json_document doc;
+	if (g.loaded) return;
+	g.loaded = true;
+	char text[1024];
+	FILE* f = fopen(PSN_PATH, "rb");
+	if (!f) return;
+	const size_t len = fread(text, 1, sizeof(text) - 1, f);
+	fclose(f);
+	if (!json_parse(&doc, text, len) || doc.nodes[0].type != JSON_OBJECT) return;
+	const json_node* npsso = json_member(&doc, &doc.nodes[0], "npsso");
+	const json_node* refresh = json_member(&doc, &doc.nodes[0], "refresh");
+	const json_node* until = json_member(&doc, &doc.nodes[0], "refresh_until");
+	if (npsso && npsso->type == JSON_STRING && npsso->length == 64) memcpy(g.npsso, npsso->text, 64);
+	if (!psn_npsso_valid(g.npsso)) g.npsso[0] = 0;
+	if (refresh && refresh->type == JSON_STRING && refresh->length < sizeof(g.tokens.refresh))
+		memcpy(g.tokens.refresh, refresh->text, refresh->length);
+	g.refresh_until = until && until->type == JSON_NUMBER ? until->number : 0;
+}
+
+bool psn_set_npsso(const char* npsso, char* error, size_t cap)
+{
+	load();
+	if (!psn_npsso_valid(npsso)) {
+		snprintf(error, cap, "an NPSSO is 64 letters and digits");
+		return false;
+	}
+	memset(&g.tokens, 0, sizeof(g.tokens));
+	g.access_until = g.refresh_until = 0;
+	g.error[0] = 0;
+	memcpy(g.npsso, npsso, 65);
+	save();
+	if (access(PSN_PATH, R_OK) != 0) {
+		snprintf(error, cap, "could not save to " PSN_PATH);
+		return false;
+	}
+	return true;
+}
+
+void psn_forget(void)
+{
+	memset(&g, 0, sizeof(g));
+	g.loaded = true;
+	unlink(PSN_PATH);
+}
+
+/* Sony's own words for a refusal, when the answer has some. */
+static void refusal(const char* what, long status, const char* body)
+{
+	static json_document doc;
+	const json_node* text = NULL;
+	if (body && json_parse(&doc, body, strlen(body)) && doc.nodes[0].type == JSON_OBJECT) {
+		text = json_member(&doc, &doc.nodes[0], "error_description");
+		const json_node* inner = json_member(&doc, &doc.nodes[0], "error");
+		if (!text && inner && inner->type == JSON_OBJECT) text = json_member(&doc, inner, "message");
+		if (!text && inner && inner->type == JSON_STRING) text = inner;
+	}
+	if (text && text->type == JSON_STRING) snprintf(g.error, sizeof(g.error), "%s: HTTP %ld, %.*s", what, status, (int)(text->length > 120 ? 120 : text->length), text->text);
+	else snprintf(g.error, sizeof(g.error), "%s: HTTP %ld", what, status);
+	for (char* c = g.error; *c; c++)
+		if (*c == '"' || *c == '\\' || (unsigned char)*c < 32) *c = ' ';
+}
+
+static bool take_tokens(const psn_request* r, const char* what)
+{
+	static psn_request copy; /* kept out of the caller's way: the answer buffer below is shared */
+	static char body[16 * 1024];
+	static psn_tokens fresh;
+	answer a = { body, sizeof(body), 0, "" };
+	char why[120] = "";
+	copy = *r;
+	const long status = send_request(&copy, &a, why, sizeof(why));
+	if (status == 0) {
+		snprintf(g.error, sizeof(g.error), "%s: %s", what, why);
+		return false;
+	}
+	if (status != 200 || !psn_tokens_from_json(body, a.len, &fresh)) {
+		refusal(what, status, body);
+		return false;
+	}
+	const long long now = (long long)time(NULL);
+	g.tokens = fresh;
+	g.access_until = now + fresh.access_for;
+	g.refresh_until = now + fresh.refresh_for;
+	g.error[0] = 0;
+	save();
+	return true;
+}
+
+bool psn_sign_in(char* error, size_t cap)
+{
+	static psn_request r;
+	load();
+	bool fine = false;
+	if (!psn_request_code(&r, g.npsso)) {
+		snprintf(g.error, sizeof(g.error), "no NPSSO yet");
+	} else {
+		answer a = { NULL, 0, 0, "" };
+		char why[120] = "", code[256];
+		const long status = send_request(&r, &a, why, sizeof(why));
+		if (status == 0) snprintf(g.error, sizeof(g.error), "asking for a code: %s", why);
+		else if (!psn_code_from_redirect(a.location, code, sizeof(code)))
+			/* Sony answers a spent or wrong NPSSO with a redirect to its sign-in page, without a code. */
+			snprintf(g.error, sizeof(g.error), "asking for a code: HTTP %ld without a code; the NPSSO is wrong or has run out", status);
+		else fine = psn_request_tokens(&r, code) && take_tokens(&r, "asking for tokens");
+	}
+	if (!fine) snprintf(error, cap, "%s", g.error);
+	return fine;
+}
+
+/* A valid access token: the one at hand, a new one for the refresh token, or a new sign-in. */
+static bool signed_in(void)
+{
+	static psn_request r;
+	char why[200];
+	load();
+	const long long now = (long long)time(NULL);
+	if (g.tokens.access[0] && g.access_until > now + 60) return true;
+	if (g.tokens.refresh[0] && g.refresh_until > now + 60 && psn_request_refresh(&r, g.tokens.refresh) && take_tokens(&r, "renewing the token"))
+		return true;
+	return g.npsso[0] && psn_sign_in(why, sizeof(why));
+}
+
+void psn_status(Buf* b)
+{
+	load();
+	const long long now = (long long)time(NULL);
+	const bool access = g.tokens.access[0] && g.access_until > now, refresh = g.tokens.refresh[0] && g.refresh_until > now;
+	buf_addf(b, "{\"npsso_set\":%s,\"signed_in\":%s,\"access_seconds\":%lld,\"refresh_days\":%lld,\"error\":\"%s\"}",
+	         g.npsso[0] ? "true" : "false", access || refresh ? "true" : "false", access ? g.access_until - now : 0,
+	         refresh ? (g.refresh_until - now) / 86400 : 0, g.error);
+}
+
+/* A data request's answer into body; false with g.error set. */
+static bool fetch(const char* path, char* body, size_t cap)
+{
+	static psn_request r;
+	answer a = { body, cap, 0, "" };
+	char why[120] = "";
+	if (!signed_in()) return false;
+	if (!psn_request_data(&r, path, g.tokens.access)) {
+		snprintf(g.error, sizeof(g.error), "the request does not fit");
+		return false;
+	}
+	const long status = send_request(&r, &a, why, sizeof(why));
+	if (status == 200) return true;
+	if (status == 0) snprintf(g.error, sizeof(g.error), "%s: %s", path, why);
+	else refusal(path, status, body);
+	return false;
+}
+
+void psn_overview(Buf* b)
+{
+	static char body[32 * 1024];
+	if (!fetch("/trophy/v1/users/me/trophySummary", body, sizeof(body))) {
+		buf_addf(b, "{\"ok\":false,\"error\":\"%s\"}", g.error);
+		return;
+	}
+	const char* earned = strstr(body, "\"earnedTrophies\"");
+	buf_addf(b, "{\"ok\":true,\"level\":%lld,\"progress\":%lld,\"platinum\":%lld,\"gold\":%lld,\"silver\":%lld,\"bronze\":%lld",
+	         psn_number(body, "trophyLevel", -1), psn_number(body, "progress", -1), psn_number(earned, "platinum", -1),
+	         psn_number(earned, "gold", -1), psn_number(earned, "silver", -1), psn_number(earned, "bronze", -1));
+	/* One entry each is enough: the answers say how many there are in all. */
+	if (fetch("/trophy/v1/users/me/trophyTitles?limit=1", body, sizeof(body)))
+		buf_addf(b, ",\"trophy_sets\":%lld", psn_number(body, "totalItemCount", -1));
+	if (fetch("/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&limit=1&offset=0", body, sizeof(body)))
+		buf_addf(b, ",\"played_games\":%lld", psn_number(body, "totalItemCount", -1));
+	buf_addf(b, ",\"error\":\"%s\"}", g.error);
 }

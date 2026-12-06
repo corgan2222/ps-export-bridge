@@ -1,3 +1,13 @@
+## ps5-ha 0.32.0
+
+- Experimental: the PlayStation Network account from the console. A box on the web page leads through four steps:
+  test whether Sony's servers are reachable, enter the NPSSO, sign in, read the account (trophy level, counts,
+  number of trophy sets and played games). Nothing goes to Home Assistant yet.
+- ps5-ha resolves Sony's names itself (DNS over HTTPS), because consoles often block them; certificates are checked.
+- The requests are built from the account's tokens alone (`src/psn_proto.c`); a test keeps the console's model,
+  firmware, id and addresses and the payload's name out of them. The NPSSO is kept in `/data/ps5-ha/psn.json`
+  (mode 0600) and is never sent back to the page.
+
 ## ps5-ha 0.31.0
 
 - Experimental: `GET /api/psn/reach` on the web port asks three HTTPS addresses once (Sony's sign-in server, the
