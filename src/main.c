@@ -241,7 +241,12 @@ static bool same_site(const char* head)
 #define PLAYTIME_PATH CONFIG_DIRECTORY "/playtime.txt"
 #define PLAYTIME_TICK_S 5
 
+#define PLAYTOTALS_PATH CONFIG_DIRECTORY "/playtotals.txt"
+#define SL2_LOG_PATH "/system_data/priv/system_logger2/nobackup/database/sl2_log.db"
+
 static playtime g_playtime;
+static playtotals g_totals;      /* all-time per title, under g_playtime_lock */
+static long long g_run_start;    /* the running game's process start (unix), under g_playtime_lock */
 static pthread_mutex_t g_playtime_lock = PTHREAD_MUTEX_INITIALIZER;
 
 /* Today on the console's clock, YYYY-MM-DD. */
@@ -256,13 +261,18 @@ static void today(char* out, size_t cap)
 /* Adds the play time of the game r says runs; null while none runs. */
 static void fill_playtime(readings* r)
 {
-	r->play_run.have = r->play_today.have = false;
+	r->play_run.have = r->play_today.have = r->play_total.have = false;
 	if (!r->game_running || !r->game_id[0]) return;
 	pthread_mutex_lock(&g_playtime_lock);
 	if (strcmp(g_playtime.game_id, r->game_id) == 0) {
 		r->play_run.have = r->play_today.have = true;
 		r->play_run.value = g_playtime.run_s;
 		r->play_today.value = playtime_today(&g_playtime, r->game_id);
+		for (int i = 0; i < g_totals.count; i++)
+			if (strcmp(g_totals.t[i].id, r->game_id) == 0) {
+				r->play_total.have = true;
+				r->play_total.value = g_totals.t[i].s;
+			}
 	}
 	pthread_mutex_unlock(&g_playtime_lock);
 }
@@ -275,6 +285,20 @@ static void* count_playtime(void* unused)
 	pthread_mutex_lock(&g_playtime_lock);
 	playtime_init(&g_playtime);
 	playtime_load(&g_playtime, PLAYTIME_PATH, day);
+	pthread_mutex_unlock(&g_playtime_lock);
+	/* The first start takes the sessions the console still has in its log; from then on this payload counts. */
+	static playtotals loaded;
+	if (!playtotals_load(&loaded, PLAYTOTALS_PATH)) {
+		uint32_t user = 0;
+		if (launch_foreground_user(&user) == 0 && user != 0 && user != 0xffffffffu) {
+			int n = playtotals_seed(&loaded, SL2_LOG_PATH, user);
+			printf("[ps5-ha] play time: %d games from the console's log\n", n);
+			mkdir(CONFIG_DIRECTORY, 0755);
+			if (n >= 0) playtotals_save(&loaded, PLAYTOTALS_PATH);
+		}
+	}
+	pthread_mutex_lock(&g_playtime_lock);
+	g_totals = loaded;
 	pthread_mutex_unlock(&g_playtime_lock);
 	struct timespec last;
 	clock_gettime(CLOCK_MONOTONIC, &last);
@@ -296,12 +320,15 @@ static void* count_playtime(void* unused)
 			long long started = procs_started("eboot.bin");
 			long long ago = started > 0 ? (long long)time(NULL) - started : -1;
 			if (ago > 0 && ago < 7 * 24 * 3600) playtime_resume(&g_playtime, (double)ago);
+			g_run_start = started > 0 ? started : (long long)time(NULL) - (long long)g_playtime.run_s;
 		}
+		if (g_playtime.game_id[0]) playtotals_run(&g_totals, g_playtime.game_id, g_run_start, g_playtime.run_s, (long long)time(NULL));
 		/* Saved once a minute while a game runs, and when it changes. */
 		since_save += PLAYTIME_TICK_S;
 		if (changed || (g_playtime.game_id[0] && since_save >= 60)) {
 			mkdir(CONFIG_DIRECTORY, 0755);
 			playtime_save(&g_playtime, PLAYTIME_PATH);
+			playtotals_save(&g_totals, PLAYTOTALS_PATH);
 			since_save = 0;
 		}
 		pthread_mutex_unlock(&g_playtime_lock);
@@ -312,6 +339,7 @@ static void* count_playtime(void* unused)
 static bool game_trophies(const char* title_id, trophy_game* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
+static void playtime_json(Buf* b);
 
 static void web_state(char* out, size_t cap)
 {
@@ -530,6 +558,13 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			out->data = (const char*)jpeg;
 			out->length = size;
 		}
+		return;
+	}
+	if (strcmp(path, "/api/playtime") == 0 && strcmp(method, "GET") == 0) {
+		/* Every title's all-time play time, most played first. */
+		Buf b;
+		buf_init(&b, scratch, cap);
+		playtime_json(&b);
 		return;
 	}
 	if (strcmp(path, "/api/trophy-games") == 0 && strcmp(method, "GET") == 0) {
@@ -1247,6 +1282,61 @@ static void build_trophy_metrics(const trophy_game* games, int count)
 	snprintf(g_trophy_metrics, sizeof(g_trophy_metrics), "%s", text);
 }
 
+/* All-time play time per title, most played first, named as ShadowMountPlus lists the game (else the ID).
+   Static storage: only the web thread calls it. */
+typedef struct {
+	playtotal t;
+	char name[96];
+} played_game;
+
+static int by_seconds(const void* a, const void* b)
+{
+	const played_game *x = a, *y = b;
+	return x->t.s < y->t.s ? 1 : x->t.s > y->t.s ? -1 : strcmp(x->t.id, y->t.id);
+}
+
+static int played_games(played_game* out)
+{
+	static playtotals copy;
+	static game_entry games[GAMES_MAX];
+	static int n = 0;
+	static time_t read_at = 0;
+	pthread_mutex_lock(&g_playtime_lock);
+	copy = g_totals;
+	pthread_mutex_unlock(&g_playtime_lock);
+	/* The web page asks for /metrics every few seconds: the names come from ShadowMountPlus once a minute. */
+	if (copy.count && time(NULL) - read_at >= 60) {
+		int got = sources_read_games(games, GAMES_MAX);
+		n = got > 0 ? got : 0;
+		read_at = time(NULL);
+	}
+	for (int i = 0; i < copy.count; i++) {
+		out[i].t = copy.t[i];
+		snprintf(out[i].name, sizeof(out[i].name), "%s", copy.t[i].id);
+		for (int k = 0; k < n; k++)
+			if (strcmp(games[k].title_id, copy.t[i].id) == 0) snprintf(out[i].name, sizeof(out[i].name), "%s", games[k].name);
+	}
+	qsort(out, (size_t)copy.count, sizeof(*out), by_seconds);
+	return copy.count;
+}
+
+static void prom_label(Buf* b, const char* text);
+
+static void playtime_json(Buf* b)
+{
+	static played_game list[PLAYTOTAL_TITLES];
+	int n = played_games(list);
+	buf_addf(b, "{\"games\":[");
+	for (int i = 0; i < n; i++) {
+		buf_addf(b, "%s{\"id\":\"", i ? "," : "");
+		prom_label(b, list[i].t.id);
+		buf_addf(b, "\",\"name\":\"");
+		prom_label(b, list[i].name);
+		buf_addf(b, "\",\"seconds\":%.0f,\"sessions\":%d,\"last\":%lld}", list[i].t.s, list[i].t.sessions, list[i].t.last);
+	}
+	buf_addf(b, "]}");
+}
+
 /* The trophy text (read again when it is old) and today's play time per title, appended to out. */
 static void append_ps5ha_metrics(Buf* out)
 {
@@ -1262,6 +1352,27 @@ static void append_ps5ha_metrics(Buf* out)
 	              "# TYPE ps5_play_run_seconds gauge\n");
 	buf_addf(out, "ps5_play_run_seconds{title_id=\"%s\"} %.0f\n", g_playtime.game_id, g_playtime.game_id[0] ? g_playtime.run_s : 0.0);
 	pthread_mutex_unlock(&g_playtime_lock);
+	static played_game list[PLAYTOTAL_TITLES];
+	int n = played_games(list);
+	static const struct {
+		const char *name, *help, *type;
+	} FAMILIES[] = {
+		{ "ps5_play_total_seconds", "How long a title ran in all (the console's log of about two months, then ps5-ha).", "counter" },
+		{ "ps5_play_sessions_total", "How often a title was started.", "counter" },
+		{ "ps5_play_last_timestamp_seconds", "When a title last ran.", "gauge" },
+	};
+	for (size_t f = 0; f < sizeof(FAMILIES) / sizeof(FAMILIES[0]); f++) {
+		buf_addf(out, "# HELP %s %s\n# TYPE %s %s\n", FAMILIES[f].name, FAMILIES[f].help, FAMILIES[f].name, FAMILIES[f].type);
+		for (int i = 0; i < n; i++) {
+			buf_addf(out, "%s{title_id=\"", FAMILIES[f].name);
+			prom_label(out, list[i].t.id);
+			buf_addf(out, "\",game=\"");
+			prom_label(out, list[i].name);
+			if (f == 0) buf_addf(out, "\"} %.0f\n", list[i].t.s);
+			else if (f == 1) buf_addf(out, "\"} %d\n", list[i].t.sessions);
+			else buf_addf(out, "\"} %lld\n", list[i].t.last);
+		}
+	}
 }
 
 /* The list as JSON: every game (full, for the web page, with "recent" and "chosen") or the games Home Assistant

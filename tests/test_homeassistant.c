@@ -1022,6 +1022,47 @@ static void test_playtime(void)
 	ok("playtime: a run that began before the payload", p.run_s == 1800 && playtime_today(&p, "PPSA00003") == 1800);
 	playtime_resume(&p, 60);
 	ok("playtime: an earlier start never shortens it", p.run_s == 1800);
+
+	static playtotals t, again;
+	memset(&t, 0, sizeof(t));
+	playtotals_run(&t, "PPSA00001", 1000, 60, 1060);
+	playtotals_run(&t, "PPSA00001", 1000, 120, 1120);
+	ok("playtotals: one run counts what is new", t.count == 1 && t.t[0].s == 120 && t.t[0].sessions == 1 && t.t[0].last == 1120);
+	playtotals_run(&t, "PPSA00001", 1000, 90, 1130); /* the payload restarted and counts the same run again from less */
+	playtotals_run(&t, "PPSA00001", 1000, 180, 1180);
+	ok("playtotals: a payload restart neither counts twice nor adds a session", t.t[0].s == 180 && t.t[0].sessions == 1);
+	playtotals_run(&t, "PPSA00001", 5000, 30, 5030);
+	ok("playtotals: a new process is a new session", t.t[0].s == 210 && t.t[0].sessions == 2);
+	playtotals_add(&t, "PPSA00002", 3600, 4, 900);
+	ok("playtotals: sessions from the log", t.count == 2 && t.t[1].s == 3600 && t.t[1].sessions == 4);
+	ok("playtotals: saved", playtotals_save(&t, "build/config/playtotals.txt"));
+	ok("playtotals: loaded", playtotals_load(&again, "build/config/playtotals.txt") && again.count == 2 &&
+	                             again.t[0].s == 210 && again.t[0].run_start == 5000 && again.t[0].run_counted == 30);
+	remove("build/config/playtotals.txt");
+	ok("playtotals: a missing file says so", !playtotals_load(&again, "build/config/playtotals.txt") && again.count == 0);
+
+	/* The console's log: a game and a system dialog of this user, a game of another user. */
+	sqlite3* db = NULL;
+	remove("build/config/sl2_log.db");
+	sqlite3_open("build/config/sl2_log.db", &db);
+	sqlite3_exec(db,
+	             "CREATE TABLE tbl_log (event_id TEXT, created_date TEXT, log TEXT, user_id0 INTEGER);"
+	             "INSERT INTO tbl_log VALUES ('ApplicationSessionEnd', '2026-12-06T02:10:47.89Z',"
+	             " '{\"appTitleId\":\"PPSA00009\",\"appCategoryType\":\"ps5_native_game\",\"totalFgTime\":2150}', 7),"
+	             " ('ApplicationSessionEnd', '2026-12-05T02:10:47.89Z',"
+	             " '{\"appTitleId\":\"PPSA00009\",\"appCategoryType\":\"ps5_native_game\",\"totalFgTime\":50}', 7),"
+	             " ('ApplicationSessionEnd', '2026-12-06T02:10:58.12Z',"
+	             " '{\"appTitleId\":\"NPXS40093\",\"appCategoryType\":\"ps5_common_dialog\",\"totalFgTime\":9}', 7),"
+	             " ('ApplicationSessionEnd', '2026-12-06T02:10:58.12Z',"
+	             " '{\"appTitleId\":\"PPSA00008\",\"appCategoryType\":\"ps5_native_game\",\"totalFgTime\":99}', 8),"
+	             " ('ApplicationSessionStart', '2026-12-06T02:00:00.00Z', '{\"appTitleId\":\"PPSA00009\"}', 7);",
+	             NULL, NULL, NULL);
+	sqlite3_close(db);
+	memset(&t, 0, sizeof(t));
+	ok("playtotals: the log gives this user's games", playtotals_seed(&t, "build/config/sl2_log.db", 7) == 1 && t.count == 1 &&
+	                                                      t.t[0].s == 2200 && t.t[0].sessions == 2 && t.t[0].last == 1796523047);
+	remove("build/config/sl2_log.db");
+	ok("playtotals: no log, -1", playtotals_seed(&t, "build/config/missing.db", 7) == -1);
 }
 
 /* ------------------------------------------------------------------- art */

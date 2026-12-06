@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../third_party/sqlite/sqlite3.h"
+
 void playtime_init(playtime* p)
 {
 	memset(p, 0, sizeof(*p));
@@ -94,4 +96,105 @@ void playtime_load(playtime* p, const char* path, const char* day)
 			}
 	}
 	fclose(f);
+}
+
+static playtotal* total_of(playtotals* t, const char* id)
+{
+	for (int i = 0; i < t->count; i++)
+		if (strcmp(t->t[i].id, id) == 0) return &t->t[i];
+	if (t->count >= PLAYTOTAL_TITLES) return NULL;
+	playtotal* e = &t->t[t->count++];
+	memset(e, 0, sizeof(*e));
+	snprintf(e->id, sizeof(e->id), "%s", id);
+	return e;
+}
+
+void playtotals_run(playtotals* t, const char* id, long long run_start, double run_s, long long now)
+{
+	if (!id[0] || run_s < 0) return;
+	playtotal* e = total_of(t, id);
+	if (!e) return;
+	if (e->run_start != run_start) {
+		e->run_start = run_start;
+		e->run_counted = 0;
+		e->sessions++;
+	}
+	if (run_s > e->run_counted) {
+		e->s += run_s - e->run_counted;
+		e->run_counted = run_s;
+	}
+	e->last = now;
+}
+
+void playtotals_add(playtotals* t, const char* id, double s, int sessions, long long last)
+{
+	playtotal* e = id[0] && s >= 0 ? total_of(t, id) : NULL;
+	if (!e) return;
+	e->s += s;
+	e->sessions += sessions;
+	if (last > e->last) e->last = last;
+}
+
+bool playtotals_save(const playtotals* t, const char* path)
+{
+	char temporary[256];
+	snprintf(temporary, sizeof(temporary), "%s.new", path);
+	FILE* f = fopen(temporary, "w");
+	if (!f) return false;
+	for (int i = 0; i < t->count; i++) {
+		const playtotal* e = &t->t[i];
+		fprintf(f, "%s %.0f %d %lld %lld %.0f\n", e->id, e->s, e->sessions, e->last, e->run_start, e->run_counted);
+	}
+	if (fclose(f) != 0 || rename(temporary, path) != 0) {
+		remove(temporary);
+		return false;
+	}
+	return true;
+}
+
+/* The console's system logger keeps an ApplicationSessionEnd event per finished run, with the seconds in the
+ * foreground (totalFgTime), for about the last two months (observed 2026-12-06 on firmware 12.20). */
+#define SL2_QUERY                                                                                                     \
+	"SELECT json_extract(log, '$.appTitleId'), sum(json_extract(log, '$.totalFgTime')), count(*), "                \
+	"max(strftime('%s', created_date)) FROM tbl_log WHERE event_id = 'ApplicationSessionEnd' AND user_id0 = ?1 "   \
+	"AND json_valid(log) AND json_extract(log, '$.appCategoryType') LIKE '%game' GROUP BY 1"
+
+int playtotals_seed(playtotals* t, const char* sl2_path, unsigned user)
+{
+	char uri[300];
+	snprintf(uri, sizeof(uri), "file:%s?immutable=1", sl2_path);
+	sqlite3* db = NULL;
+	sqlite3_stmt* q = NULL;
+	int n = -1;
+	if (sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, NULL) == SQLITE_OK &&
+	    sqlite3_prepare_v2(db, SL2_QUERY, -1, &q, NULL) == SQLITE_OK) {
+		sqlite3_bind_int64(q, 1, (long long)user);
+		n = 0;
+		while (sqlite3_step(q) == SQLITE_ROW) {
+			const char* id = (const char*)sqlite3_column_text(q, 0);
+			if (!id) continue;
+			playtotals_add(t, id, sqlite3_column_double(q, 1), sqlite3_column_int(q, 2), sqlite3_column_int64(q, 3));
+			n++;
+		}
+	}
+	sqlite3_finalize(q);
+	sqlite3_close(db);
+	return n;
+}
+
+bool playtotals_load(playtotals* t, const char* path)
+{
+	memset(t, 0, sizeof(*t));
+	FILE* f = fopen(path, "r");
+	if (!f) return false;
+	char line[160];
+	while (t->count < PLAYTOTAL_TITLES && fgets(line, sizeof(line), f)) {
+		playtotal e;
+		memset(&e, 0, sizeof(e));
+		if (sscanf(line, "%15s %lf %d %lld %lld %lf", e.id, &e.s, &e.sessions, &e.last, &e.run_start, &e.run_counted) == 6 &&
+		    e.s >= 0)
+			t->t[t->count++] = e;
+	}
+	fclose(f);
+	return true;
 }
