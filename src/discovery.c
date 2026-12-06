@@ -36,6 +36,8 @@ static const entity ENTITIES[] = {
 	/* The running game's trophy progress (trophies.c), on ps5/<id>/game_trophies. */
 	{ "sensor", "trophy_progress", "Trophy progress",
 	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:trophy-outline\"," VALUE("progress"), false, false },
+	/* The chosen trophy games (main.c), each with its own image entity: the count, the list as attributes. */
+	{ "sensor", "trophy_games", "Trophy games", "\"icon\":\"mdi:trophy-variant\"," VALUE("games | count"), false, true },
 	{ "sensor", "last_trophy", "Last trophy", "\"icon\":\"mdi:trophy-award\"," VALUE("trophy"), false, true },
 	{ "image", "trophy_icon", "Last trophy icon", "\"content_type\":\"image/jpeg\"", false, true },
 	{ "sensor", "power", "Power",
@@ -144,7 +146,10 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"%s.ps5_%s\",", e->name, id, e->object,
 	         e->component, e->object);
 	const bool image = strcmp(e->component, "image") == 0;
-	const char* own = strcmp(e->object, "last_trophy") == 0 ? "last_trophy" : strcmp(e->object, "trophy_progress") == 0 ? "game_trophies" : NULL;
+	const char* own = strcmp(e->object, "last_trophy") == 0      ? "last_trophy"
+	                  : strcmp(e->object, "trophy_progress") == 0 ? "game_trophies"
+	                  : strcmp(e->object, "trophy_games") == 0    ? "trophy_games"
+	                                                              : NULL;
 	if (own)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/%s\",\"json_attributes_topic\":\"ps5/%s/%s\",", id, own, id, own);
 	else if (strcmp(e->component, "sensor") == 0 || strcmp(e->component, "binary_sensor") == 0)
@@ -155,8 +160,6 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 		buf_addf(b, "\"image_topic\":\"ps5/%s/%s\",", id, e->object);
 	else
 		buf_addf(b, "\"command_topic\":\"ps5/%s/command/%s\",", id, e->object);
-	/* The game art carries the trophy games of the last months as attributes (main.c). */
-	if (strcmp(e->object, "game_art") == 0) buf_addf(b, "\"json_attributes_topic\":\"ps5/%s/trophy_games\",", id);
 	if (e->keeps_value) {
 		buf_addf(b, "%s,", e->members);
 	} else {
@@ -302,6 +305,14 @@ void discovery_game_trophies(const char* set, const trophy_summary* t, Buf* b)
 	buf_addf(b, "}");
 }
 
+/* NPWR46385_00 -> npwr46385_00, for object and entity ids. */
+static void lower_set(const char* set, char* out, size_t cap)
+{
+	size_t j = 0;
+	for (; set[j] && j + 1 < cap; j++) out[j] = set[j] >= 'A' && set[j] <= 'Z' ? (char)(set[j] + 32) : set[j];
+	out[j] = 0;
+}
+
 static void add_utc(Buf* b, const char* key, long long unix)
 {
 	time_t seconds = (time_t)unix;
@@ -323,15 +334,83 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 		add_text(b, g->last_trophy, false);
 		buf_addf(b, "\"");
 	}
+	char lower[16];
+	lower_set(g->set, lower, sizeof(lower));
+	buf_addf(b, ",\"set\":\"%s\",\"entity\":\"image.ps5_trophies_%s\"", g->set, lower);
 	if (full) {
 		static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
-		buf_addf(b, ",\"set\":\"");
-		add_text(b, g->set, false);
-		buf_addf(b, "\"");
 		for (int k = 1; k <= 4; k++)
 			buf_addf(b, ",\"earned_%s\":%d,\"%s\":%d", GRADES[k], g->s.earned_grade[k], GRADES[k], g->s.grade[k]);
 		add_utc(b, "changed", g->changed);
 	}
+	buf_addf(b, "}");
+}
+
+/* ---- trophy games and the trophy history: retained images that stay when the console is off ---- */
+
+
+void discovery_trophy_game_topics(const char* set, const char* id, char* config_topic, size_t config_cap, char* base,
+                                  size_t base_cap)
+{
+	char lower[16];
+	lower_set(set, lower, sizeof(lower));
+	snprintf(config_topic, config_cap, DISCOVERY_PREFIX "/image/ps5_%s/trophies_%s/config", id, lower);
+	snprintf(base, base_cap, "ps5/%s/trophy_game/%s", id, set);
+}
+
+/* An image entity without availability: Home Assistant keeps showing it while the console is off. */
+static void add_image_entity(Buf* b, const char* name, const char* unique, const char* base, const char* id,
+                             const readings* r, const char* version)
+{
+	buf_addf(b, "{\"name\":\"");
+	add_text(b, name, false);
+	buf_addf(b, "\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"image.ps5_%s\",\"image_topic\":\"%s/icon\","
+	            "\"json_attributes_topic\":\"%s\",\"content_type\":\"image/jpeg\",",
+	         id, unique, unique, base, base);
+	add_device(b, id, r, version);
+}
+
+bool discovery_trophy_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version,
+                                  char* topic, size_t topic_cap, Buf* b)
+{
+	char base[96], lower[16], unique[32], name[128];
+	discovery_trophy_game_topics(g->set, id, topic, topic_cap, base, sizeof(base));
+	lower_set(g->set, lower, sizeof(lower));
+	snprintf(unique, sizeof(unique), "trophies_%s", lower);
+	snprintf(name, sizeof(name), "Trophies %s", g->name);
+	add_image_entity(b, name, unique, base, id, r, version);
+	return !b->truncated;
+}
+
+bool discovery_history_entity(int slot, const char* id, const readings* r, const char* version, char* topic,
+                              size_t topic_cap, Buf* b)
+{
+	char base[64], unique[32], name[32];
+	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/image/ps5_%s/trophy_history_%d/config", id, slot);
+	snprintf(base, sizeof(base), "ps5/%s/trophy_history/%d", id, slot);
+	snprintf(unique, sizeof(unique), "trophy_history_%d", slot);
+	snprintf(name, sizeof(name), "Trophy history %d", slot);
+	add_image_entity(b, name, unique, base, id, r, version);
+	return !b->truncated;
+}
+
+void discovery_history_item(const trophy_history_item* h, Buf* b)
+{
+	if (!h) {
+		buf_addf(b, "{\"trophy\":null}");
+		return;
+	}
+	static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
+	char lower[16];
+	lower_set(h->set, lower, sizeof(lower));
+	buf_addf(b, "{\"trophy\":\"");
+	add_text(b, h->name, false);
+	buf_addf(b, "\",\"description\":\"");
+	add_text(b, h->detail, false);
+	buf_addf(b, "\",\"grade\":\"%s\",\"game\":\"", h->grade >= 1 && h->grade <= 4 ? GRADES[h->grade] : "");
+	add_text(b, h->game, false);
+	buf_addf(b, "\",\"trophy_set\":\"%s\",\"trophy_id\":%d,\"game_entity\":\"image.ps5_trophies_%s\"", h->set, h->id, lower);
+	add_utc(b, "earned", h->when);
 	buf_addf(b, "}");
 }
 

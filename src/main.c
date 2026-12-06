@@ -310,14 +310,14 @@ static void* count_playtime(void* unused)
 }
 
 static bool game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out);
-static void trophy_games_json(bool full, bool stale, Buf* b);
+static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b);
 
 static void web_state(char* out, size_t cap)
 {
 	readings r;
 	sources_read(&r);
 	fill_playtime(&r);
-	char conf[512];
+	char conf[2048];
 	Buf b;
 	buf_init(&b, out, cap);
 	pthread_mutex_lock(&g_lock);
@@ -518,7 +518,11 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		/* Every game with trophy progress, newest change first; "recent" marks those Home Assistant gets. */
 		Buf b;
 		buf_init(&b, scratch, cap);
-		trophy_games_json(true, false, &b);
+		pthread_mutex_lock(&g_lock);
+		char chosen[sizeof(g_config.trophy_games)];
+		snprintf(chosen, sizeof(chosen), "%s", g_config.trophy_games);
+		pthread_mutex_unlock(&g_lock);
+		trophy_games_json(true, false, chosen, &b);
 		return;
 	}
 	if (strncmp(path, "/api/game-trophies/", 19) == 0 && strcmp(method, "GET") == 0) {
@@ -1004,7 +1008,7 @@ static void trophy_game_names(trophy_game* g)
 		char* json = (char*)ucp_read(g->set, LANGUAGES[i], &len, NULL);
 		if (!json) continue;
 		bool named = trophies_meta_title(json, len, g->name, sizeof(g->name));
-		if (g->s.last_id >= 0) trophies_meta_trophy(json, len, g->s.last_id, g->last_trophy, sizeof(g->last_trophy));
+		if (g->s.last_id >= 0) trophies_meta_trophy(json, len, g->s.last_id, g->last_trophy, sizeof(g->last_trophy), NULL, 0);
 		free(json);
 		if (named) return;
 	}
@@ -1039,6 +1043,7 @@ static void read_trophy_games(void)
 			trophy_game g;
 			memset(&g, 0, sizeof(g));
 			snprintf(g.set, sizeof(g.set), "%s", e->d_name);
+			snprintf(g.file, sizeof(g.file), "%s", path);
 			g.changed = (long long)st.st_mtime;
 			static unsigned char data[1 << 20];
 			FILE* f = fopen(path, "rb");
@@ -1059,43 +1064,243 @@ static void read_trophy_games(void)
 	pthread_mutex_unlock(&g_tgames_lock);
 }
 
-/* The list as JSON: every game (full, for the web page) or those changed in the last six months (for Home
-   Assistant). Reads the files again when the list is older than TROPHY_GAMES_FRESH_S or stale is set. */
-static void trophy_games_json(bool full, bool stale, Buf* b)
+/* Whether a set is in the config's comma-separated list of chosen trophy games. */
+static bool chosen_set(const char* list, const char* set)
+{
+	size_t n = strlen(set);
+	for (const char* p = list; p && *p;) {
+		const char* comma = strchr(p, ',');
+		size_t len = comma ? (size_t)(comma - p) : strlen(p);
+		if (len == n && strncmp(p, set, n) == 0) return true;
+		p = comma ? comma + 1 : NULL;
+	}
+	return false;
+}
+
+static void refresh_trophy_games(bool stale)
 {
 	static pthread_mutex_t reading = PTHREAD_MUTEX_INITIALIZER;
 	pthread_mutex_lock(&reading);
 	if (stale || !g_tgames_at || now_ms() / 1000 - g_tgames_at > TROPHY_GAMES_FRESH_S) read_trophy_games();
 	pthread_mutex_unlock(&reading);
+}
+
+/* The list as JSON: every game (full, for the web page, with "recent" and "chosen") or the games Home Assistant
+   gets: changed in the last six months, or chosen on the web page (config trophy_games). */
+static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b)
+{
+	refresh_trophy_games(stale);
 	const long long since = (long long)time(NULL) - TROPHY_RECENT_S;
 	buf_addf(b, "{\"games\":[");
 	pthread_mutex_lock(&g_tgames_lock);
 	int n = 0;
 	for (int i = 0; i < g_tgames_count; i++) {
-		const bool recent = g_tgames[i].changed >= since;
-		if (!full && !recent) continue;
+		const bool recent = g_tgames[i].changed >= since, picked = chosen_set(chosen, g_tgames[i].set);
+		if (!full && !recent && !picked) continue;
 		if (n++) buf_addf(b, ",");
 		discovery_trophy_game(&g_tgames[i], full, b);
 		if (full) {
-			if (!b->truncated) buf_rewind(b, buf_mark(b) - 1); /* reopen the object for the flag */
-			buf_addf(b, ",\"recent\":%s}", recent ? "true" : "false");
+			if (!b->truncated) buf_rewind(b, buf_mark(b) - 1); /* reopen the object for the flags */
+			buf_addf(b, ",\"recent\":%s,\"chosen\":%s}", recent ? "true" : "false", picked ? "true" : "false");
 		}
 	}
 	pthread_mutex_unlock(&g_tgames_lock);
 	buf_addf(b, "]}");
 }
 
-/* ps5/<id>/trophy_games, the attributes of the game art, when it changed. */
-static int publish_trophy_games(mqtt* m, bool force)
+/* A copy of the games Home Assistant gets, newest change first; the count. */
+static int selected_trophy_games(const char* chosen, trophy_game* out, int cap)
+{
+	const long long since = (long long)time(NULL) - TROPHY_RECENT_S;
+	int n = 0;
+	pthread_mutex_lock(&g_tgames_lock);
+	for (int i = 0; i < g_tgames_count && n < cap; i++)
+		if (g_tgames[i].changed >= since || chosen_set(chosen, g_tgames[i].set)) out[n++] = g_tgames[i];
+	pthread_mutex_unlock(&g_tgames_lock);
+	return n;
+}
+
+static unsigned text_hash(const char* s)
+{
+	unsigned h = 2166136261u;
+	for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
+	return h;
+}
+
+#define TROPHY_ICON_WIDTH 256
+#define PUBLISHED_TROPHY_GAMES CONFIG_DIRECTORY "/trophy_games.txt" /* sets with an image entity, to remove later */
+
+/* ps5/<id>/trophy_games (the sensor's list) and an image entity per chosen game: discovery and icon once per
+   session, the attributes when they changed. Games no longer chosen are removed (empty retained messages). */
+static int publish_trophy_games(mqtt* m, const readings* r, const config* c, bool force)
 {
 	static char storage[32 * 1024], last[32 * 1024];
+	static struct {
+		char set[16];
+		unsigned attributes;
+	} sent[TROPHY_GAMES_MAX];
+	static int sent_count;
+	if (force) sent_count = 0, last[0] = 0;
 	Buf b;
 	buf_init(&b, storage, sizeof(storage));
-	trophy_games_json(false, g_tgames_stale_due, &b);
+	trophy_games_json(false, g_tgames_stale_due, c->trophy_games, &b);
 	g_tgames_stale_due = false;
-	if (b.truncated || (!force && strcmp(storage, last) == 0)) return 0;
-	snprintf(last, sizeof(last), "%s", storage);
-	return publish_text(m, topic("trophy_games"), storage, 1);
+	if (!b.truncated && strcmp(storage, last) != 0) {
+		snprintf(last, sizeof(last), "%s", storage);
+		if (publish_text(m, topic("trophy_games"), storage, 1) != 0) return -1;
+	}
+	static trophy_game games[TROPHY_GAMES_MAX];
+	int n = selected_trophy_games(c->trophy_games, games, TROPHY_GAMES_MAX);
+	char config_topic[192], base[96], t[128];
+	/* Removed: sets in the file of the last time that are not chosen now. */
+	FILE* f = fopen(PUBLISHED_TROPHY_GAMES, "r");
+	char line[32];
+	while (f && fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		bool kept = !line[0];
+		for (int i = 0; i < n && !kept; i++) kept = strcmp(line, games[i].set) == 0;
+		if (kept) continue;
+		discovery_trophy_game_topics(line, g_id, config_topic, sizeof(config_topic), base, sizeof(base));
+		snprintf(t, sizeof(t), "%s/icon", base);
+		if (publish_text(m, config_topic, "", 1) != 0 || publish_text(m, base, "", 1) != 0 || publish_text(m, t, "", 1) != 0) {
+			fclose(f);
+			return -1;
+		}
+	}
+	if (f) fclose(f);
+	mkdir(CONFIG_DIRECTORY, 0755);
+	f = fopen(PUBLISHED_TROPHY_GAMES, "w");
+	for (int i = 0; i < n; i++) {
+		if (f) fprintf(f, "%s\n", games[i].set);
+		int at = -1;
+		for (int k = 0; k < sent_count && at < 0; k++)
+			if (strcmp(sent[k].set, games[i].set) == 0) at = k;
+		char attributes[2048];
+		Buf a;
+		buf_init(&a, attributes, sizeof(attributes));
+		discovery_trophy_game(&games[i], true, &a);
+		const unsigned hash = text_hash(attributes);
+		if (at >= 0 && sent[at].attributes == hash) continue;
+		discovery_trophy_game_topics(games[i].set, g_id, config_topic, sizeof(config_topic), base, sizeof(base));
+		int rc = 0;
+		if (at < 0) {
+			/* New this session: discovery, then the game's icon from its trophy set. */
+			static char entity[2048];
+			Buf e;
+			buf_init(&e, entity, sizeof(entity));
+			if (discovery_trophy_game_entity(&games[i], g_id, r, HA_VERSION, config_topic, sizeof(config_topic), &e))
+				rc |= publish_text(m, config_topic, entity, 1);
+			static unsigned char jpeg[60 * 1024];
+			size_t len = 0, size = 0;
+			unsigned char* png = ucp_read(games[i].set, "icon0*", &len, NULL);
+			if (png) size = art_jpeg_width(png, len, TROPHY_ICON_WIDTH, jpeg, sizeof(jpeg));
+			free(png);
+			if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
+			snprintf(t, sizeof(t), "%s/icon", base);
+			if (size) rc |= mqtt_publish(m, t, jpeg, size, 1);
+			if (sent_count < TROPHY_GAMES_MAX) at = sent_count++, snprintf(sent[at].set, sizeof(sent[at].set), "%s", games[i].set);
+		}
+		if (!a.truncated) rc |= publish_text(m, base, attributes, 1);
+		if (at >= 0) sent[at].attributes = hash;
+		if (rc != 0) {
+			if (f) fclose(f);
+			return -1;
+		}
+	}
+	if (f) fclose(f);
+	return 0;
+}
+
+/* The newest earned trophies of the chosen games, newest first, with names and the game's: the count. */
+static int trophy_history(const config* c, trophy_history_item* out, int cap)
+{
+	static trophy_game games[TROPHY_GAMES_MAX];
+	int n = selected_trophy_games(c->trophy_games, games, TROPHY_GAMES_MAX);
+	int count = 0;
+	static unsigned char data[1 << 20];
+	for (int i = 0; i < n; i++) {
+		FILE* f = fopen(games[i].file, "rb");
+		if (!f) continue;
+		size_t len = fread(data, 1, sizeof(data), f);
+		fclose(f);
+		trophy_earned earned[TROPHY_HISTORY_SLOTS];
+		int got = trophies_earned(data, len, earned, TROPHY_HISTORY_SLOTS);
+		for (int k = 0; k < got; k++) {
+			/* Kept newest first: insert in place, the oldest falls off the end. */
+			int at = count;
+			while (at > 0 && out[at - 1].when < earned[k].when) at--;
+			if (at >= cap) break;
+			if (count < cap) count++;
+			memmove(&out[at + 1], &out[at], sizeof(out[0]) * (size_t)(count - 1 - at));
+			trophy_history_item* h = &out[at];
+			memset(h, 0, sizeof(*h));
+			snprintf(h->set, sizeof(h->set), "%s", games[i].set);
+			snprintf(h->game, sizeof(h->game), "%s", games[i].name);
+			h->id = earned[k].id;
+			h->grade = earned[k].grade;
+			h->when = earned[k].when;
+		}
+	}
+	/* Names last, only for those kept: German first, else English, as for the games. */
+	static const char* const LANGUAGES[] = { "tropmeta_de-DE.json", "tropmeta_en-US.json" };
+	for (int i = 0; i < count; i++) {
+		for (size_t l = 0; l < sizeof(LANGUAGES) / sizeof(LANGUAGES[0]) && !out[i].name[0]; l++) {
+			size_t len = 0;
+			char* json = (char*)ucp_read(out[i].set, LANGUAGES[l], &len, NULL);
+			if (!json) continue;
+			trophies_meta_trophy(json, len, out[i].id, out[i].name, sizeof(out[i].name), out[i].detail, sizeof(out[i].detail));
+			free(json);
+		}
+	}
+	return count;
+}
+
+/* The trophy history's slots: discovery once per session; attributes and icon when the slot's trophy changed. */
+static int publish_trophy_history(mqtt* m, const readings* r, const config* c, bool force)
+{
+	static unsigned shown[TROPHY_HISTORY_SLOTS + 1];
+	static long long seen_at = -1;
+	static unsigned seen_choice;
+	if (!force && seen_at == g_tgames_at && seen_choice == text_hash(c->trophy_games)) return 0;
+	seen_at = g_tgames_at;
+	seen_choice = text_hash(c->trophy_games);
+	static trophy_history_item items[TROPHY_HISTORY_SLOTS];
+	int n = trophy_history(c, items, TROPHY_HISTORY_SLOTS);
+	char t[192];
+	for (int slot = 1; slot <= TROPHY_HISTORY_SLOTS; slot++) {
+		if (force) {
+			static char entity[2048];
+			Buf e;
+			buf_init(&e, entity, sizeof(entity));
+			if (discovery_history_entity(slot, g_id, r, HA_VERSION, t, sizeof(t), &e) && publish_text(m, t, entity, 1) != 0)
+				return -1;
+			shown[slot] = 0;
+		}
+		const trophy_history_item* h = slot <= n ? &items[slot - 1] : NULL;
+		char attributes[1024];
+		Buf a;
+		buf_init(&a, attributes, sizeof(attributes));
+		discovery_history_item(h, &a);
+		const unsigned hash = text_hash(attributes);
+		if (a.truncated || hash == shown[slot]) continue;
+		static unsigned char jpeg[60 * 1024];
+		size_t size = 0;
+		if (h) {
+			char name[32];
+			size_t len = 0;
+			snprintf(name, sizeof(name), "trop%04d.png", h->id);
+			unsigned char* png = ucp_read(h->set, name, &len, NULL);
+			if (png) size = art_jpeg_width(png, len, TROPHY_ICON_WIDTH, jpeg, sizeof(jpeg));
+			free(png);
+		}
+		if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
+		snprintf(t, sizeof(t), "ps5/%s/trophy_history/%d", g_id, slot);
+		if (publish_text(m, t, attributes, 1) != 0) return -1;
+		snprintf(t, sizeof(t), "ps5/%s/trophy_history/%d/icon", g_id, slot);
+		if (size && mqtt_publish(m, t, jpeg, size, 1) != 0) return -1;
+		shown[slot] = hash;
+	}
+	return 0;
 }
 
 /* ps5/<id>/game_trophies for the running game, when it changed. */
@@ -1321,7 +1526,7 @@ static int session(const config* c)
 	if (publish_all_discovery(&m, &r, c) != 0 || publish_text(&m, will, "online", 1) != 0 ||
 	    mqtt_subscribe(&m, topic("command/#")) != 0 || mqtt_subscribe(&m, DISCOVERY_PREFIX "/status") != 0 ||
 	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 || publish_last_trophy(&m) != 0 || publish_game_trophies(&m, &r, true) != 0 ||
-	    publish_trophy_games(&m, true) != 0 ||
+	    publish_trophy_games(&m, &r, c, true) != 0 || publish_trophy_history(&m, &r, c, true) != 0 ||
 	    (c->extended && publish_details(&m, &r) != 0)) {
 		mqtt_close(&m);
 		set_status("disconnected", "the connection dropped");
@@ -1348,7 +1553,9 @@ static int session(const config* c)
 		if (mqtt_poll(&m, 500, on_message, &context) != 0) break;
 		if (g_rediscover) {
 			g_rediscover = 0;
-			if (publish_all_discovery(&m, &r, c) != 0) break;
+			if (publish_all_discovery(&m, &r, c) != 0 || publish_trophy_games(&m, &r, c, true) != 0 ||
+			    publish_trophy_history(&m, &r, c, true) != 0)
+				break;
 		}
 		if (now_ms() >= next_check) {
 			/* A game started or stopped: send at once, not at the end of the slower idle interval. */
@@ -1361,7 +1568,8 @@ static int session(const config* c)
 			sources_read(&r);
 			fill_playtime(&r);
 			if (publish_state(&m, &r) != 0 || reading_events(&m, &r) != 0 || publish_art(&m, &r) != 0 ||
-			    publish_game_trophies(&m, &r, false) != 0 || publish_trophy_games(&m, false) != 0)
+			    publish_game_trophies(&m, &r, false) != 0 || publish_trophy_games(&m, &r, c, false) != 0 ||
+			    publish_trophy_history(&m, &r, c, false) != 0)
 				break;
 			if (c->extended && publish_details(&m, &r) != 0) break;
 			if (load_chain() && publish_chain_discovery(&m, &r) != 0) break;

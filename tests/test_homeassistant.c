@@ -236,7 +236,7 @@ static void test_discovery(void)
 		if (strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/game_art/config") == 0)
 			ok("discovery: the game art image, available with the console",
 			   strstr(storage, "\"image_topic\":\"ps5/aabbccddeeff/game_art\"") && !strstr(storage, "game_art/available") &&
-			       strstr(storage, "\"json_attributes_topic\":\"ps5/aabbccddeeff/trophy_games\"") &&
+			       !strstr(storage, "json_attributes_topic") &&
 			       !strstr(storage, "command_topic"));
 	}
 	{
@@ -857,9 +857,11 @@ static void test_trophies(void)
 	char name[96];
 	ok("trophies: the game's name, escapes decoded", trophies_meta_title(meta, strlen(meta), name, sizeof(name)) &&
 	                                                     strcmp(name, "EA SPORTS\xE2\x84\xA2 \"UFC\" 6") == 0);
-	ok("trophies: a trophy's name by id", trophies_meta_trophy(meta, strlen(meta), 6, name, sizeof(name)) &&
+	char detail[64];
+	ok("trophies: a trophy's name and detail by id", trophies_meta_trophy(meta, strlen(meta), 6, name, sizeof(name), detail, sizeof(detail)) &&
+	                                                 strcmp(detail, "y") == 0 &&
 	                                          strcmp(name, "Willkommen bei UFC 6") == 0);
-	ok("trophies: a missing name", !trophies_meta_trophy(meta, strlen(meta), 7, name, sizeof(name)) &&
+	ok("trophies: a missing name", !trophies_meta_trophy(meta, strlen(meta), 7, name, sizeof(name), NULL, 0) &&
 	                                   !trophies_meta_title("{}", 2, name, sizeof(name)));
 	trophy_game g;
 	memset(&g, 0, sizeof(g));
@@ -871,7 +873,43 @@ static void test_trophies(void)
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, false, &b);
 	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
-	                                                 strstr(text, "\"last_trophy\":\"Hall of Fame\"") && !strstr(text, "\"set\""));
+	                                                 strstr(text, "\"last_trophy\":\"Hall of Fame\"") &&
+	                                                 strstr(text, "\"set\":\"NPWR46385_00\",\"entity\":\"image.ps5_trophies_npwr46385_00\"") &&
+	                                                 !strstr(text, "\"changed\""));
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&g, true, &b);
+	trophy_earned earned[4];
+	ok("trophies: earned ones, newest first", trophies_earned(file, sizeof(file), earned, 4) == 2 && earned[0].id == 1 &&
+	                                              earned[0].when == 1800000060LL && earned[1].id == 2 && earned[1].grade == 4);
+	readings none;
+	memset(&none, 0, sizeof(none));
+	char topic[192];
+	static char entity[2048];
+	buf_init(&b, entity, sizeof(entity));
+	ok("trophy games: an image entity that stays while the console is off",
+	   discovery_trophy_game_entity(&g, "aabbccddeeff", &none, "0.1.0", topic, sizeof(topic), &b) && valid_json(entity) &&
+	       strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/trophies_npwr46385_00/config") == 0 &&
+	       strstr(entity, "\"image_topic\":\"ps5/aabbccddeeff/trophy_game/NPWR46385_00/icon\"") &&
+	       strstr(entity, "\"json_attributes_topic\":\"ps5/aabbccddeeff/trophy_game/NPWR46385_00\"") && !strstr(entity, "availability"));
+	buf_init(&b, entity, sizeof(entity));
+	ok("trophy history: slot entities", discovery_history_entity(3, "aabbccddeeff", &none, "0.1.0", topic, sizeof(topic), &b) &&
+	                                        valid_json(entity) && strstr(entity, "\"default_entity_id\":\"image.ps5_trophy_history_3\"") &&
+	                                        !strstr(entity, "availability"));
+	trophy_history_item h;
+	memset(&h, 0, sizeof(h));
+	snprintf(h.set, sizeof(h.set), "NPWR46385_00");
+	snprintf(h.game, sizeof(h.game), "UFC 6");
+	snprintf(h.name, sizeof(h.name), "Willkommen");
+	snprintf(h.detail, sizeof(h.detail), "Deine \"Reise\"");
+	h.id = 6, h.grade = 4, h.when = 1800000000LL;
+	buf_init(&b, text, sizeof(text));
+	discovery_history_item(&h, &b);
+	ok("trophy history: an item", strstr(text, "\"trophy\":\"Willkommen\",\"description\":\"Deine \\\"Reise\\\"\",\"grade\":\"bronze\"") &&
+	                                  strstr(text, "\"game_entity\":\"image.ps5_trophies_npwr46385_00\"") &&
+	                                  strstr(text, "\"earned\":\"2027-01-15T08:00:00Z\""));
+	buf_init(&b, text, sizeof(text));
+	discovery_history_item(NULL, &b);
+	ok("trophy history: an empty slot", strcmp(text, "{\"trophy\":null}") == 0);
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, true, &b);
 	ok("trophy games: full for the web page", strstr(text, "\"set\":\"NPWR46385_00\"") && strstr(text, "\"earned_gold\":1,\"gold\":1") &&
@@ -968,6 +1006,8 @@ static void test_art(void)
 		ok("ucp: a trophy's PNG by name", art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop0006.png", &off, &len) &&
 		                                      off == 0x75b30 && len == 0x4d117);
 		ok("ucp: trophies counted by their pictures", art_ucp_trophies(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY) == 1);
+		ok("ucp: the game icon by its prefix", art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "icon0*", &off, &len) &&
+		                                           off == 0xa0);
 		ok("ucp: a missing name", !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop0007.png", &off, &len) &&
 		                              !art_ucp_find(ucp + ART_UCP_HEADER, 2 * ART_UCP_ENTRY, "trop", &off, &len));
 	}
