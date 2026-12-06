@@ -35,7 +35,7 @@ blueprint:
           multiple: true
     duration:
       name: Duration
-      default: 4
+      default: 1
       selector:
         number:
           min: 1
