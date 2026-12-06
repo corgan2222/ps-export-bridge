@@ -20,5 +20,10 @@ void psn_merge_json(const trophy_game* console, int console_count, const psn_set
 void psn_merge_game(trophy_game* game, const psn_set* sets, int set_count, const psn_played* played, int played_count);
 /* {"set":"...","trophies":[{"id","grade","name","detail","icon","hidden","earned","earned_at","rate"}]}. */
 void psn_trophies_json(const char* set, const psn_trophy* trophies, int count, Buf* out);
+/* Adds the account's games that are ticked (a comma-separated list of trophy sets and title IDs) and not among
+   the count games yet: sets the console does not have, and played titles without a set. Their trophy numbers and
+   play time are the account's. The new count, at most cap. */
+int psn_merge_account_games(const char* ticked, const psn_set* sets, int set_count, const psn_played* played, int played_count,
+                            trophy_game* games, int count, int cap);
 
 #endif

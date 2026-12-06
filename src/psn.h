@@ -38,6 +38,8 @@ void psn_games(Buf* out, const trophy_game* console, int console_count, const ch
 /* A set's trophies as the network has them, with what the account earned and how rare each is:
    {"ok":true,"set","trophies":[...]} (psn_merge.h), or {"ok":false,"error"}. Two requests to Sony each time. */
 void psn_trophies(Buf* out, const char* set);
+/* Adds the ticked games only the account has, from the lists read last (psn_merge_account_games); the new count. */
+int psn_add_ticked(const char* ticked, trophy_game* games, int count, int cap);
 /* The psn_ fields of each game from the lists read last (psn_merge_game); asks nobody. */
 void psn_fill(trophy_game* games, int count);
 /* A set's trophies as the network had them at the last read, at most cap; the count, 0 while there is none yet,

@@ -380,6 +380,10 @@ static void do_overview(Buf* b)
 		return;
 	}
 	const char* earned = strstr(body, "\"earnedTrophies\"");
+	/* The profile is asked for by the account's number, which this answer carries. */
+	const long long account = psn_number(body, "accountId", 0);
+	char profile[96];
+	snprintf(profile, sizeof(profile), "/userProfile/v1/internal/users/%lld/profiles", account);
 	buf_addf(b, "{\"ok\":true,\"level\":%lld,\"progress\":%lld,\"platinum\":%lld,\"gold\":%lld,\"silver\":%lld,\"bronze\":%lld",
 	         psn_number(body, "trophyLevel", -1), psn_number(body, "progress", -1), psn_number(earned, "platinum", -1),
 	         psn_number(earned, "gold", -1), psn_number(earned, "silver", -1), psn_number(earned, "bronze", -1));
@@ -388,6 +392,20 @@ static void do_overview(Buf* b)
 		buf_addf(b, ",\"trophy_sets\":%lld", psn_number(body, "totalItemCount", -1));
 	if (fetch("/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&limit=1&offset=0", body, sizeof(body)))
 		buf_addf(b, ",\"played_games\":%lld", psn_number(body, "totalItemCount", -1));
+	if (account > 0 && fetch(profile, body, sizeof(body))) {
+		char online_id[32], avatar[256];
+		bool plus = false;
+		if (psn_profile_from_json(body, online_id, sizeof(online_id), avatar, sizeof(avatar), &plus)) {
+			buf_addf(b, ",\"plus\":%s,\"online_id\":\"", plus ? "true" : "false");
+			for (const char* c = online_id; *c; c++)
+				if (*c != '"' && *c != '\\' && (unsigned char)*c >= 32) buf_addf(b, "%c", *c);
+			buf_addf(b, "\",\"avatar\":\"");
+			for (const char* c = avatar; *c; c++)
+				if (*c != '"' && *c != '\\' && (unsigned char)*c >= 32) buf_addf(b, "%c", *c);
+			buf_addf(b, "\"");
+		}
+	}
+	g.error[0] = 0; /* the profile is an extra: without it the account still reads */
 	buf_addf(b, ",\"error\":\"%s\"}", g.error);
 }
 
@@ -552,6 +570,14 @@ bool psn_sign_in(char* error, size_t cap)
 	bool fine;
 	LOCKED(fine = do_sign_in(error, cap));
 	return fine;
+}
+
+int psn_add_ticked(const char* ticked, trophy_game* games, int count, int cap)
+{
+	pthread_mutex_lock(&g_lists_lock);
+	count = psn_merge_account_games(ticked, g_sets, g_set_count, g_played, g_played_count, games, count, cap);
+	pthread_mutex_unlock(&g_lists_lock);
+	return count;
 }
 
 void psn_fill(trophy_game* games, int count)

@@ -488,6 +488,11 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 	}
 	if (g->psn_sessions > 0 || g->psn_played_s > 0)
 		buf_addf(b, ",\"account_played_hours\":%.1f,\"account_sessions\":%d", g->psn_played_s / 3600, g->psn_sessions);
+	if (g->icon_url[0]) {
+		buf_addf(b, ",\"icon_url\":\"");
+		add_text(b, g->icon_url, false);
+		buf_addf(b, "\"");
+	}
 	if (g->psn_trophies > 0)
 		buf_addf(b, ",\"psn_progress\":%d,\"psn_earned\":%d,\"psn_trophies\":%d", g->psn_progress, g->psn_earned, g->psn_trophies);
 	if (!g->set[0]) {

@@ -153,23 +153,56 @@ td.r,th.r{text-align:right}
 tr:hover td{background:rgba(255,255,255,.025)}
 
 /* PlayStation Network: two steps side by side, one below the other on a narrow screen */
-.psn-steps{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
-@media (max-width:800px){.psn-steps{grid-template-columns:1fr}}
-.psn-step a{color:var(--cyan)}
 .psn-urls{font-size:12px;color:var(--muted)}
 .psn-urls summary{cursor:pointer}
 .psn-urls div{margin-top:8px;overflow-wrap:anywhere;color:var(--text);font-size:11px}
 .psn-urls span{color:var(--faint);font-family:ui-sans-serif,system-ui,sans-serif}
 .psn-out .mono{overflow-wrap:anywhere;font-size:11px}
-.psn-step{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--panel-2);border:1px solid var(--line);min-width:0}
-.psn-step.done{border-color:rgba(52,211,153,.5)}
-.psn-step.bad{border-color:rgba(248,113,113,.5)}
-.psn-step.wait{opacity:.5}
-.psn-step small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .psn-out{font-size:12px;color:var(--muted);display:grid;gap:4px}
 .psn-out b{color:var(--text)}
 .psn-out .y{color:var(--green)}.psn-out .n{color:var(--red)}
-.pg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.pn-safe{margin:0 0 14px;padding:12px 16px;border-radius:14px;background:rgba(52,211,153,.09);border:1px solid rgba(52,211,153,.35);color:#b7f3d8;font-size:13px}
+.pn-safe b{color:var(--green)}
+.pn-lead{display:flex;gap:18px;align-items:center;margin-bottom:16px}
+.pn-lead p{margin:0;color:var(--muted);flex:1}
+.pn-use{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel-2);cursor:pointer}
+.pn-use input{width:18px;height:18px;accent-color:var(--cyan)}
+.pn-top{display:grid;grid-template-columns:minmax(280px,1.1fr) 1fr;gap:14px;align-items:start;margin-bottom:16px}
+@media (max-width:900px){.pn-top{grid-template-columns:1fr}.pn-lead{flex-direction:column;align-items:flex-start}}
+.pn-box{display:grid;gap:12px;padding:16px 18px;border-radius:18px;background:var(--panel-2);border:1px solid var(--line);min-width:0}
+.pn-box.done{border-color:rgba(52,211,153,.5)}.pn-box.bad{border-color:rgba(248,113,113,.5)}
+.pn-box small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.pn-me{display:flex;gap:16px;align-items:center}
+.pn-av{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#1d4ed8,#7c3aed) center/cover;flex-shrink:0;border:2px solid rgba(255,255,255,.15)}
+.pn-nick{font-size:20px;font-weight:800;overflow-wrap:anywhere}
+.pn-plus{font-size:10px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:999px;background:rgba(251,191,36,.16);color:#fbbf24;margin-left:8px;vertical-align:middle}
+.pn-lvl{color:var(--muted);font-size:13px;margin-top:2px}.pn-lvl b{color:var(--text)}
+.pn-lv{height:6px;border-radius:6px;background:rgba(255,255,255,.07);margin-top:8px;overflow:hidden;max-width:260px}
+.pn-lv i{display:block;height:100%;width:0;background:linear-gradient(135deg,var(--cyan),var(--violet))}
+.pn-cups{display:flex;gap:10px;flex-wrap:wrap}
+.pn-cup{flex:1;min-width:74px;text-align:center;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.pn-cup b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.pn-cup span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.pn-st{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pn-pill{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:rgba(142,155,196,.14);color:var(--muted)}
+.pn-pill.on{background:rgba(52,211,153,.14);color:var(--green)}.pn-pill.bad{background:rgba(248,113,113,.14);color:var(--red)}
+.pn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pn-reach{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}
+.pn-reach.done .msg{color:var(--green)}.pn-reach.bad .msg{color:var(--red)}
+.pn-send{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(56,225,255,.06);border:1px solid rgba(56,225,255,.2);font-size:13px}
+.pn-send[hidden]{display:none}
+.pn-send .tk{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden}
+.pn-send .tk i{display:block;height:100%;width:0;background:linear-gradient(135deg,var(--cyan),var(--violet));transition:width .4s}
+.pn-cap{color:var(--faint);font-size:11px;letter-spacing:.1em;text-transform:uppercase;min-width:52px;margin-left:0!important}
+.pn-act{border-style:dashed!important;color:var(--text)!important}
+.pn-count{margin-left:auto!important;color:var(--muted)!important}
+.pn-pf{font-size:10px;font-weight:900;letter-spacing:.04em;padding:3px 7px;border-radius:6px;font-style:italic;margin-right:4px}
+.pn-pf.PS5{background:#fff;color:#0b1020}.pn-pf.PS4{background:#1d4ed8;color:#fff}.pn-pf.PS3{background:#111;color:#e5e7eb;border:1px solid #444}.pn-pf.other{background:rgba(142,155,196,.2);color:var(--muted)}
+.pn-lt{display:flex;align-items:center;gap:8px;white-space:normal;max-width:260px}
+.pn-lt img{width:26px;height:26px;border-radius:6px;flex-shrink:0}
+.pn-lt small{display:block;color:var(--faint);font-size:11px}
+#psnTable input[type=checkbox]{width:17px;height:17px;accent-color:var(--cyan)}
+.pg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .pg-tools button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:12px}
 .pg-tools button.on{color:#06101f;background:linear-gradient(135deg,var(--cyan),var(--violet));border-color:transparent;font-weight:700}
 .pg-tools span{color:var(--faint);font-size:12px;margin-left:8px}
@@ -303,44 +336,54 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
     </div>
   </div>
 
-  <div class="card section fade fold closed" id="psnCard">
-    <h2>PlayStation Network <small>experimental · account data, asked from this console</small></h2>
-    <div class="psn-steps">
-      <div class="psn-step" id="psn1">
-        <b>1 · Can the console reach Sony?</b>
-        <small>Asks the sign-in server and the trophy server once, without signing in. Consoles often block these names, so ps5-ha also tries its own name lookup.</small>
-        <div class="actions"><button class="primary" type="button" id="psnReach">Test</button><span class="msg" id="psnReachMsg"></span></div>
-        <div class="psn-out" id="psnReachOut"></div>
+  <div class="card section fade fold" id="psnCard">
+    <h2>Combine trophies from jailbreak and PSN <small>experimental</small></h2>
+    <div class="pn-safe"><b>Safe to use.</b> ps5-ha only reads, and asks Sony the way the PlayStation App does, over its own connection. Nothing about this console goes along: no model, serial, firmware or console ID. The console's own block of the PlayStation Network stays as it is, and your sign-in is kept on this console only.</div>
+    <div class="pn-lead">
+      <p>The console only knows the games played on it. Your account knows every game, trophy and hour on any console, and how rare each trophy is. With this on, ps5-ha reads the account and sends the games you tick below to Home Assistant; with it off, the Trophies table further down decides.</p>
+      <label class="pn-use"><input type="checkbox" id="psnUse"> Use the account</label>
+    </div>
+    <div class="pn-top">
+      <div class="pn-box" id="psnProfile">
+        <div class="pn-me"><div class="pn-av" id="psnAvatar"></div><div style="min-width:0"><div class="pn-nick" id="psnNick">Not connected</div>
+          <div class="pn-lvl" id="psnLevel">Connect the account on the right to see it here.</div><div class="pn-lv"><i id="psnLevelBar"></i></div></div></div>
+        <div class="pn-cups" id="psnReadOut"></div>
       </div>
-      <div class="psn-step" id="psn2">
-        <b>2 · Connect your account</b>
-        <small>Sign in at <a href="https://www.playstation.com/" target="_blank" rel="noopener">playstation.com</a> in this browser, then open <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener">ca.account.sony.com/api/v1/ssocookie</a> and copy the 64 characters after "npsso". It works like a password for the account. It is kept on this console only, and nothing about the console goes to Sony.</small>
-        <div class="pw"><input type="password" id="psnNpsso" maxlength="64" autocomplete="off" spellcheck="false" placeholder="64 letters and digits"></div>
-        <div class="actions"><button class="primary" type="button" id="psnConnect">Connect</button><button class="ghost" type="button" id="psnForget">Forget</button><span class="msg" id="psnMsg"></span></div>
-        <div class="psn-out" id="psnReadOut"></div>
+      <div class="pn-box psn-step" id="psn2">
+        <div class="pn-st"><span class="pn-pill" id="psnPill">Not connected</span><span class="msg" id="psnMsg"></span></div>
+        <div class="pn-row"><div class="pw" style="flex:1;min-width:200px"><input type="password" id="psnNpsso" maxlength="64" autocomplete="off" spellcheck="false" placeholder="64 letters and digits"></div>
+          <button class="primary" type="button" id="psnConnect">Connect</button><button class="ghost" type="button" id="psnForget">Forget</button></div>
+        <small>Sign in at <a href="https://www.playstation.com/" target="_blank" rel="noopener">playstation.com</a> in this browser, then open <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener">ca.account.sony.com/api/v1/ssocookie</a> and copy the 64 characters after "npsso". It works like a password for the account.</small>
+        <div class="pn-reach psn-step" id="psn1"><button class="ghost" type="button" id="psnReach">Test the connection</button><span class="msg" id="psnReachMsg">Asks the sign-in server and the trophy server once, without signing in.</span></div>
+        <div class="psn-out" id="psnReachOut"></div>
         <details class="psn-urls"><summary>What ps5-ha asks Sony for</summary>
           <div class="mono">GET https://ca.account.sony.com/api/authz/v3/oauth/authorize<br><span>with the NPSSO as a cookie; answers a code</span></div>
           <div class="mono">POST https://ca.account.sony.com/api/authz/v3/oauth/token<br><span>the code, later the refresh token; answers the tokens</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary<br><span>trophy level and counts</span></div>
-          <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=1<br><span>how many trophy sets</span></div>
-          <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=1&amp;offset=0<br><span>how many played games</span></div>
-          <div class="mono"><span id="psnLookup" style="color:var(--text);font-family:inherit">GET https://1.1.1.1/dns-query</span><br><span>ps5-ha's own name lookup for the two servers above; the first server of nanoDNS' upstream list that answers DNS over HTTPS, else 1.1.1.1</span></div>
+          <div class="mono">GET https://m.np.playstation.com/api/userProfile/v1/internal/users/&lt;account number&gt;/profiles<br><span>the account's name and picture</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=100&amp;offset=0<br><span>the trophy sets, 100 at a time; when this page asks, at most every ten minutes, and once an hour by itself while connected</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=20&amp;offset=0<br><span>the played games, 20 at a time; as often as the trophy sets</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/titles/trophyTitles?npTitleIds=…<br><span>which trophy set belongs to a played game, five games at a time; once per game</span></div>
-          <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/npCommunicationIds/NPWR…/trophyGroups/all/trophies<br>GET https://m.np.playstation.com/api/trophy/v1/users/me/npCommunicationIds/NPWR…/trophyGroups/all/trophies<br><span>a game's trophies and which of them the account has; when you open a game in the list below</span></div>
+          <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/npCommunicationIds/NPWR…/trophyGroups/all/trophies<br>GET https://m.np.playstation.com/api/trophy/v1/users/me/npCommunicationIds/NPWR…/trophyGroups/all/trophies<br><span>a game's trophies and which of them the account has; when you open a game in the list below, and for the games sent to Home Assistant</span></div>
+          <div class="mono"><span id="psnLookup" style="color:var(--text);font-family:inherit">GET https://1.1.1.1/dns-query</span><br><span>ps5-ha's own name lookup for the two servers above; the first server of nanoDNS' upstream list that answers DNS over HTTPS, else 1.1.1.1</span></div>
         </details>
       </div>
     </div>
-    <div id="psnGames" hidden style="margin-top:14px">
-      <div class="pg-tools" id="psnTools"></div>
-      <div style="overflow-x:auto"><table id="psnTable"></table></div>
+    <div id="psnGames" hidden>
+      <div class="pn-send" id="psnSend" hidden><span>Sending to Home Assistant</span><div class="tk"><i id="psnSendBar"></i></div><b id="psnSendText"></b></div>
+      <div class="pg-tools"><span class="pn-cap">Show</span><span id="psnTools" style="display:contents"></span></div>
+      <div class="pg-tools"><span class="pn-cap">Tick</span>
+        <button type="button" class="pn-act" data-tick="last20">＋ Last 20 played</button><button type="button" class="pn-act" data-tick="PS5">＋ All PS5</button>
+        <button type="button" class="pn-act" data-tick="PS4">＋ All PS4</button><button type="button" class="pn-act" data-tick="half">＋ Over 50%</button>
+        <button type="button" class="pn-act" data-tick="none">− None</button><span class="pn-count" id="psnTicked"></span></div>
+      <div style="overflow-x:auto"><table id="psnTable"><thead><tr><th data-table="psn" data-sort="ha">HA</th><th data-table="psn" data-sort="name">Game</th><th data-table="psn" data-sort="platform"></th>
+        <th data-table="psn" data-sort="progress">Trophies</th><th data-table="psn" data-sort="last_trophy">Last trophy</th><th class="r" data-table="psn" data-sort="played">Played</th>
+        <th class="r" data-table="psn" data-sort="sessions">Starts</th><th class="r" data-table="psn" data-sort="last_played">Last played</th></tr></thead><tbody id="psnRows"></tbody></table></div>
       <p class="pg-legend" id="psnGamesMsg"></p>
-    </div>
     </div>
   </div>
 
-  <div class="card section fade">
+  <div class="card section fade" hidden>
     <h2>Play time <small id="ptSub"></small></h2>
     <div style="max-height:480px;overflow:auto"><table><thead><tr><th data-table="ptime" data-sort="ha">HA</th><th data-table="ptime" data-sort="name">Game</th><th data-table="ptime" data-sort="seconds">Played</th><th class="r" data-table="ptime" data-sort="sessions">Sessions</th><th class="r" data-table="ptime" data-sort="avg">Per session</th><th class="r" data-table="ptime" data-sort="last">Last played</th></tr></thead><tbody id="ptime"></tbody></table></div>
   </div>
@@ -781,15 +824,17 @@ function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (
 
 /* PlayStation Network, experimental: a reachability test, then one button that connects the account. The page
    never gets the NPSSO or a token back; the status only says whether there is one. */
-var psnState = { reach: null, status: {} };
+var psnState = { reach: null, status: {}, config: {} };
 function psnCall(method, url, body) {
   return fetch(url, { method: method, cache: "no-store", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: body ? JSON.stringify(body) : undefined })
     .then(function (r) { return r.json(); });
 }
 function psnRender() {
   var s = psnState.status || {}, reach = psnState.reach;
-  $("psn1").className = "psn-step" + (reach === true ? " done" : reach === false ? " bad" : "");
-  $("psn2").className = "psn-step" + (s.signed_in ? " done" : s.error ? " bad" : "");
+  $("psn1").className = "pn-reach psn-step" + (reach === true ? " done" : reach === false ? " bad" : "");
+  $("psn2").className = "pn-box psn-step" + (s.signed_in ? " done" : s.error ? " bad" : "");
+  $("psnPill").className = "pn-pill" + (s.signed_in ? " on" : s.error ? " bad" : "");
+  $("psnPill").textContent = s.signed_in ? "Connected" : s.error ? "Not connected" : s.npsso_set ? "Sign-in kept" : "Not connected";
   $("psnForget").disabled = !s.npsso_set;
   $("psnConnect").textContent = s.signed_in ? "Read again" : "Connect";
   $("psnNpsso").placeholder = s.npsso_set ? "kept on the console; paste a new one to replace it" : "64 letters and digits";
@@ -797,44 +842,92 @@ function psnRender() {
 function psnAccount() {
   return getJSON("api/psn/overview").then(function (d) {
     if (!d.ok) throw new Error(d.error || "reading the account failed");
-    $("psnReadOut").innerHTML = "<div>Trophy level <b>" + d.level + "</b> · " + d.progress + "% to the next</div><div>" +
-      ["platinum", "gold", "silver", "bronze"].map(function (g) { return "<i class='g-" + g + "' style='display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px'></i><b>" + d[g] + "</b>"; }).join(" · ") +
-      "</div><div><b>" + (d.trophy_sets == null ? "–" : d.trophy_sets) + "</b> trophy sets · <b>" + (d.played_games == null ? "–" : d.played_games) + "</b> played games</div>" +
-      (d.error ? "<div class='n'>" + esc(d.error) + "</div>" : "");
+    var cup = function (label, value, color) { return "<div class='pn-cup'><b>" + (color ? "<i class='pg-g' style='background:" + color + "'></i>" : "") + (value == null ? "–" : value) + "</b><span>" + label + "</span></div>"; };
+    $("psnNick").innerHTML = esc(d.online_id || "Your account") + (d.plus ? "<span class='pn-plus'>PS PLUS</span>" : "");
+    $("psnAvatar").style.backgroundImage = /^https?:\/\/[^"'()\s]+$/.test(d.avatar || "") ? "url('" + d.avatar + "')" : "";
+    $("psnLevel").innerHTML = "Trophy level <b>" + d.level + "</b> · " + d.progress + "% to the next";
+    $("psnLevelBar").style.width = Math.max(0, Math.min(100, d.progress)) + "%";
+    $("psnReadOut").innerHTML = cup("Platinum", d.platinum, PG_GRADE.platinum) + cup("Gold", d.gold, PG_GRADE.gold) + cup("Silver", d.silver, PG_GRADE.silver) +
+      cup("Bronze", d.bronze, PG_GRADE.bronze) + cup("Sets", d.trophy_sets) + cup("Played", d.played_games);
   });
 }
+
 /* Every game of the console and the account in one table: trophies and play time, a click on a row opens its
-   trophies. ps5-ha joins the two sides (api/psn/games); where they differ, the side that is ahead counts. */
+   trophies. ps5-ha joins the two sides (api/psn/games); where they differ, the side that is ahead counts. A
+   ticked game goes to Home Assistant: the ticks are the config's trophy_games and games_off, as for the Trophies
+   table, so the two tables never disagree. */
 var PG_GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
-var pg = { data: null, filter: "all", plat: "all", open: {} };
-function pgDay(v) { if (!v) return ""; var d = new Date(typeof v === "number" ? v * 1000 : v); return isNaN(d) ? "" : d.toLocaleDateString(); }
-/* The trophies of a row: the console's when it has earned more than the account knows, else the account's. */
-function pgBest(g) { return g.console && (!g.psn || g.console.earned > g.psn.earned) ? g.console : g.psn; }
-function pgPlayed(g) { return Math.max(g.console ? g.console.seconds || 0 : 0, g.psn_play ? g.psn_play.seconds || 0 : 0); }
-function pgOnPlat(g) { return pg.plat === "all" || String(g.platform || "").split(",").indexOf(pg.plat) >= 0; }
-function pgWhere(g) { return g.console ? "console" : "account"; }
+var PG_RECENT_S = 183 * 24 * 3600; /* a console's trophy game changed in the last six months is sent unless unticked */
+var pg = { data: null, rows: [], filter: "all", plat: "all", open: {} };
+function pgDay(ms) { return ms ? new Date(ms).toLocaleDateString() : ""; }
+function pgTime(v) { if (!v) return 0; var d = new Date(typeof v === "number" ? v * 1000 : v); return isNaN(d) ? 0 : d.getTime(); }
+function pgRows() {
+  var c = psnState.config || {}, chosen = idList(c.trophy_games), off = idList(c.games_off), now = Date.now() / 1000;
+  pg.rows = pg.data.lists.games.concat(pg.data.lists.played_without_trophies).map(function (g) {
+    /* The trophies of a row: the console's when it has earned more than the account knows, else the account's. */
+    var t = g.console && (!g.psn || g.console.earned > g.psn.earned) ? g.console : g.psn, play = g.psn_play || {}, con = g.console || {};
+    var key = g.set || g.title_id, pre = !!(g.console && con.changed >= now - PG_RECENT_S);
+    var isOff = off.indexOf(key) >= 0 || (g.title_id && off.indexOf(g.title_id) >= 0);
+    return { g: g, key: key, pre: pre, ha: (pre || chosen.indexOf(key) >= 0) && !isOff ? 1 : 0, name: g.name, platform: g.platform || "",
+      t: t, progress: t ? t.progress || 0 : -1, played: Math.max(con.seconds || 0, play.seconds || 0), sessions: play.sessions || con.sessions || 0,
+      last_played: pgTime(play.last), last_trophy: pgTime(con.last_earned) || pgTime(g.psn && g.psn.updated), where: g.console ? "console" : "account" };
+  });
+}
+function pgOnPlat(r) { return pg.plat === "all" || r.platform.split(",").indexOf(pg.plat) >= 0; }
+function pgBadge(platform) {
+  return platform.split(",").filter(Boolean).map(function (p) { return "<span class='pn-pf " + (/^PS[345]$/.test(p) ? p : "other") + "'>" + esc(p) + "</span>"; }).join("");
+}
 function pgRender() {
-  var games = pg.data.lists.games.concat(pg.data.lists.played_without_trophies), shown = games.filter(pgOnPlat), counts = {}, plats = {};
-  shown.forEach(function (g) { counts[pgWhere(g)] = (counts[pgWhere(g)] || 0) + 1; });
-  games.forEach(function (g) { String(g.platform || "?").split(",").forEach(function (p) { plats[p] = (plats[p] || 0) + 1; }); });
-  $("psnTools").innerHTML = [["all", "All"], ["console", "On this console"], ["account", "Account only"]].map(function (f) {
+  pgRows();
+  var shown = pg.rows.filter(pgOnPlat), counts = { console: 0, account: 0, ticked: 0 }, plats = {};
+  shown.forEach(function (r) { counts[r.where]++; if (r.ha) counts.ticked++; });
+  pg.rows.forEach(function (r) { (r.platform || "?").split(",").forEach(function (p) { plats[p] = (plats[p] || 0) + 1; }); });
+  $("psnTools").innerHTML = [["all", "All"], ["console", "On this console"], ["account", "Account only"], ["ticked", "Ticked"]].map(function (f) {
     var n = f[0] === "all" ? shown.length : counts[f[0]] || 0;
     return "<button type='button' data-f='" + f[0] + "' class='" + (pg.filter === f[0] ? "on" : "") + "'>" + f[1] + " " + n + "</button>"; }).join("") +
     "<span>Platform</span>" + ["all"].concat(Object.keys(plats).sort().reverse()).map(function (p) {
       return "<button type='button' data-p='" + esc(p) + "' class='" + (pg.plat === p ? "on" : "") + "'>" + (p === "all" ? "All" : esc(p) + " " + plats[p]) + "</button>"; }).join("");
-  var rows = shown.filter(function (g) { return pg.filter === "all" || pgWhere(g) === pg.filter; });
-  $("psnTable").innerHTML = "<thead><tr><th>Game</th><th>Trophies</th><th class='r'>Played</th><th class='r'>Starts</th><th class='r'>Last played</th><th class='r'>Last trophy</th></tr></thead><tbody>" + rows.map(function (g) {
-    var icon = g.icon || "api/game-icon/" + encodeURIComponent(g.title_id || g.set), t = pgBest(g), played = pgPlayed(g), play = g.psn_play || {};
-    var bar = t ? "<div class='pg-bar'><div class='tk'><i style='width:" + Math.max(0, Math.min(100, t.progress || 0)) + "%'></i></div><b>" + t.earned + " / " + t.trophies + " · " + (t.progress || 0) + "%</b></div>" : "<span style='color:var(--faint)'>none earned</span>";
-    var row = "<tr" + (g.set ? " class='pg-game' data-set='" + esc(g.set) + "'" : "") + "><td><div class='pg-gc'><img loading='lazy' src='" + esc(icon) + "' alt='' onerror='this.style.visibility=&quot;hidden&quot;'><div><b>" + esc(g.name) +
-      "</b><small class='mono'>" + [g.set, g.title_id, g.platform].filter(Boolean).map(esc).join(" · ") + "</small></div></div></td><td>" + bar +
-      "</td><td class='r'>" + (played ? fmtDur(played) : "") + "</td><td class='r'>" + (play.sessions || (g.console && g.console.sessions) || "") + "</td><td class='r'>" + pgDay(play.last) +
-      "</td><td class='r'>" + pgDay((g.console && g.console.last_earned) || (g.psn && g.psn.updated)) + "</td></tr>";
-    if (g.set && pg.open[g.set]) row += "<tr><td colspan='6'><div class='pg-list'>" + pg.open[g.set] + "</div></td></tr>";
+  $("psnTicked").textContent = pg.rows.filter(function (r) { return r.ha; }).length + " games go to Home Assistant";
+  var rows = sortBy(shown.filter(function (r) { return pg.filter === "all" || (pg.filter === "ticked" ? r.ha : r.where === pg.filter); }), sorts.psn);
+  $("psnRows").innerHTML = rows.map(function (r) {
+    var g = r.g, con = g.console || {}, icon = g.icon || "api/game-icon/" + encodeURIComponent(g.title_id || g.set);
+    var bar = r.t ? "<div class='pg-bar'><div class='tk'><i style='width:" + Math.max(0, Math.min(100, r.progress)) + "%'></i></div><b>" + r.t.earned + " / " + r.t.trophies + " · " + r.progress + "%</b></div>" : "<span style='color:var(--faint)'>none earned</span>";
+    var last = con.last_trophy ? "<div class='pn-lt'><img loading='lazy' alt='' src='api/trophy-icon/" + esc(g.set) + "/" + con.last_id + "' onerror='this.style.visibility=&quot;hidden&quot;'><div>" + esc(con.last_trophy) +
+      "<small>" + pgDay(r.last_trophy) + (con.last_grade ? " · " + con.last_grade : "") + "</small></div></div>" : pgDay(r.last_trophy);
+    var row = "<tr" + (g.set ? " class='pg-game' data-set='" + esc(g.set) + "'" : "") + "><td><input type='checkbox' data-key='" + esc(r.key) + "'" + (r.ha ? " checked" : "") + " title='Send to Home Assistant'></td>" +
+      "<td><div class='pg-gc'><img loading='lazy' src='" + esc(icon) + "' alt='' onerror='this.style.visibility=&quot;hidden&quot;'><div><b>" + esc(g.name) +
+      "</b><small class='mono'>" + [g.set, g.title_id].filter(Boolean).map(esc).join(" · ") + "</small></div></div></td><td>" + pgBadge(r.platform) + "</td><td>" + bar + "</td><td>" + last +
+      "</td><td class='r'>" + (r.played ? fmtDur(r.played) : "") + "</td><td class='r'>" + (r.sessions || "") + "</td><td class='r'>" + pgDay(r.last_played) + "</td></tr>";
+    if (g.set && pg.open[g.set]) row += "<tr><td colspan='8'><div class='pg-list'>" + pg.open[g.set] + "</div></td></tr>";
     return row;
-  }).join("") + "</tbody>";
-  $("psnGamesMsg").textContent = "A click on a game opens its trophies. Play time is the account's, on every console; for a game the account does not know, this console's. Lists read " +
+  }).join("") || "<tr><td colspan='8' class='empty'>No games</td></tr>";
+  $("psnGamesMsg").textContent = "A click on a column sorts by it, a click on a game opens its trophies. Play time is the account's, on every console; for a game the account does not know, this console's. Lists read " +
     fmtDur(pg.data.age_seconds) + " ago" + (pg.data.error ? " · " + pg.data.error : "") + ".";
+}
+/* Saves which rows are ticked: wanted maps a row's key to true or false, rows it leaves out keep their tick. */
+function pgSave(wanted) {
+  var chosen = [], off = [];
+  pg.rows.forEach(function (r) {
+    var on = r.key in wanted ? wanted[r.key] : !!r.ha;
+    if (on && !r.pre) chosen.push(r.key);
+    if (!on && r.pre) off.push(r.key);
+  });
+  if (chosen.join(",").length > 1000 || off.join(",").length > 1000) { $("psnTicked").textContent = "Too many games ticked: about 75 fit"; return pgRender(); }
+  $("psnTicked").textContent = "Saving…";
+  psnCall("PUT", "api/config", { trophy_games: chosen.join(","), games_off: off.join(",") }).then(function (j) {
+    if (j.error) throw new Error(j.error);
+    psnState.config = j; if (state) state.config = j;
+    pgRender(); psnProgress();
+    getJSON("api/trophy-games").then(renderTrophyGames).catch(function () {});
+  }).catch(function (e) { $("psnTicked").textContent = "Could not save: " + e.message; });
+}
+function pgTick(what) {
+  var wanted = {}, rows = pg.rows.slice();
+  if (what === "none") rows.forEach(function (r) { wanted[r.key] = false; });
+  else if (what === "last20") rows.sort(function (a, b) { return Math.max(b.last_played, b.last_trophy) - Math.max(a.last_played, a.last_trophy); }).slice(0, 20).forEach(function (r) { wanted[r.key] = true; });
+  else if (what === "half") rows.forEach(function (r) { if (r.progress > 50) wanted[r.key] = true; });
+  else rows.forEach(function (r) { if (r.platform.split(",").indexOf(what) >= 0) wanted[r.key] = true; });
+  pgSave(wanted);
 }
 /* One list per set from both sides, by the trophy's id, which Sony numbers the same on the console and on the
    network. A trophy is earned when either side says so; the console knows it first. */
@@ -862,25 +955,52 @@ function pgTrophies(set) {
       pgMerge(set, c, p).map(function (t) {
         return "<div class='pg-t" + (t.earned ? "" : " no") + "'><img loading='lazy' src='" + esc(t.icon || "") + "' alt='' onerror='this.style.visibility=&quot;hidden&quot;'><div><div class='n'><i class='pg-g' style='background:" + (PG_GRADE[t.grade] || "#888") + "'></i>" +
           esc(t.name || "Trophy " + t.id) + (t.hidden ? " · hidden" : "") + "</div><div class='d'>" + esc(t.detail || "") + "</div><div class='m'>" +
-          [t.earned ? "✓ " + pgDay(t.at) : "", t.rate ? t.rate + "% of players" : ""].filter(Boolean).join(" · ") + "</div></div></div>"; }).join("");
+          [t.earned ? "✓ " + pgDay(pgTime(t.at)) : "", t.rate ? t.rate + "% of players" : ""].filter(Boolean).join(" · ") + "</div></div></div>"; }).join("");
     pgRender();
   });
 }
 function psnGames() {
-  $("psnGames").hidden = false;
   $("psnGamesMsg").textContent = "Reading the lists; the first read after a start takes a quarter of a minute…";
   return getJSON("api/psn/games").then(function (d) {
     if (!d.ok) throw new Error(d.error || "reading the lists failed");
-    pg.data = d; pgRender();
+    pg.data = d; pgRender(); psnMode();
   }).catch(function (e) { $("psnGamesMsg").textContent = e.message; });
 }
+/* How far ps5-ha is with sending the ticked games to Home Assistant; shown while it is not through. */
+function psnProgress() {
+  getJSON("api/psn/progress").then(function (p) {
+    var busy = p.total > 0 && p.sent < p.total;
+    $("psnSend").hidden = !busy;
+    $("psnSendBar").style.width = (p.total ? 100 * p.sent / p.total : 0) + "%";
+    $("psnSendText").textContent = p.sent + " of " + p.total + " games";
+    if (busy) setTimeout(psnProgress, 3000);
+  }).catch(function () { $("psnSend").hidden = true; });
+}
+/* Which parts show: without "Trophies" in the MQTT settings nothing of this box; with the account in use and
+   its lists read, this box's table decides and the Trophies table further down goes. */
+function psnMode(s) {
+  if (s && s.config) psnState.config = s.config;
+  var c = psnState.config || {}, use = !!c.psn, live = use && !!pg.data, lower = $("tgames") && $("tgames").closest(".card");
+  $("psnCard").hidden = c.trophies === false;
+  $("psnUse").checked = use;
+  $("psnGames").hidden = !live;
+  if (lower) lower.hidden = live || c.trophies === false;
+  if (use && !pg.data && !pg.asked && (psnState.status || {}).signed_in) { pg.asked = true; psnAccount().catch(function () {}); psnGames(); psnProgress(); }
+}
+$("psnUse").addEventListener("change", function () {
+  psnCall("PUT", "api/config", { psn: $("psnUse").checked }).then(function (j) { if (!j.error) { psnState.config = j; if (state) state.config = j; } psnMode(); });
+});
 $("psnTools").addEventListener("click", function (e) {
   var f = e.target.getAttribute("data-f"), p = e.target.getAttribute("data-p");
   if (f) pg.filter = f;
   if (p) pg.plat = p;
   if (f || p) pgRender();
 });
-$("psnTable").addEventListener("click", function (e) { var row = e.target.closest("tr.pg-game"); if (row) pgTrophies(row.getAttribute("data-set")); });
+Array.prototype.forEach.call(document.querySelectorAll("button[data-tick]"), function (b) { b.addEventListener("click", function () { pgTick(b.getAttribute("data-tick")); }); });
+$("psnRows").addEventListener("click", function (e) {
+  if (e.target.matches("input[data-key]")) { var w = {}; w[e.target.getAttribute("data-key")] = e.target.checked; return pgSave(w); }
+  var row = e.target.closest("tr.pg-game"); if (row) pgTrophies(row.getAttribute("data-set"));
+});
 /* One button: keep the NPSSO (when one was pasted), sign in, read the account. It says which of the three failed. */
 function psnConnect() {
   var value = $("psnNpsso").value.trim(), s = psnState.status || {};
@@ -893,23 +1013,19 @@ function psnConnect() {
     .then(function () { say("Signing in…"); return psnCall("POST", "api/psn/signin"); })
     .then(function (r) { psnState.status = r; if (!r.signed_in) throw new Error(r.error || "sign-in failed"); say("Reading the account…"); return psnAccount(); })
     .then(function () { psnGames(); })
-    .then(function () { say("Connected · renews by itself for " + psnState.status.refresh_days + " more days"); })
+    .then(function () { say("renews by itself for " + psnState.status.refresh_days + " more days"); })
     .catch(function (e) { say(e.message); })
     .then(function () { $("psnConnect").disabled = false; return getJSON("api/psn/status"); })
     .then(function (r) { psnState.status = r; psnRender(); }).catch(function () { psnRender(); });
 }
 if (!DEMO) getJSON("api/psn/status").then(function (r) {
-  psnState.status = r; psnRender();
-  if (r.signed_in) $("psnMsg").textContent = "Connected · renews by itself for " + r.refresh_days + " more days";
+  psnState.status = r; psnRender(); psnMode();
+  if (r.signed_in) $("psnMsg").textContent = "renews by itself for " + r.refresh_days + " more days";
 }).catch(function () {});
-$("psnCard").querySelector("h2").addEventListener("click", function () {
-  $("psnCard").classList.toggle("closed");
-  /* Opened while connected: the account and the lists come by themselves, once. */
-  if (!pg.data && !pg.asked && (psnState.status || {}).signed_in) { pg.asked = true; psnAccount().catch(function () {}); psnGames(); }
-});
+$("psnCard").querySelector("h2").addEventListener("click", function () { $("psnCard").classList.toggle("closed"); });
 $("psnConnect").addEventListener("click", psnConnect);
 $("psnForget").addEventListener("click", function () {
-  psnCall("POST", "api/psn/forget").then(function (r) { $("psnReadOut").innerHTML = ""; $("psnGames").hidden = true; $("psnMsg").textContent = "Forgotten"; psnState.status = r; psnRender(); });
+  psnCall("POST", "api/psn/forget").then(function (r) { $("psnReadOut").innerHTML = ""; pg.data = null; pg.asked = false; $("psnMsg").textContent = "Forgotten"; psnState.status = r; psnRender(); psnMode(); });
 });
 $("psnReach").addEventListener("click", function () {
   $("psnReachMsg").textContent = "Asking, up to half a minute…";
@@ -1007,13 +1123,14 @@ var mqttCard = $("cfg").closest(".card"), mqttTouched = false;
 mqttCard.classList.add("fold");
 mqttCard.querySelector("h2").addEventListener("click", function () { mqttTouched = true; mqttCard.classList.toggle("closed"); });
 function foldMqtt(s) {
+  psnMode(s);
   if (mqttTouched) return;
   var connected = s && s.state === "connected" && s.config && s.config.host;
   mqttCard.classList.toggle("closed", !!connected);
 }
 
 /* Sortable columns: a click on a heading sorts by it, a second click turns the order around. */
-var sorts = { tgames: { key: "progress", dir: -1 }, procs: { key: "mem", dir: -1 }, ptime: { key: "seconds", dir: -1 } };
+var sorts = { tgames: { key: "progress", dir: -1 }, procs: { key: "mem", dir: -1 }, ptime: { key: "seconds", dir: -1 }, psn: { key: "last_played", dir: -1 } };
 function sortBy(list, s) {
   return list.slice().sort(function (a, b) {
     var x = a[s.key], y = b[s.key];
@@ -1034,10 +1151,10 @@ Array.prototype.forEach.call(document.querySelectorAll("th[data-sort]"), functio
     var t = th.getAttribute("data-table"), k = th.getAttribute("data-sort"), s = sorts[t];
     if (s.key === k) s.dir = -s.dir; else { s.key = k; s.dir = k === "name" || k === "n" ? 1 : -1; }
     markSort(t);
-    if (t === "tgames") renderTrophyGames(lastTrophyList); else if (t === "ptime") renderPlaytime(lastPlaytime); else renderDetails();
+    if (t === "tgames") renderTrophyGames(lastTrophyList); else if (t === "ptime") renderPlaytime(lastPlaytime); else if (t === "psn") { if (pg.data) pgRender(); } else renderDetails();
   });
 });
-markSort("tgames"); markSort("procs"); markSort("ptime");
+markSort("tgames"); markSort("procs"); markSort("ptime"); markSort("psn");
 
 /* The games Home Assistant gets. Preselected: trophy games of the last six months (and a played game sent with
    its trophies); unticking one puts it on config games_off. Others are sent when ticked (config trophy_games). */

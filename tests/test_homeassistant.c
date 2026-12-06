@@ -1290,7 +1290,7 @@ static bool psn_private(const psn_request* r)
 	for (int h = 0; h < PSN_HEADERS; h++)
 		if (r->headers[h][0] && strncmp(r->headers[h], "Cookie: npsso=", 14) != 0 &&
 		    strncmp(r->headers[h], "Content-Type: application/x-www-form-urlencoded", 47) != 0 &&
-		    strncmp(r->headers[h], "Authorization: ", 15) != 0)
+		    strncmp(r->headers[h], "Authorization: ", 15) != 0 && strcmp(r->headers[h], "Accept-Language: en-US") != 0)
 			return false;
 	return strncmp(r->url, "https://ca.account.sony.com/", 28) == 0 || strncmp(r->url, "https://m.np.playstation.com/", 29) == 0;
 }
@@ -1329,7 +1329,8 @@ static void test_psn(void)
 
 	ok("psn: a data request", psn_request_data(&r, "/trophy/v1/users/me/trophyTitles?limit=800", "eyJ.abc.def") && !r.post && r.body[0] == 0 &&
 	       strcmp(r.url, "https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=800") == 0 &&
-	       strcmp(r.headers[0], "Authorization: Bearer eyJ.abc.def") == 0 && r.headers[1][0] == 0);
+	       strcmp(r.headers[0], "Authorization: Bearer eyJ.abc.def") == 0 && strcmp(r.headers[1], "Accept-Language: en-US") == 0 &&
+	       r.headers[2][0] == 0);
 	private = private && psn_private(&r);
 	ok("psn: a path that leaves the server or carries a space is refused", !psn_request_data(&r, "@example.invalid/x", "t") &&
 	       !psn_request_data(&r, "/x y", "t") && !psn_request_data(&r, "/x\r\nHost: example.invalid", "t") && !psn_request_data(&r, "/x", "bad token"));
@@ -1397,7 +1398,7 @@ static void test_psn_lists(void)
 	psn_merge_json(console, 2, sets, set_count, played, played_count, "", &b);
 	ok("psn merge: one row per set, the console ahead, the account's play time through the game's other title ID",
 	   !b.truncated && strstr(text, "{\"status\":\"console ahead\",\"set\":\"NPWR11111_00\",\"title_id\":\"PPSA09999\",\"platform\":\"PS5\",\"name\":\"Star Run\"") &&
-	       strstr(text, "\"console\":{\"progress\":0,\"earned\":16,\"trophies\":46,\"last_earned\":0,\"seconds\":7200,\"sessions\":0}") &&
+	       strstr(text, "\"console\":{\"progress\":0,\"earned\":16,\"trophies\":46,\"last_earned\":0,\"seconds\":7200,\"sessions\":0,\"changed\":0}") &&
 	       strstr(text, "\"psn\":{\"progress\":25,\"earned\":15,\"trophies\":46,\"updated\":\"2025-12-04T19:16:41Z\",\"service\":\"trophy2\"}") &&
 	       strstr(text, "\"psn_play\":{\"seconds\":824193,\"sessions\":24,\"first\":\"2023-02-10T18:00:00.12Z\""));
 	ok("psn merge: sets of one side only, and a played game without trophies",
@@ -1417,7 +1418,7 @@ static void test_psn_lists(void)
 	buf_init(&b, text, sizeof(text));
 	psn_merge_json(console, 2, sets, set_count, played, played_count, "", &b);
 	ok("psn merge: play time joins by the set Sony names for the title",
-	   strstr(text, "\"name\":\"Offline Only\",\"icon\":\"\",\"console\":{\"progress\":0,\"earned\":0,\"trophies\":0,\"last_earned\":0,\"seconds\":0,\"sessions\":0},"
+	   strstr(text, "\"name\":\"Offline Only\",\"icon\":\"\",\"console\":{\"progress\":0,\"earned\":0,\"trophies\":0,\"last_earned\":0,\"seconds\":0,\"sessions\":0,\"changed\":0},"
 	                "\"psn_play\":{\"seconds\":2700") && strstr(text, "\"played_without_trophies\":[]"));
 
 	static psn_trophy trophies[8];
@@ -1458,6 +1459,23 @@ static void test_psn_lists(void)
 	ok("trophy sensor: without the network and without names, the console's side alone",
 	   strstr(text, "{\"earned\":1,\"total\":2,\"set\":\"NPWR11111_00\",\"icon_base\":\"\",\"trophies\":[{\"id\":0,\"grade\":\"platinum\",\"earned\":true,\"name\":\"\",\"description\":\"\",\"earned_at\":") &&
 	       strstr(text, "{\"id\":1,\"grade\":\"bronze\",\"earned\":false,\"name\":\"\",\"description\":\"\"}]}"));
+	/* Ticked games only the account has become games of their own: a set, and a played title without one. */
+	static trophy_game sent[4];
+	sent[0] = console[0];
+	const int sent_count = psn_merge_account_games("NPWR22222_00,CUSA03333,NPWR11111_00", sets, set_count, played, played_count, sent, 1, 4);
+	ok("psn merge: ticked games of the account that the console lacks", sent_count == 3 && strcmp(sent[1].set, "NPWR22222_00") == 0 &&
+	       strcmp(sent[1].name, "Old Road") == 0 && sent[1].s.earned == 10 && sent[1].s.progress == 100 && sent[1].psn_trophies == 10 &&
+	       strcmp(sent[2].title_id, "CUSA03333") == 0 && sent[2].set[0] == 0 && sent[2].psn_played_s == 2700 &&
+	       psn_merge_account_games("", sets, set_count, played, played_count, sent, 1, 4) == 1);
+	char online_id[32], avatar[128];
+	bool plus = false;
+	ok("psn: the account's name, largest avatar and PS Plus",
+	   psn_profile_from_json("{\"onlineId\":\"some_one\",\"aboutMe\":\"\",\"avatars\":[{\"size\":\"s\",\"url\":\"https://example.invalid/s.png\"},"
+	                         "{\"size\":\"xl\",\"url\":\"https://example.invalid/xl.png\"}],\"isPlus\":true}",
+	                         online_id, sizeof(online_id), avatar, sizeof(avatar), &plus) &&
+	       strcmp(online_id, "some_one") == 0 && strcmp(avatar, "https://example.invalid/xl.png") == 0 && plus &&
+	       !psn_profile_from_json("{\"error\":{}}", online_id, sizeof(online_id), avatar, sizeof(avatar), &plus));
+
 	static char config[2048];
 	char config_topic[192];
 	readings none;
@@ -1473,7 +1491,7 @@ static void test_psn_lists(void)
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&console[0], false, &b);
 	ok("psn merge: a game's attributes for Home Assistant carry the account's side",
-	   strstr(text, "\"account_played_hours\":228.9,\"account_sessions\":24,\"psn_progress\":25,\"psn_earned\":15,\"psn_trophies\":46") != NULL);
+	   strstr(text, "\"account_played_hours\":228.9,\"account_sessions\":24,\"icon_url\":\"https://example.invalid/a.png\",\"psn_progress\":25,\"psn_earned\":15,\"psn_trophies\":46") != NULL);
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&console[1], false, &b);
 	ok("psn merge: a game the account does not know has none of them", !strstr(text, "psn_") && !strstr(text, "account_"));

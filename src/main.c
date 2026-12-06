@@ -343,6 +343,8 @@ static bool game_trophies(const char* title_id, trophy_game* out);
 static bool trophy_game_by_set(const char* set, trophy_game* out);
 static int trophy_games_copy(trophy_game* out, int cap);
 static void trophy_lists_set(bool on);
+/* How far the games are on their way to Home Assistant: of g_send_total, g_send_sent are through. */
+static volatile int g_send_total, g_send_sent;
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -724,6 +726,8 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		buf_init(&b, scratch, cap);
 		if (get && strcmp(what, "status") == 0) {
 			psn_status(&b);
+		} else if (get && strcmp(what, "progress") == 0) {
+			buf_addf(&b, "{\"sent\":%d,\"total\":%d}", g_send_sent, g_send_total);
 		} else if (get && strcmp(what, "overview") == 0) {
 			psn_overview(&b);
 		} else if (get && strncmp(what, "trophies/NPWR", 13) == 0 && strlen(what + 9) == 12 && what[18] == '_' &&
@@ -1767,6 +1771,7 @@ static int ha_games(const config* c, trophy_game* out, int cap)
 		out[at].last_played = p->last;
 	}
 	psn_fill(out, n);
+	if (c->trophies && c->psn) n = psn_add_ticked(c->trophy_games, out, n, cap);
 	return n;
 }
 
@@ -1931,7 +1936,9 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	if (f) fclose(f);
 	mkdir(CONFIG_DIRECTORY, 0755);
 	f = fopen(PUBLISHED_GAMES, "w");
+	g_send_total = n;
 	for (int i = 0; i < n; i++) {
+		g_send_sent = i;
 		if (f) fprintf(f, "%s\n", keys[i]);
 		int at = -1;
 		for (int k = 0; k < sent_count && at < 0; k++)
@@ -1970,6 +1977,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 		}
 	}
 	if (f) fclose(f);
+	g_send_sent = n;
 	return c->trophies ? publish_trophy_lists(m, r, games, n, force) : 0;
 }
 
