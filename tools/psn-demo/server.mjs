@@ -41,16 +41,25 @@ export function seconds(iso) {
 }
 const sum = (o) => (o ? (o.bronze || 0) + (o.silver || 0) + (o.gold || 0) + (o.platinum || 0) : null);
 
+/* "PS5" or "PS4" from a title ID, as the console writes it; null when the ID does not say. */
+const byTitleId = (id) => (/^PPSA/.test(id || "") ? "PS5" : /^CUSA/.test(id || "") ? "PS4" : null);
+/* True when a row's platform ("PS5", "PS4,PS5", …) is among the wanted ones; every row passes without a wish. */
+export const onPlatform = (platform, wanted) => !wanted || !wanted.length ||
+  String(platform || "").split(",").some((p) => wanted.includes(p.trim()));
+
 /* One row per trophy set (NPWR…_00), the ID both sides use; play time joins through the title ID. */
 export function merge(consoleTrophies, consolePlay, psnTitles, psnPlayed) {
   const rows = new Map();
   const row = (set) => { if (!rows.has(set)) rows.set(set, { set }); return rows.get(set); };
   for (const g of consoleTrophies) Object.assign(row(g.set), { name: g.name, title_id: g.title_id || null,
+    platform: g.platform || byTitleId(g.title_id),
     console: { progress: g.progress, earned: g.earned, trophies: g.trophies, last_earned: g.last_earned || null } });
   for (const t of psnTitles) {
     const r = row(t.npCommunicationId);
     r.name = r.name || t.trophyTitleName;
     r.icon = t.trophyTitleIconUrl;
+    /* The network knows the platform of every set, also of games that are no longer installed. */
+    r.platform = t.trophyTitlePlatform || r.platform || null;
     r.psn = { name: t.trophyTitleName, platform: t.trophyTitlePlatform, service: t.npServiceName, progress: t.progress,
       earned: sum(t.earnedTrophies), trophies: sum(t.definedTrophies), updated: t.lastUpdatedDateTime };
   }
@@ -71,11 +80,12 @@ export function merge(consoleTrophies, consolePlay, psnTitles, psnPlayed) {
     const play = { seconds: seconds(g.playDuration), sessions: g.playCount, first: g.firstPlayedDateTime, last: g.lastPlayedDateTime };
     const r = titleRow.get(id) || nameRow.get(plain(g.name));
     if (r && !r.psn_play) { r.psn_play = play; r.title_id = r.title_id || id; }
-    else unmatched.push({ title_id: id, name: g.name, icon: g.imageUrl, category: g.category, psn_play: play,
+    else unmatched.push({ title_id: id, name: g.name, icon: g.imageUrl, category: g.category, platform: byTitleId(id), psn_play: play,
       console_play: byTitle.has(id) ? { seconds: byTitle.get(id).seconds, sessions: byTitle.get(id).sessions } : null });
   }
   for (const r of rows.values()) {
     const c = r.console, p = r.psn;
+    r.platform = r.platform || byTitleId(r.title_id);
     r.status = c && p ? (c.earned === p.earned ? "same" : c.earned > p.earned ? "console ahead" : "psn ahead") : c ? "console only" : "psn only";
   }
   const when = (r) => Date.parse((r.psn && r.psn.updated) || (r.console && r.console.last_earned) || 0) || 0;
@@ -105,22 +115,54 @@ async function all() {
   }
   const merged = merge(trophies.ok ? trophies.value.games || [] : [], play.ok ? play.value.games || [] : [],
     titles.ok ? titles.value.trophyTitles || [] : [], played.ok ? played.value.titles || [] : []);
-  return { ps5: PS5, console: { ok: trophies.ok && play.ok, error: [trophies, play].filter((p) => !p.ok).map((p) => p.error).join("; ") || null,
+  /* "platforms" in config.json, e.g. ["PS5"], limits what is taken over at all. */
+  const wanted = Array.isArray(config.platforms) ? config.platforms : [];
+  merged.games = merged.games.filter((g) => onPlatform(g.platform, wanted));
+  merged.played_without_trophies = merged.played_without_trophies.filter((g) => onPlatform(g.platform, wanted));
+  return { ps5: PS5, platforms: wanted, console: { ok: trophies.ok && play.ok, error: [trophies, play].filter((p) => !p.ok).map((p) => p.error).join("; ") || null,
       version: state.ok ? state.value.version : null, model: state.ok && state.value.console ? state.value.console.model : null },
     psn: { ok: auth.ok && !psnError, error: psnError, summary: summary && summary.ok ? summary.value : null,
       titles: titles.ok ? titles.value.totalItemCount : null, played: played.ok ? (played.value.titles || []).length : null }, ...merged };
 }
 
 /* A set's trophies from the network: names, rarity and what this account earned. */
-async function title(set, service) {
+async function psnTrophies(set, service) {
   const auth = await authorization(), options = { npServiceName: service === "trophy" ? "trophy" : "trophy2" };
   const [defined, earned] = await Promise.all([psn.getTitleTrophies(auth, set, "all", options),
     psn.getUserTrophiesEarnedForTitle(auth, "me", set, "all", options)]);
   if (defined.error || earned.error) throw new Error((defined.error || earned.error).message || "The network refused the trophy list.");
   const mine = new Map((earned.trophies || []).map((t) => [t.trophyId, t]));
-  return { set, trophies: (defined.trophies || []).map((t) => { const e = mine.get(t.trophyId) || {};
+  return (defined.trophies || []).map((t) => { const e = mine.get(t.trophyId) || {};
     return { id: t.trophyId, name: t.trophyName, detail: t.trophyDetail, grade: t.trophyType, icon: t.trophyIconUrl, hidden: !!t.trophyHidden,
-      earned: !!e.earned, earned_at: e.earnedDateTime || null, rate: e.trophyEarnedRate != null ? Number(e.trophyEarnedRate) : null, rare: e.trophyRare ?? null }; }) };
+      earned: !!e.earned, earned_at: e.earnedDateTime || null, rate: e.trophyEarnedRate != null ? Number(e.trophyEarnedRate) : null }; });
+}
+
+/* One list per set from both sides, by the trophy's id, which Sony numbers the same on the console and on the
+   network. Each trophy says where it is earned: console, psn, or both. Either side may be missing (null). */
+export function mergeTrophies(set, fromConsole, fromPsn, ps5) {
+  const rows = new Map();
+  for (const t of fromConsole || []) rows.set(t.id, { id: t.id, grade: t.grade, name: t.name || t.name_en || null,
+    detail: t.description || t.description_en || null, name_en: t.name_en || null,
+    icon: ps5 ? `${ps5}/api/trophy-icon/${set}/${t.id}` : null, console: { earned: !!t.earned, earned_at: t.earned_at || null } });
+  for (const t of fromPsn || []) {
+    const r = rows.get(t.id) || { id: t.id };
+    rows.set(t.id, Object.assign(r, { grade: r.grade || t.grade, name: r.name || t.name, detail: r.detail || t.detail,
+      icon: t.icon || r.icon, hidden: t.hidden, rate: t.rate, psn: { earned: t.earned, earned_at: t.earned_at } }));
+  }
+  const list = [...rows.values()].sort((a, b) => a.id - b.id);
+  for (const r of list) {
+    const c = r.console && r.console.earned, p = r.psn && r.psn.earned;
+    r.earned = c || p || false;
+    r.where = c && p ? "both" : c ? "console" : p ? "psn" : "none";
+  }
+  return list;
+}
+
+async function title(set, service) {
+  const [c, p] = await Promise.all([settled(() => fromConsole("/api/trophies/" + set)), settled(() => psnTrophies(set, service))]);
+  if (!c.ok && !p.ok) throw new Error("Console: " + c.error + " · Network: " + p.error);
+  return { set, console_error: c.ok ? null : c.error, psn_error: p.ok ? null : p.error,
+    trophies: mergeTrophies(set, c.ok ? c.value.trophies : null, p.ok ? p.value : null, PS5) };
 }
 
 const send = (res, code, body, type) => { res.writeHead(code, { "Content-Type": type || "application/json; charset=utf-8", "Cache-Control": "no-store" }); res.end(body); };

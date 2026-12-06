@@ -73,7 +73,8 @@ tr.game{cursor:pointer}tr.game:hover td{background:rgba(255,255,255,.03)}
 </div>
 <script>
 var GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
-var data = null, filter = "all", open = {};
+var data = null, filter = "all", plat = "all", open = {};
+function onPlat(g) { return plat === "all" || String(g.platform || "").split(",").indexOf(plat) >= 0; }
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function dur(s) { if (s == null) return "–"; var m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
@@ -98,15 +99,19 @@ function sources() {
   }
 }
 function render() {
-  var counts = {}; data.games.forEach(function (g) { counts[g.status] = (counts[g.status] || 0) + 1; });
+  var shown = data.games.filter(onPlat), counts = {}, plats = {};
+  shown.forEach(function (g) { counts[g.status] = (counts[g.status] || 0) + 1; });
+  data.games.forEach(function (g) { String(g.platform || "?").split(",").forEach(function (p) { plats[p] = (plats[p] || 0) + 1; }); });
   $("tools").innerHTML = [["all", "All"], ["same", "Same"], ["console ahead", "Console ahead"], ["psn ahead", "PSN ahead"], ["console only", "Console only"], ["psn only", "PSN only"]].map(function (f) {
-    var n = f[0] === "all" ? data.games.length : counts[f[0]] || 0;
-    return '<button data-f="' + f[0] + '" class="' + (filter === f[0] ? "on" : "") + '">' + f[1] + " " + n + "</button>"; }).join("");
-  var rows = data.games.filter(function (g) { return filter === "all" || g.status === filter; });
+    var n = f[0] === "all" ? shown.length : counts[f[0]] || 0;
+    return '<button data-f="' + f[0] + '" class="' + (filter === f[0] ? "on" : "") + '">' + f[1] + " " + n + "</button>"; }).join("") +
+    '<span style="color:var(--faint);margin-left:10px">Platform</span>' + ["all"].concat(Object.keys(plats).sort().reverse()).map(function (p) {
+      return '<button data-p="' + esc(p) + '" class="' + (plat === p ? "on" : "") + '">' + (p === "all" ? "All" : esc(p) + " " + plats[p]) + "</button>"; }).join("");
+  var rows = shown.filter(function (g) { return filter === "all" || g.status === filter; });
   $("games").innerHTML = '<tr><th>Game</th><th>Console</th><th>Network</th><th></th><th class="r">Played · console</th><th class="r">Played · account</th><th class="r">Last change</th></tr>' + rows.map(function (g) {
     var icon = g.icon || (data.ps5 ? data.ps5 + "/api/game-icon/" + encodeURIComponent(g.title_id || g.set) : "");
     var tr = '<tr class="game" data-set="' + g.set + '" data-service="' + (g.psn ? g.psn.service : "") + '"><td><div class="gc"><img loading="lazy" src="' + esc(icon) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(g.name) +
-      '</b><small class="mono">' + esc(g.set) + (g.title_id ? " · " + esc(g.title_id) : "") + (g.psn ? " · " + esc(g.psn.platform) : "") + "</small></div></div></td><td>" + bar("c", g.console) + "</td><td>" + bar("p", g.psn) +
+      '</b><small class="mono">' + esc(g.set) + (g.title_id ? " · " + esc(g.title_id) : "") + (g.platform ? " · " + esc(g.platform) : "") + "</small></div></div></td><td>" + bar("c", g.console) + "</td><td>" + bar("p", g.psn) +
       '</td><td><span class="tag ' + g.status.replace(" ", "-") + '">' + g.status + '</span></td><td class="r num">' + (g.console_play ? dur(g.console_play.seconds) : "") + '</td><td class="r num">' + (g.psn_play ? dur(g.psn_play.seconds) : "") +
       '</td><td class="r num">' + day((g.psn && g.psn.updated) || (g.console && g.console.last_earned)) + "</td></tr>";
     if (open[g.set]) tr += '<tr><td colspan="7"><div class="list">' + open[g.set] + "</div></td></tr>";
@@ -122,13 +127,24 @@ function trophies(set, service) {
   if (open[set]) { delete open[set]; return render(); }
   open[set] = "Loading…"; render();
   fetch("api/title?set=" + set + "&service=" + service).then(function (r) { return r.json(); }).then(function (d) {
-    open[set] = d.error ? '<div class="err">' + esc(d.error) + "</div>" : d.trophies.map(function (t) {
-      return '<div class="t' + (t.earned ? "" : " no") + '"><img loading="lazy" src="' + esc(t.icon) + '" alt=""><div><div class="n"><i class="g" style="background:' + (GRADE[t.grade] || "#888") + '"></i>' + esc(t.name) + (t.hidden ? " · hidden" : "") +
-        '</div><div class="d">' + esc(t.detail) + '</div><div class="m">' + (t.rate != null ? t.rate + "% of players" : "") + (t.earned ? " · earned " + day(t.earned_at) : "") + " · ID " + t.id + "</div></div></div>"; }).join("");
+    /* Each trophy says where it is earned: on the console, on the network, or on both. */
+    var side = function (label, o) { return o ? label + " " + (o.earned ? "✓ " + day(o.earned_at) : "–") : ""; };
+    var note = { console: '<span class="tag console-ahead">not synced</span>', psn: '<span class="tag psn-ahead">network only</span>' };
+    open[set] = d.error ? '<div class="err">' + esc(d.error) + "</div>" :
+      (d.console_error ? '<div class="m" style="grid-column:1/-1;color:var(--faint)">Console: ' + esc(d.console_error) + "</div>" : "") +
+      (d.psn_error ? '<div class="m" style="grid-column:1/-1;color:var(--faint)">Network: ' + esc(d.psn_error) + " (a set the account never synced is unknown there)</div>" : "") +
+      d.trophies.map(function (t) {
+        return '<div class="t' + (t.earned ? "" : " no") + '"><img loading="lazy" src="' + esc(t.icon || "") + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><div class="n"><i class="g" style="background:' + (GRADE[t.grade] || "#888") + '"></i>' + esc(t.name || "Trophy " + t.id) + (t.hidden ? " · hidden" : "") + " " + (note[t.where] || "") +
+          '</div><div class="d">' + esc(t.detail || "") + '</div><div class="m">' + [side("Console", t.console), side("PSN", t.psn), t.rate != null ? t.rate + "% of players" : "", "ID " + t.id].filter(Boolean).join(" · ") + "</div></div></div>"; }).join("");
     render();
   });
 }
-$("tools").addEventListener("click", function (e) { var f = e.target.getAttribute("data-f"); if (f) { filter = f; render(); } });
+$("tools").addEventListener("click", function (e) {
+  var f = e.target.getAttribute("data-f"), p = e.target.getAttribute("data-p");
+  if (f) filter = f;
+  if (p) plat = p;
+  if (f || p) render();
+});
 $("games").addEventListener("click", function (e) { var tr = e.target.closest("tr.game"); if (tr) trophies(tr.getAttribute("data-set"), tr.getAttribute("data-service")); });
 fetch("api/all").then(function (r) { return r.json(); }).then(function (d) {
   if (d.error) { $("cBox").innerHTML = $("pBox").innerHTML = '<div class="err">' + esc(d.error) + "</div>"; return; }

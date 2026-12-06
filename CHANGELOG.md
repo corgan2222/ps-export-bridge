@@ -1,3 +1,21 @@
+## ps5-ha 0.30.0
+
+- `GET /api/trophies/<set>` on the web port: every trophy of a set with grade, state, the time earned and its names.
+- Games carry `platform` (`PS5` or `PS4`) in Home Assistant and in the page's API: by the title ID; a game with a
+  trophy set and no title ID counts as PS5.
+
+## homeassistant/ 0.4.0
+
+- `platforms` in the editors of the cards that show games: only PS5, only PS4, or both.
+
+## tools/psn-demo, second round
+
+- A set's trophies come from both sides, joined by the trophy's id: each says whether it is earned on the console,
+  on the network, or on both. A set the account never synced shows the console's list alone.
+- `platform` is a field of every game; the page filters by it, and `"platforms": ["PS5"]` in `config.json` limits
+  what is taken over.
+- The network's title IDs end in `_00`; play time also joins by the game's name.
+
 ## tools/psn-demo
 
 - A test page that joins PlayStation Network data (psn-api) and the console's data by trophy set: trophy progress on

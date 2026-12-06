@@ -29,3 +29,17 @@ grade).
 | `power_actions` | `true` or `false` (default `false`): the Rest mode and Power off buttons in Home Assistant |
 
 A `PUT` is saved to `/data/ps5-ha/config.json` (0600) and the payload connects again with it.
+
+## Trophies of a set (web port 9161)
+
+`GET /api/trophies/<set>`, for example `/api/trophies/NPWR21085_00`, answers every trophy of the set, earned or not:
+
+```json
+{"set":"NPWR21085_00","title_id":"PPSA38500","platform":"PS5","trophies":[
+  {"id":1,"grade":"bronze","earned":true,"earned_at":"2026-12-04T02:42:06Z",
+   "name":"…","description":"…","name_en":"…","description_en":"…"}]}
+```
+
+`name` and `description` are in German where the set has German texts, `name_en` and `description_en` in English;
+either pair is left out when the set lacks it. `404` for a set the console has no trophy data for.
+`/api/trophy-games` and `/api/playtime` carry `platform` per game: `PS5`, `PS4`, or empty when unknown.
