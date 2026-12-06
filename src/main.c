@@ -412,7 +412,8 @@ static void web_state(char* out, size_t cap)
 	readings r;
 	sources_read(&r);
 	fill_playtime(&r);
-	char conf[2048];
+	/* The public config with both game lists full (1023 bytes each) takes about 3.4 KB. */
+	char conf[4096];
 	Buf b;
 	buf_init(&b, out, cap);
 	pthread_mutex_lock(&g_lock);
@@ -543,6 +544,14 @@ static size_t trophy_icon_jpeg(const notification_row* t, int* total, unsigned c
 static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
                        size_t cap, http_response* out)
 {
+	/* A browser that reached the console under a public name (DNS rebinding) is refused before anything else. */
+	if (!http_local_host(head)) {
+		out->code = 403;
+		out->type = "application/json";
+		out->data = scratch;
+		snprintf(scratch, cap, "{\"error\":\"open the page by the console's address or a local name\"}");
+		return;
+	}
 	/* With a password set, every request needs it (HTTP Basic; the browser asks, the user name is ignored). */
 	char wanted[sizeof(g_config.web_password)], given[sizeof(g_config.web_password)];
 	pthread_mutex_lock(&g_lock);
@@ -676,9 +685,9 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			char name[sizeof(games[i].name)];
 			discovery_clean_title(games[i].name, name, sizeof(name));
 			buf_addf(&b, "%s{\"id\":\"", shown++ ? "," : "");
-			prom_label(&b, games[i].title_id);
+			add_json_text(&b, games[i].title_id);
 			buf_addf(&b, "\",\"name\":\"");
-			prom_label(&b, name);
+			add_json_text(&b, name);
 			buf_addf(&b, "\"}");
 		}
 		buf_addf(&b, "]}");
@@ -1082,7 +1091,6 @@ static void* serve_web(void* unused)
 
 /* ---- MQTT ---- */
 
-static char g_id[16];
 static char g_topic[160];
 
 /* The console's id: the MAC address of its first interface with one, without colons. */
@@ -1178,6 +1186,9 @@ static long long now_ms(void)
 #define EVENTS_TICK_MS 2000
 
 static event_state g_events;
+/* g_events is written by the events thread (watch_events) and by the MQTT loop (reading_events, which sets the
+   running game a trophy event names): every events_from_* call on it holds this lock. */
+static pthread_mutex_t g_events_lock = PTHREAD_MUTEX_INITIALIZER;
 static notifications_reader g_notifications;
 static volatile int g_games_due = 1; /* read ShadowMountPlus' titles again */
 
@@ -1222,6 +1233,23 @@ static void ring_add(const console_event* events, int count)
 		g_ring[g_ring_seq % EVENT_RING].seq = g_ring_seq;
 		g_ring[g_ring_seq % EVENT_RING].e = events[i];
 	}
+	pthread_mutex_unlock(&g_ring_lock);
+}
+
+/* Reads and clears a flag ring_add sets from the events thread (g_trophy_due, g_tgames_stale_due). */
+static bool take_flag(bool* flag)
+{
+	pthread_mutex_lock(&g_ring_lock);
+	const bool was = *flag;
+	*flag = false;
+	pthread_mutex_unlock(&g_ring_lock);
+	return was;
+}
+
+static void set_flag(bool* flag)
+{
+	pthread_mutex_lock(&g_ring_lock);
+	*flag = true;
 	pthread_mutex_unlock(&g_ring_lock);
 }
 
@@ -1270,26 +1298,37 @@ static void check_events(void)
 		snprintf(row.trophy_id, sizeof(row.trophy_id), "0");
 		snprintf(row.np_comm_id, sizeof(row.np_comm_id), "NPWR00000_00");
 		console_event simulated;
-		if (events_from_row(&g_events, &row, &simulated)) ring_add(&simulated, 1);
+		pthread_mutex_lock(&g_events_lock);
+		const int made = events_from_row(&g_events, &row, &simulated);
+		pthread_mutex_unlock(&g_events_lock);
+		if (made) ring_add(&simulated, 1);
 	}
 	static notification_row rows[NOTIFICATIONS_MAX_ROWS];
 	static console_event events[NOTIFICATIONS_MAX_ROWS];
 	int count = 0;
 	char error[128];
-	notifications_result result = notifications_poll(&g_notifications, g_events.last_id, g_events.last_updated_ms, rows,
-	                                                 &count, error, sizeof(error));
+	pthread_mutex_lock(&g_events_lock);
+	const long long last_id = g_events.last_id, last_updated_ms = g_events.last_updated_ms;
+	pthread_mutex_unlock(&g_events_lock);
+	notifications_result result = notifications_poll(&g_notifications, last_id, last_updated_ms, rows, &count, error, sizeof(error));
 	if (result == NOTIFICATIONS_ERROR) set_events_note(error);
 	if (result == NOTIFICATIONS_READ) {
 		struct timespec wall;
 		clock_gettime(CLOCK_REALTIME, &wall);
 		long long wall_ms = (long long)wall.tv_sec * 1000 + wall.tv_nsec / 1000000;
+		char skipped[sizeof(g_events.skipped)];
+		pthread_mutex_lock(&g_events_lock);
 		int n = events_from_notifications(&g_events, rows, count, wall_ms, events, NOTIFICATIONS_MAX_ROWS);
-		set_events_note(g_events.skipped[0] ? g_events.skipped : "");
+		snprintf(skipped, sizeof(skipped), "%s", g_events.skipped);
+		pthread_mutex_unlock(&g_events_lock);
+		set_events_note(skipped);
 		ring_add(events, n);
 	}
 	storage_status storage;
 	sources_read_storage(&storage);
+	pthread_mutex_lock(&g_events_lock);
 	int n = events_from_storage(&g_events, &storage, events, NOTIFICATIONS_MAX_ROWS);
+	pthread_mutex_unlock(&g_events_lock);
 	if (n > 0) g_games_due = 1; /* a copy, move or delete can change the list of titles */
 	ring_add(events, n);
 }
@@ -1317,7 +1356,9 @@ static void* watch_events(void* unused)
 static int reading_events(mqtt* m, const readings* r)
 {
 	console_event events[2];
+	pthread_mutex_lock(&g_events_lock);
 	int n = events_from_reading(&g_events, r, events, 2);
+	pthread_mutex_unlock(&g_events_lock);
 	return publish_events(m, events, n);
 }
 
@@ -1331,8 +1372,11 @@ static int g_chain_count;
 static long long g_chain_mtime = -1;
 static game_entry g_games[GAMES_MAX];
 static int g_games_count = -1;
-static char g_selected[16]; /* the title chosen in the select */
-static char g_processes[PROCS_MAX][20];
+static char g_selected[16]; /* the title chosen in the select; written under g_command_lock and g_lock */
+static char g_processes[PROCS_MAX][20]; /* the MQTT loop's (publish_chain_state) */
+/* Commands come from the MQTT loop (on_message) and from the web thread (web_command): one at a time. The MQTT
+   loop also takes it while it replaces g_games and g_chain, which the commands read. */
+static pthread_mutex_t g_command_lock = PTHREAD_MUTEX_INITIALIZER;
 
 /* Reads the boot chain again when its file changed (or another one is used). True when the list of payloads
    changed. */
@@ -1356,8 +1400,10 @@ static bool load_chain(void)
 	}
 	bool changed = count != g_chain_count;
 	for (int i = 0; !changed && i < count; i++) changed = strcmp(next[i].object, g_chain[i].object) != 0;
+	pthread_mutex_lock(&g_command_lock);
 	memcpy(g_chain, next, sizeof(next));
 	g_chain_count = count;
+	pthread_mutex_unlock(&g_command_lock);
 	return changed;
 }
 
@@ -1433,8 +1479,10 @@ static int refresh_games(mqtt* m, const readings* r)
 	int count = sources_read_games(next, GAMES_MAX);
 	if (count < 0) return 0;
 	if (count == g_games_count && memcmp(next, g_games, sizeof(game_entry) * (size_t)count) == 0) return 0;
+	pthread_mutex_lock(&g_command_lock);
 	memcpy(g_games, next, sizeof(next));
 	g_games_count = count;
+	pthread_mutex_unlock(&g_command_lock);
 	return publish_games_discovery(m, r);
 }
 
@@ -1581,7 +1629,12 @@ static bool read_game_trophies(const char* title_id, trophy_game* out)
 	for (const char* c = title_id; valid && *c; c++) valid = (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9');
 	if (!valid) return false;
 	char path[160];
-	static unsigned char buffer[1 << 20];
+	/* On the heap, made once: large static buffers took the console down (tools/check_static.py). Only
+	   game_trophies calls this, under its lock. */
+	static unsigned char* buffer;
+	if (!buffer) buffer = malloc(1 << 20);
+	if (!buffer) return false;
+	const size_t buffer_cap = 1 << 20;
 	snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/trophy2/npbind.dat", title_id);
 	FILE* f = fopen(path, "rb");
 	if (!f) {
@@ -1611,7 +1664,7 @@ static bool read_game_trophies(const char* title_id, trophy_game* out)
 	}
 	closedir(d);
 	if (!best[0] || !(f = fopen(best, "rb"))) return false;
-	n = fread(buffer, 1, sizeof(buffer), f);
+	n = fread(buffer, 1, buffer_cap, f);
 	fclose(f);
 	if (!trophies_summary(buffer, n, &out->s)) return false;
 	trophy_game_names(out);
@@ -1715,14 +1768,19 @@ static void map_title_ids(trophy_game* games, int count)
 static bool app_title_name(const char* title_id, char* out, size_t cap)
 {
 	char path[96];
-	static char text[16 * 1024];
+	enum { TEXT_CAP = 16 * 1024 };
 	snprintf(path, sizeof(path), "/user/appmeta/%s/param.json", title_id);
 	FILE* f = fopen(path, "r");
 	if (!f) return false;
-	size_t n = fread(text, 1, sizeof(text) - 1, f);
+	/* A buffer per call: the MQTT loop (ha_games) and the web thread both ask. */
+	char* text = malloc(TEXT_CAP);
+	size_t n = text ? fread(text, 1, TEXT_CAP - 1, f) : 0;
 	fclose(f);
+	if (!text) return false;
 	text[n] = 0;
-	return trophies_app_title(text, out, cap);
+	const bool found = trophies_app_title(text, out, cap);
+	free(text);
+	return found;
 }
 
 static void read_trophy_games(void)
@@ -1965,9 +2023,6 @@ static int played_games(played_game* out)
 	return count;
 }
 
-static void prom_label(Buf* b, const char* text);
-
-static bool chosen_set(const char* list, const char* set);
 static int selected_trophy_games(const char* chosen, const char* off, trophy_game* out, int cap);
 
 /* "chosen": ticked on the web page; "via_trophies": Home Assistant gets it anyway, as a chosen trophy game. */
@@ -1980,11 +2035,11 @@ static void playtime_json(const char* chosen, const char* off, bool trophies, Bu
 	buf_addf(b, "{\"games\":[");
 	for (int i = 0; i < n; i++) {
 		buf_addf(b, "%s{\"id\":\"", i ? "," : "");
-		prom_label(b, list[i].t.id);
+		add_json_text(b, list[i].t.id);
 		buf_addf(b, "\",\"name\":\"");
 		char name[sizeof(list[i].name)];
 		discovery_clean_title(list[i].name, name, sizeof(name)); /* as Home Assistant shows it */
-		prom_label(b, name);
+		add_json_text(b, name);
 		bool via = false;
 		for (int k = 0; k < s && !via; k++) via = strcmp(selected[k].title_id, list[i].t.id) == 0;
 		/* Its trophy set, so the web page can tick it again whichever of the two was unticked. */
@@ -2099,12 +2154,15 @@ static unsigned text_hash(const char* s)
 static int ha_games(const config* c, trophy_game* out, int cap)
 {
 	int n = c->trophies ? selected_trophy_games(c->trophy_games, c->games_off, out, cap) : 0;
-	static playtotals totals;
-	pthread_mutex_lock(&g_playtime_lock);
-	totals = g_totals;
-	pthread_mutex_unlock(&g_playtime_lock);
-	for (int i = 0; i < totals.count; i++) {
-		const playtotal* p = &totals.t[i];
+	/* A copy per call: the MQTT loop and the web thread (/api/ha/games) both ask. */
+	playtotals* totals = malloc(sizeof(*totals));
+	if (totals) {
+		pthread_mutex_lock(&g_playtime_lock);
+		*totals = g_totals;
+		pthread_mutex_unlock(&g_playtime_lock);
+	}
+	for (int i = 0; totals && i < totals->count; i++) {
+		const playtotal* p = &totals->t[i];
 		int at = -1;
 		for (int k = 0; k < n && at < 0; k++)
 			if (strcmp(out[k].title_id, p->id) == 0) at = k;
@@ -2120,6 +2178,7 @@ static int ha_games(const config* c, trophy_game* out, int cap)
 		out[at].sessions = p->sessions;
 		out[at].last_played = p->last;
 	}
+	free(totals);
 	psn_fill(out, n);
 	if (c->trophies && c->psn) n = psn_add_ticked(c->trophy_games, out, n, cap);
 	return n;
@@ -2128,22 +2187,21 @@ static int ha_games(const config* c, trophy_game* out, int cap)
 /* Every game with trophy progress as it is now, with its play time here, at most cap; the count. */
 static int trophy_games_copy(trophy_game* out, int cap)
 {
-	static playtotals totals;
 	refresh_trophy_games(false);
 	pthread_mutex_lock(&g_tgames_lock);
 	const int count = g_tgames_count < cap ? g_tgames_count : cap;
 	memcpy(out, g_tgames, sizeof(trophy_game) * (size_t)count);
 	pthread_mutex_unlock(&g_tgames_lock);
+	/* The play time is read under its lock, straight into the copy. */
 	pthread_mutex_lock(&g_playtime_lock);
-	totals = g_totals;
-	pthread_mutex_unlock(&g_playtime_lock);
-	for (int i = 0; i < totals.count; i++)
+	for (int i = 0; i < g_totals.count; i++)
 		for (int k = 0; k < count; k++)
-			if (out[k].title_id[0] && strcmp(out[k].title_id, totals.t[i].id) == 0) {
-				out[k].played_s = totals.t[i].s;
-				out[k].sessions = totals.t[i].sessions;
-				out[k].last_played = totals.t[i].last;
+			if (out[k].title_id[0] && strcmp(out[k].title_id, g_totals.t[i].id) == 0) {
+				out[k].played_s = g_totals.t[i].s;
+				out[k].sessions = g_totals.t[i].sessions;
+				out[k].last_played = g_totals.t[i].last;
 			}
+	pthread_mutex_unlock(&g_playtime_lock);
 	return count;
 }
 
@@ -2213,7 +2271,7 @@ static size_t account_icon(const char* key, const char* url, unsigned char* out,
 
 /* The newest screenshot as an image for Home Assistant, sent when a newer one appeared; looked for once a minute.
    Not while a game runs: shrinking a 4K picture needs tens of megabytes for a moment. */
-static int publish_screenshot(mqtt* m, const readings* r, const config* c, bool force)
+static int publish_screenshot(mqtt* m, const readings* r, bool force)
 {
 	static char sent_path[512], entity[2048], attributes[600];
 	static long long sent_changed, next_look;
@@ -2222,7 +2280,6 @@ static int publish_screenshot(mqtt* m, const readings* r, const config* c, bool 
 	char config_topic[192], base[64], t[96], path[512];
 	long long changed = 0, size = 0;
 	if (force) known = false, sent_changed = 0, next_look = 0;
-	(void)c;
 	if (r->game_running || now_ms() < next_look) return 0;
 	next_look = now_ms() + 60000;
 	if (!captures_newest(SCREENSHOTS_ROOT, 4, path, sizeof(path), &changed, &size)) return 0;
@@ -2407,8 +2464,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	if (force) sent_count = 0, last[0] = 0;
 	Buf b;
 	buf_init(&b, storage, sizeof(storage));
-	trophy_games_json(false, g_tgames_stale_due, c->trophy_games, c->games_off, &b);
-	g_tgames_stale_due = false;
+	trophy_games_json(false, take_flag(&g_tgames_stale_due), c->trophy_games, c->games_off, &b);
 	if (!c->trophies) snprintf(storage, sizeof(storage), "%s", ""); /* the retained list goes too */
 	if (!b.truncated && strcmp(storage, last) != 0) {
 		snprintf(last, sizeof(last), "%s", storage);
@@ -2508,7 +2564,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	}
 	if (f) fclose(f);
 	g_send_sent = n;
-	if (publish_screenshot(m, r, c, force) != 0) return -1;
+	if (publish_screenshot(m, r, force) != 0) return -1;
 	return publish_account(m, r, c, force);
 }
 
@@ -2705,7 +2761,11 @@ static void ha_extras_json(Buf* b)
 		add_json_text(b, titles[i].name);
 		buf_addf(b, "\"}");
 	}
-	buf_addf(b, "],\"selected\":\"%s\"}", g_selected);
+	char selected[sizeof(g_selected)];
+	pthread_mutex_lock(&g_lock);
+	snprintf(selected, sizeof(selected), "%s", g_selected);
+	pthread_mutex_unlock(&g_lock);
+	buf_addf(b, "],\"selected\":\"%s\"}", selected);
 	pthread_mutex_unlock(&lock);
 }
 
@@ -2731,8 +2791,7 @@ static int publish_game_trophies(mqtt* m, const readings* r, bool force)
 static int publish_last_trophy(mqtt* m)
 {
 	if (!g_send_trophies) return 0;
-	if (!g_trophy_due) return 0;
-	g_trophy_due = false;
+	if (!take_flag(&g_trophy_due)) return 0;
 	static notification_row t;
 	if (!notifications_last_trophy(NOTIFICATIONS_PATH, &t) || t.id == g_trophy_sent) return 0;
 	static unsigned char jpeg[60 * 1024];
@@ -2763,11 +2822,14 @@ static void tell(const char* text)
 	notify_rich("Home Assistant", text, access(ICON_PATH, R_OK) == 0 ? ICON_URL : NULL);
 }
 
+/* The process list the commands read, apart from the MQTT loop's g_processes; under g_command_lock. */
+static char g_command_processes[PROCS_MAX][20];
+
 static bool game_runs(void)
 {
-	int count = procs_names(g_processes, PROCS_MAX);
+	int count = procs_names(g_command_processes, PROCS_MAX);
 	for (int i = 0; i < count; i++)
-		if (strcmp(g_processes[i], "eboot.bin") == 0) return true;
+		if (strcmp(g_command_processes[i], "eboot.bin") == 0) return true;
 	return false;
 }
 
@@ -2781,8 +2843,8 @@ static void start_payload(const char* object)
 	if (!p || !p->can_start) return; /* not a button this payload offers */
 	if (last && now_ms() - last < 10000) return;
 	last = now_ms();
-	int count = procs_names(g_processes, PROCS_MAX);
-	int running = chain_running(p, (const char(*)[20])g_processes, count);
+	int count = procs_names(g_command_processes, PROCS_MAX);
+	int running = chain_running(p, (const char(*)[20])g_command_processes, count);
 	if (running != 0) {
 		snprintf(text, sizeof(text), running > 0 ? "%s runs already" : "%s: cannot tell whether it runs", p->name);
 		tell(text);
@@ -2909,7 +2971,7 @@ static const char* notify_image(const char* url, bool cover)
 	return address;
 }
 
-/* Carries out a command. Notifications at most one per 2 seconds. */
+/* Carries out a command, with g_command_lock held. Notifications at most one per 2 seconds. */
 static void run(const command* c, const session_context* s)
 {
 	static long long last_notify;
@@ -2931,7 +2993,9 @@ static void run(const command* c, const session_context* s)
 		start_payload(c->text);
 		break;
 	case COMMAND_SELECT_GAME:
+		pthread_mutex_lock(&g_lock); /* ha_extras_json reads it without the command lock */
 		snprintf(g_selected, sizeof(g_selected), "%s", c->text);
+		pthread_mutex_unlock(&g_lock);
 		break;
 	case COMMAND_START_GAME:
 		start_game();
@@ -2948,8 +3012,10 @@ static void web_command(const char* action, const char* body, char* scratch, siz
 	char topic[96];
 	static config conf;
 	snprintf(topic, sizeof(topic), "ps5/%s/command/%.40s", g_id, action);
+	pthread_mutex_lock(&g_command_lock);
 	const command c = discovery_command(g_id, topic, strlen(topic), (const unsigned char*)body, strlen(body));
 	if (c.kind == COMMAND_NONE) {
+		pthread_mutex_unlock(&g_command_lock);
 		out->code = 400;
 		snprintf(scratch, cap, "{\"error\":\"unknown command or not valid\"}");
 		return;
@@ -2959,6 +3025,7 @@ static void web_command(const char* action, const char* body, char* scratch, siz
 	pthread_mutex_unlock(&g_lock);
 	const session_context s = { NULL, &conf };
 	run(&c, &s);
+	pthread_mutex_unlock(&g_command_lock);
 	snprintf(scratch, cap, "{\"ok\":true}");
 }
 
@@ -2971,8 +3038,10 @@ static void on_message(const char* t, size_t t_len, const unsigned char* payload
 		if (len == 6 && memcmp(payload, "online", 6) == 0) g_rediscover = 1;
 		return;
 	}
+	pthread_mutex_lock(&g_command_lock);
 	command c = discovery_command(g_id, t, t_len, payload, len);
 	run(&c, (const session_context*)context);
+	pthread_mutex_unlock(&g_command_lock);
 }
 
 #define GAME_CHECK_MS 5000 /* how often the session looks whether a game started or stopped */
@@ -3014,7 +3083,7 @@ static int session(const config* c)
 	session_context context = { &m, c };
 	load_chain();
 	g_art_due = true;
-	g_trophy_due = true;
+	set_flag(&g_trophy_due);
 	g_trophy_sent = 0;
 	if (publish_all_discovery(&m, &r, c) != 0 || publish_text(&m, will, "online", 1) != 0 ||
 	    mqtt_subscribe(&m, topic("command/#")) != 0 || mqtt_subscribe(&m, DISCOVERY_PREFIX "/status") != 0 ||
@@ -3105,6 +3174,7 @@ int main(void)
 	}
 	measure_set(g_config.measure);
 	collect_start();
+	media_token_load(); /* before the web thread, which hands the token out */
 	pthread_t api, web;
 	pthread_create(&api, NULL, serve_api, NULL);
 	pthread_create(&web, NULL, serve_web, NULL);
@@ -3115,7 +3185,6 @@ int main(void)
 	pthread_t watcher;
 	pthread_create(&watcher, NULL, watch_events, NULL);
 	pthread_detach(watcher);
-	media_token_load();
 	mediasrv_start(CAPTURES_ROOT, g_media_token);
 	announce();
 	pthread_detach(counter);

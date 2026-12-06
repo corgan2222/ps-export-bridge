@@ -68,6 +68,31 @@ static const char* reason(int code)
 	}
 }
 
+int http_body_length(const char* req, size_t cap, size_t* want)
+{
+	*want = 0;
+	const char* end = strstr(req, "\r\n\r\n");
+	if (end == NULL) return 400;
+	for (const char* line = strstr(req, "\r\n"); line && line < end; line = strstr(line + 2, "\r\n")) {
+		if (strncasecmp(line + 2, "Content-Length:", 15) != 0) continue;
+		/* Digits only: strtoul would take "-1" and wrap it to SIZE_MAX. */
+		const char* v = line + 17;
+		while (*v == ' ' || *v == '\t') v++;
+		if (*v < '0' || *v > '9') return 400;
+		char* stop = NULL;
+		errno = 0;
+		unsigned long n = strtoul(v, &stop, 10);
+		while (*stop == ' ' || *stop == '\t') stop++;
+		if (*stop != '\r') return 400;
+		if (errno == ERANGE) return 413;
+		*want = n;
+	}
+	size_t head = (size_t)(end + 4 - req);
+	/* No addition: head + want could wrap around. */
+	if (head >= cap || *want > cap - 1 - head) return 413;
+	return 0;
+}
+
 /* Reads one request: the head, then Content-Length bytes of body. 0, or the status to answer. */
 static int read_request(int fd, char* req, size_t cap, char** body)
 {
@@ -88,11 +113,9 @@ static int read_request(int fd, char* req, size_t cap, char** body)
 	}
 	*body = end + 4;
 	size_t want = 0;
-	for (char* line = strstr(req, "\r\n"); line && line < end; line = strstr(line + 2, "\r\n")) {
-		if (strncasecmp(line + 2, "Content-Length:", 15) == 0) want = strtoul(line + 17, NULL, 10);
-	}
+	int status = http_body_length(req, cap, &want);
+	if (status != 0) return status;
 	size_t head = (size_t)(*body - req);
-	if (head + want + 1 > cap) return 413;
 	while (got < head + want) {
 		if (now_ms() > deadline) return 400;
 		ssize_t n = recv(fd, req + got, head + want - got, 0);
@@ -343,6 +366,55 @@ int http_header(const char* head, const char* name, char* out, size_t cap)
 			return 1;
 		}
 	}
+	return 0;
+}
+
+/* Whether a header whose name starts with prefix is in the head. */
+static int has_header_prefix(const char* head, const char* prefix)
+{
+	size_t n = strlen(prefix);
+	const char* end = strstr(head, "\r\n\r\n");
+	for (const char* line = strstr(head, "\r\n"); line && (!end || line < end); line = strstr(line + 2, "\r\n"))
+		if (strncasecmp(line + 2, prefix, n) == 0) return 1;
+	return 0;
+}
+
+static int ends_with(const char* text, size_t len, const char* suffix)
+{
+	size_t n = strlen(suffix);
+	return len > n && text[len - n - 1] == '.' && strncasecmp(text + len - n, suffix, n) == 0;
+}
+
+int http_local_host(const char* head)
+{
+	char host[260];
+	/* Not a browser (Home Assistant, curl): nothing a web page could have sent. */
+	if (!http_header(head, "Origin", host, sizeof(host)) && !has_header_prefix(head, "Sec-Fetch-")) return 1;
+	if (!http_header(head, "Host", host, sizeof(host)) || !host[0]) return 0;
+	if (host[0] == '[') {
+		char* close = strchr(host, ']');
+		if (!close || (close[1] != 0 && close[1] != ':')) return 0;
+		*close = 0;
+		struct in6_addr a6;
+		return inet_pton(AF_INET6, host + 1, &a6) == 1;
+	}
+	char* colon = strchr(host, ':');
+	if (colon) *colon = 0;
+	size_t len = strlen(host);
+	if (len && host[len - 1] == '.') host[--len] = 0; /* "ps5.local." names the same host */
+	if (len == 0) return 0;
+	for (size_t i = 0; i < len; i++) {
+		char c = host[i];
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-')) return 0;
+	}
+	struct in_addr a4;
+	if (inet_pton(AF_INET, host, &a4) == 1) return 1;
+	if (strcasecmp(host, "localhost") == 0 || strchr(host, '.') == NULL) return 1;
+	/* Names that only resolve inside a home network: a public name could point at this console's address
+	   (DNS rebinding) and let a web page talk to it as if it were the page itself. */
+	static const char* const LOCAL[] = { "local", "lan", "home", "internal", "home.arpa", "localdomain", "fritz.box" };
+	for (size_t i = 0; i < sizeof(LOCAL) / sizeof(LOCAL[0]); i++)
+		if (ends_with(host, len, LOCAL[i])) return 1;
 	return 0;
 }
 

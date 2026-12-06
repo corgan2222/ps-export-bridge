@@ -9,8 +9,4 @@
    All calls share one wall-clock budget; the game list is cached. */
 void metrics_shadowmount(Buf* b);
 
-/* Forget the cached game list. Only used by the tests, which need each
-   case to start from a known state. */
-void metrics_shadowmount_reset_cache(void);
-
 #endif

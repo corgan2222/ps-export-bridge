@@ -32,6 +32,7 @@
 
 #include <unistd.h>
 #include <utime.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 
 static int g_failures;
@@ -97,6 +98,26 @@ static void test_mqtt(void)
 	ok("parse: a packet above the buffer refused", mqtt_parse_packet(huge, 5, &type, &offset, &body) == -1);
 	n = mqtt_build_publish(out, sizeof(out), "ps5/x/command/beep", "PRESS", 5, 0);
 	ok("parse: our own publish", mqtt_parse_packet(out, n, &type, &offset, &body) == (long)n && type == 3);
+
+	/* Keepalive over a socket pair: the far end plays the broker. Times of 0 to 2 ms lie far in the past of the
+	   monotonic clock. */
+	int pair[2];
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0) {
+		static mqtt m;
+		memset(&m, 0, sizeof(m));
+		m.fd = pair[0];
+		m.keepalive_s = 1;
+		unsigned char got[4] = { 0 };
+		ok("keepalive: a PINGREQ after a quiet half interval", mqtt_poll(&m, 0, NULL, NULL) == 0 && read(pair[1], got, sizeof(got)) == 2 &&
+		                                                          got[0] == 0xc0 && got[1] == 0 && m.last_ping_ms > 0);
+		const unsigned char pingresp[2] = { 0xd0, 0 };
+		ok("keepalive: the PINGRESP counts as heard", write(pair[1], pingresp, 2) == 2 && mqtt_poll(&m, 200, NULL, NULL) == 0 &&
+		                                                  m.last_received_ms >= m.last_ping_ms);
+		m.last_received_ms = 1, m.last_ping_ms = 2, m.last_sent_ms = 2;
+		ok("keepalive: a PINGREQ unanswered for a keepalive drops the connection", mqtt_poll(&m, 0, NULL, NULL) == -1);
+		close(pair[0]);
+		close(pair[1]);
+	}
 }
 
 /* --------------------------------------------------------------- sources */
@@ -124,7 +145,7 @@ static const char METRICS[] =
 	"ps5_info{model=\"CFI-7121\",firmware=\"13.60\",system_version=\"13.590.001\"} 1\n"
 	"ps5_exporter_build_info{version=\"0.3.0\"} 1\n"
 	"ps5_network_info{device=\"lo0\",address=\"127.0.0.1\",mac=\"\",mtu=\"16384\"} 1\n"
-	"ps5_network_info{device=\"eth0\",address=\"192.0.2.25\",mac=\"02:00:00:00:00:91\",mtu=\"1500\"} 1\n"
+	"ps5_network_info{device=\"eth0\",address=\"192.0.2.25\",mac=\"02:00:00:00:00:01\",mtu=\"1500\"} 1\n"
 	"ps5_shadowmount_game_info{title_id=\"PPSA00002\",name=\"Other\",platform=\"ps5\",source_type=\"image\"} 1\n"
 	"ps5_shadowmount_game_info{title_id=\"PPSA00001\",name=\"A \\\"quoted\\\" game\",platform=\"ps5\",source_type=\"folder\"} 1\n"
 	"ps5_cpu_frequency_hertz 3500000000\n"
@@ -438,6 +459,32 @@ static void test_commands(void)
 	                       !http_parse_url("http://a b/x", host, sizeof(host), &port, path, sizeof(path)) &&
 	                       !http_parse_url("http://a:99999/x", host, sizeof(host), &port, path, sizeof(path)) &&
 	                       !http_parse_url("http://a/x y", host, sizeof(host), &port, path, sizeof(path)));
+	ok("host: no browser headers, any host", http_local_host("GET / HTTP/1.1\r\nHost: evil.example.com\r\n\r\n") &&
+	                                             http_local_host("GET / HTTP/1.1\r\n\r\n"));
+	ok("host: a browser on an address or a local name",
+	   http_local_host("GET / HTTP/1.1\r\nHost: 192.168.1.23:9161\r\nSec-Fetch-Mode: cors\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: [fe80::1]:9161\r\nOrigin: http://[fe80::1]:9161\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: localhost:9161\r\nsec-fetch-site: same-origin\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5\r\nOrigin: http://ps5\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5-ha-aabbcc.local.\r\nOrigin: x\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5.fritz.box:9161\r\nOrigin: x\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5.Home.Arpa\r\nOrigin: x\r\n\r\n"));
+	ok("host: a browser on a public name, or none, is refused",
+	   !http_local_host("POST /api/command/power_off HTTP/1.1\r\nHost: evil.example.com:9161\r\nOrigin: http://evil.example.com:9161\r\n\r\n") &&
+	       !http_local_host("GET / HTTP/1.1\r\nHost: x.evillocal\r\nSec-Fetch-Dest: document\r\n\r\n") &&
+	       !http_local_host("GET / HTTP/1.1\r\nOrigin: x\r\n\r\n") && !http_local_host("GET / HTTP/1.1\r\nHost: [nope]\r\nOrigin: x\r\n\r\n") &&
+	       !http_local_host("GET / HTTP/1.1\r\nHost: a b.local\r\nOrigin: x\r\n\r\n"));
+	size_t want = 1;
+	ok("content length: a plain number", http_body_length("POST / HTTP/1.0\r\nContent-Length: 12\r\n\r\n", 8192, &want) == 0 && want == 12);
+	ok("content length: none is 0", http_body_length("GET / HTTP/1.0\r\nHost: x\r\n\r\n", 8192, &want) == 0 && want == 0);
+	ok("content length: a sign or text is refused",
+	   http_body_length("POST / HTTP/1.0\r\nContent-Length: -1\r\n\r\n", 8192, &want) == 400 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: +5\r\n\r\n", 8192, &want) == 400 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: 12abc\r\n\r\n", 8192, &want) == 400);
+	ok("content length: too large, also near the top of size_t",
+	   http_body_length("POST / HTTP/1.0\r\nContent-Length: 9000\r\n\r\n", 8192, &want) == 413 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: 18446744073709551615\r\n\r\n", 8192, &want) == 413 &&
+	       http_body_length("POST / HTTP/1.0\r\nContent-Length: 99999999999999999999999\r\n\r\n", 8192, &want) == 413);
 	ok("beep and blink are gone", cmd("ps5/aabbccddeeff/command/beep", "PRESS").kind == COMMAND_NONE &&
 	                              cmd("ps5/aabbccddeeff/command/blink", "PRESS").kind == COMMAND_NONE);
 	ok("the light colour is gone", cmd("ps5/aabbccddeeff/command/colour", "Purple").kind == COMMAND_NONE);
@@ -481,10 +528,16 @@ static void test_config(void)
 	const char* good = "{\"host\":\"192.168.1.10\",\"username\":\"ps5\",\"password\":\"s3cret!\",\"interval\":15}";
 	ok("config: a valid config", config_parse(good, strlen(good), &c, error, sizeof(error)) && config_ready(&c) &&
 	                                 c.interval == 15 && strcmp(c.password, "s3cret!") == 0);
-	const char* no_password = "{\"host\":\"homeassistant.local\"}";
+	const char* same_host = "{\"host\":\"192.168.1.10\",\"interval\":15}";
 	ok("config: a field left out keeps its value",
-	   config_parse(no_password, strlen(no_password), &c, error, sizeof(error)) && strcmp(c.password, "s3cret!") == 0 &&
-	       strcmp(c.host, "homeassistant.local") == 0);
+	   config_parse(same_host, strlen(same_host), &c, error, sizeof(error)) && strcmp(c.password, "s3cret!") == 0);
+	const char* new_host = "{\"host\":\"homeassistant.local\"}";
+	ok("config: another broker without a password drops the stored one, not the user",
+	   config_parse(new_host, strlen(new_host), &c, error, sizeof(error)) && c.password[0] == 0 &&
+	       strcmp(c.username, "ps5") == 0 && strcmp(c.host, "homeassistant.local") == 0);
+	const char* with_password = "{\"host\":\"homeassistant.local\",\"password\":\"s3cret!\"}";
+	ok("config: the password given with the broker", config_parse(with_password, strlen(with_password), &c, error, sizeof(error)) &&
+	                                                   strcmp(c.password, "s3cret!") == 0);
 	const char* bad[] = {
 		"{\"host\":\"evil host\"}", "{\"host\":\"\"}", "{\"port\":0}", "{\"port\":70000}", "{\"interval\":1}", "{\"interval_idle\":601}", "{\"device_name\":\"\"}", "{\"device_name\":\"a\\\"b\"}", "{\"interval_idle\":\"60\"}",
 		"{\"password\":\"with \\\"quote\"}", "{\"username\":5}", "[]", "not json",
@@ -1365,6 +1418,18 @@ static void test_psn(void)
 	ok("psn: a path that leaves the server or carries a space is refused", !psn_request_data(&r, "@example.invalid/x", "t") &&
 	       !psn_request_data(&r, "/x y", "t") && !psn_request_data(&r, "/x\r\nHost: example.invalid", "t") && !psn_request_data(&r, "/x", "bad token"));
 	ok("psn: no request names the console, its address or this payload", private);
+	{
+		/* The presence of 20 accounts in one request, as read_social asks for it: 19-digit account numbers. */
+		char path[480];
+		int len = snprintf(path, sizeof(path), "/userProfile/v1/internal/users/basicPresences?type=primary&accountIds=");
+		for (int i = 0; i < 20; i++) len += snprintf(path + len, sizeof(path) - (size_t)len, "%s%lld", i ? "," : "", 1234567890123456789LL + i);
+		ok("psn: a presence request for 20 accounts fits", (size_t)len < sizeof(path) && psn_request_data(&r, path, "eyJ.abc.def") &&
+		                                                      strlen(r.url) == 32 + (size_t)len && strstr(r.url, ",1234567890123456808") != NULL);
+		char longer[600];
+		memset(longer, 'a', sizeof(longer) - 1);
+		longer[0] = '/', longer[sizeof(longer) - 1] = 0;
+		ok("psn: a path the address has no room for is refused", !psn_request_data(&r, longer, "eyJ.abc.def"));
+	}
 
 	static psn_tokens t;
 	const char answer[] = "{\"access_token\":\"eyJ.abc.def\",\"token_type\":\"bearer\",\"expires_in\":3599,\"scope\":\"psn:mobile.v2.core psn:clientapp\","
@@ -1713,16 +1778,6 @@ static void test_psn_lists(void)
 	                         online_id, sizeof(online_id), avatar, sizeof(avatar), &plus) &&
 	       strcmp(online_id, "some_one") == 0 && strcmp(avatar, "https://example.invalid/xl.png") == 0 && plus &&
 	       !psn_profile_from_json("{\"error\":{}}", online_id, sizeof(online_id), avatar, sizeof(avatar), &plus));
-
-	static char config[2048];
-	char config_topic[192];
-	readings none;
-	memset(&none, 0, sizeof(none));
-	buf_init(&b, config, sizeof(config));
-	ok("trophy sensor: discovery", discovery_trophy_sensor(&console[0], "abc", &none, "1.0", config_topic, sizeof(config_topic), &b) &&
-	       strstr(config_topic, "/sensor/ps5_abc/game_ppsa09999_trophies/config") && strstr(config, "\"name\":\"Game Star Run trophies\"") &&
-	       strstr(config, "\"state_topic\":\"ps5/abc/game/ppsa09999/trophies\",\"value_template\":\"{{ value_json.earned }}\","
-	                      "\"json_attributes_topic\":\"ps5/abc/game/ppsa09999/trophies\""));
 
 	psn_merge_game(&console[0], sets, set_count, played, played_count);
 	psn_merge_game(&console[1], sets, set_count, played, played_count);

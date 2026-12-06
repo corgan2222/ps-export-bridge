@@ -105,15 +105,18 @@ bool psn_tokens_from_json(const char* json, size_t len, psn_tokens* out)
 
 bool psn_request_data(psn_request* r, const char* path, const char* access_token)
 {
+	static const char BASE[] = "https://m.np.playstation.com/api";
 	clear(r, false);
-	if (!path || path[0] != '/' || strlen(path) > 300 || !access_token || !token_text(access_token, sizeof(((psn_tokens*)0)->access) - 1))
+	/* As long as the address has room for: a presence request with 20 account numbers takes about 470. */
+	if (!path || path[0] != '/' || strlen(path) > sizeof(r->url) - sizeof(BASE) || !access_token ||
+	    !token_text(access_token, sizeof(((psn_tokens*)0)->access) - 1))
 		return false;
 	/* A plain path with a query: nothing that could start another address or a header. */
 	for (const char* c = path; *c; c++) {
 		const bool fine = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("/._-?=&,", *c);
 		if (!fine) return false;
 	}
-	snprintf(r->url, sizeof(r->url), "https://m.np.playstation.com/api%s", path);
+	snprintf(r->url, sizeof(r->url), "%s%s", BASE, path);
 	snprintf(r->headers[0], sizeof(r->headers[0]), "Authorization: Bearer %s", access_token);
 	/* Without it Sony names games and trophies in the account's language. */
 	snprintf(r->headers[1], sizeof(r->headers[1]), "Accept-Language: en-US");

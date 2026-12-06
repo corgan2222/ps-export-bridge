@@ -53,6 +53,12 @@ static struct {
 	char error[200];         /* why the last sign-in or request failed, "" when it worked */
 } g;
 
+/* After a failed sign-in, no new token is asked for until then (unix seconds): every request would sign in again
+   and send Sony over a hundred sign-ins an hour for a spent NPSSO. The page's "Sign in" and a new NPSSO lift it. */
+#define PSN_SIGN_IN_PAUSE_S 3600
+static long long g_sign_in_paused_until;
+static bool g_signed_in; /* whether the last signed_in() had a token: only then may an error be cleared */
+
 /* Held while the lists change, and by psn_fill, which must not wait for Sony: it runs in the MQTT loop. */
 static pthread_mutex_t g_lists_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -207,6 +213,12 @@ static long via_relay(const char* url, bool post, const char* body, const char (
 	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8L);
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
 	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+	/* Plain http stays allowed: Home Assistant sits in the home network. An https relay is checked against the same
+	   CA roots as Sony. */
+	struct curl_blob roots = { (void*)CACERT_PEM, sizeof(CACERT_PEM) - 1, CURL_BLOB_NOCOPY };
+	curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &roots);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
 	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
 	curl_easy_setopt(curl, CURLOPT_POSTFIELDS, post ? body : "");
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_body);
@@ -386,6 +398,7 @@ static bool do_set_npsso(const char* npsso, char* error, size_t cap)
 	g.access_until = g.refresh_until = 0;
 	g.error[0] = 0;
 	memcpy(g.npsso, npsso, 65);
+	g_sign_in_paused_until = 0;
 	/* Not access(): it fails for this process on the console although the file is there (seen 2026-12-06). */
 	if (!save()) {
 		snprintf(error, cap, "could not save to " PSN_PATH);
@@ -398,6 +411,7 @@ static void do_forget(void)
 {
 	memset(&g, 0, sizeof(g));
 	g.loaded = true;
+	g_sign_in_paused_until = 0;
 	unlink(PSN_PATH);
 }
 
@@ -472,10 +486,16 @@ static bool signed_in(void)
 	char why[200];
 	load();
 	const long long now = (long long)time(NULL);
+	g_signed_in = true;
 	if (g.tokens.access[0] && g.access_until > now + 60) return true;
+	g_signed_in = false;
+	if (now < g_sign_in_paused_until) return false; /* g.error still says why */
 	if (g.tokens.refresh[0] && g.refresh_until > now + 60 && psn_request_refresh(&r, g.tokens.refresh) && take_tokens(&r, "renewing the token"))
-		return true;
-	return g.npsso[0] && do_sign_in(why, sizeof(why));
+		return g_signed_in = true;
+	if (!g.npsso[0]) return false;
+	g_signed_in = do_sign_in(why, sizeof(why));
+	if (!g_signed_in) g_sign_in_paused_until = now + PSN_SIGN_IN_PAUSE_S;
+	return g_signed_in;
 }
 
 static void do_status(Buf* b)
@@ -545,7 +565,7 @@ static void do_overview(Buf* b)
 			buf_addf(b, "\"");
 		}
 	}
-	g.error[0] = 0; /* the profile is an extra: without it the account still reads */
+	if (g_signed_in) g.error[0] = 0; /* the profile is an extra: without it the account still reads */
 	buf_addf(b, ",\"error\":\"%s\"}", g.error);
 	if (!b->truncated && b->len < sizeof(g_account)) {
 		pthread_mutex_lock(&g_lists_lock);
@@ -719,7 +739,7 @@ bool psn_set_npsso(const char* npsso, char* error, size_t cap)
 bool psn_sign_in(char* error, size_t cap)
 {
 	bool fine;
-	LOCKED(fine = do_sign_in(error, cap));
+	LOCKED(g_sign_in_paused_until = 0; fine = do_sign_in(error, cap));
 	return fine;
 }
 
@@ -843,6 +863,9 @@ static void read_social(void)
 	if (!g_me) return;
 	snprintf(path, sizeof(path), "/userProfile/v1/internal/users/%lld/friends?limit=1000", g_me);
 	const int friend_count = fetch(path, body, sizeof(body)) ? psn_friends_from_json(body, friends, PSN_FRIENDS_MAX) : -1;
+	/* Who was online counts for the next look only when every list answered: a missing batch would make each of
+	   its friends "come online" next time. */
+	bool complete = friend_count >= 0;
 	/* The account itself first, then the friends, PSN_BATCH at a time. */
 	int online = 0, playing = 0, came_count = 0;
 	bool me_online = false;
@@ -853,7 +876,11 @@ static void read_social(void)
 		int asked = 0;
 		for (int i = start; i < start + PSN_BATCH && i < (friend_count > 0 ? friend_count : 0); i++, asked++)
 			len += snprintf(path + len, sizeof(path) - (size_t)len, "%s%lld", asked ? "," : "", i < 0 ? g_me : friends[i]);
-		if (!asked || !fetch(path, body, sizeof(body))) continue;
+		if (!asked) continue;
+		if (!fetch(path, body, sizeof(body))) {
+			complete = false;
+			continue;
+		}
 		const int n = psn_presences_from_json(body, p, PSN_BATCH);
 		for (int k = 0; k < n; k++) {
 			if (p[k].account == g_me) {
@@ -887,8 +914,18 @@ static void read_social(void)
 		for (int i = 0; i < n && start + i < came_count; i++) social_event("friend_online", "online_id", names[i], came_games[start + i]);
 		pthread_mutex_unlock(&g_lists_lock);
 	}
-	g_online_before_count = online < PSN_FRIENDS_MAX ? online : PSN_FRIENDS_MAX;
-	memcpy(g_online_before, online_now, sizeof(long long) * (size_t)g_online_before_count);
+	const int seen = online < PSN_FRIENDS_MAX ? online : PSN_FRIENDS_MAX;
+	if (complete) {
+		g_online_before_count = seen;
+		memcpy(g_online_before, online_now, sizeof(long long) * (size_t)seen);
+	} else if (g_online_before_count >= 0) {
+		/* Those seen now join the list, so their event does not come twice; nobody leaves it. */
+		for (int i = 0; i < seen && g_online_before_count < PSN_FRIENDS_MAX; i++) {
+			bool known = false;
+			for (int j = 0; j < g_online_before_count && !known; j++) known = g_online_before[j] == online_now[i];
+			if (!known) g_online_before[g_online_before_count++] = online_now[i];
+		}
+	}
 	/* Chats: only whether something is unread; a chat counts as new when it changed since the last look. */
 	int unread = 0;
 	const int group_count = fetch("/gamingLoungeGroups/v1/members/me/groups?includeFields=groupName,modifiedTimestamp,existsNewArrival",
@@ -917,7 +954,9 @@ static void read_social(void)
 	g_social.new_messages = unread;
 	g_social.at = (long long)time(NULL);
 	pthread_mutex_unlock(&g_lists_lock);
-	g.error[0] = 0; /* presence is an extra: a refusal here does not mark the account as broken */
+	/* Presence is an extra: a refusal here does not mark the account as broken. A failed sign-in does, and its
+	   reason stays. */
+	if (g_signed_in) g.error[0] = 0;
 }
 
 /* The presence fields for the account's JSON, starting with a comma; nothing before the first read. Under

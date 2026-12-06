@@ -234,6 +234,8 @@ int mqtt_connect(mqtt* m, const char* host, int port, const mqtt_options* option
 	m->rx_len = 0;
 	m->next_id = 1;
 	m->keepalive_s = options->keepalive_s;
+	m->last_ping_ms = 0;
+	m->last_received_ms = now_ms();
 	if (m->fd < 0) return -1;
 	size_t n = mqtt_build_connect(g_tx, sizeof(g_tx), options);
 	if (n == 0 || send_all(m, g_tx, n) != 0) {
@@ -258,6 +260,7 @@ int mqtt_connect(mqtt* m, const char* host, int port, const mqtt_options* option
 		int code = m->rx[offset + 1];
 		memmove(m->rx, m->rx + total, m->rx_len - (size_t)total);
 		m->rx_len -= (size_t)total;
+		m->last_received_ms = now_ms();
 		if (code != 0) {
 			mqtt_close(m);
 			return code;
@@ -286,41 +289,58 @@ int mqtt_subscribe(mqtt* m, const char* filter)
 	return send_all(m, g_tx, n);
 }
 
+/* PINGREQ and PINGRESP: a PINGREQ when half the keepalive passed without sending (the broker drops a silent
+   client) or without hearing from the broker; one the broker leaves unanswered for a whole keepalive means the
+   connection is gone, 1.5 keepalives after the broker last said anything. */
+static int keepalive(mqtt* m)
+{
+	if (m->keepalive_s <= 0) return 0;
+	const long long now = now_ms(), half = (long long)m->keepalive_s * 500;
+	const int waiting = m->last_ping_ms > m->last_received_ms;
+	if (waiting && now - m->last_ping_ms > 2 * half) return -1;
+	if (now - m->last_sent_ms > half || (!waiting && now - m->last_received_ms > half)) {
+		size_t n = mqtt_build_pingreq(g_tx, sizeof(g_tx));
+		if (send_all(m, g_tx, n) != 0) return -1;
+		if (!waiting) m->last_ping_ms = now;
+	}
+	return 0;
+}
+
 int mqtt_poll(mqtt* m, int timeout_ms, mqtt_message_fn on_message, void* context)
 {
 	if (m->fd < 0) return -1;
-	/* Keepalive: a PINGREQ when half the interval passed without sending. */
-	if (now_ms() - m->last_sent_ms > (long long)m->keepalive_s * 500) {
-		size_t n = mqtt_build_pingreq(g_tx, sizeof(g_tx));
-		if (send_all(m, g_tx, n) != 0) return -1;
-	}
+	/* Read first: what arrived while the caller was busy answers a PINGREQ sent before. */
 	struct pollfd p = { .fd = m->fd, .events = POLLIN, .revents = 0 };
 	int ready = poll(&p, 1, timeout_ms);
-	if (ready < 0) return errno == EINTR ? 0 : -1;
-	if (ready == 0) return 0;
-	if (p.revents & (POLLERR | POLLHUP | POLLNVAL)) return -1;
-	if (m->rx_len >= sizeof(m->rx)) return -1;
-	ssize_t got = recv(m->fd, m->rx + m->rx_len, sizeof(m->rx) - m->rx_len, 0);
-	if (got <= 0) return (got < 0 && (errno == EINTR || errno == EAGAIN)) ? 0 : -1;
-	m->rx_len += (size_t)got;
-	for (;;) {
-		int type;
-		size_t offset, len;
-		long total = mqtt_parse_packet(m->rx, m->rx_len, &type, &offset, &len);
-		if (total < 0) return -1;
-		if (total == 0) break;
-		if (type == PUBLISH && len >= 2) {
-			const unsigned char* body = m->rx + offset;
-			size_t topic_len = ((size_t)body[0] << 8) | body[1];
-			int qos = (m->rx[0] >> 1) & 3;
-			size_t header = 2 + topic_len + (qos > 0 ? 2 : 0);
-			if (header <= len && on_message)
-				on_message((const char*)body + 2, topic_len, body + header, len - header, context);
+	if (ready < 0 && errno != EINTR) return -1;
+	if (ready > 0) {
+		if (p.revents & (POLLERR | POLLHUP | POLLNVAL)) return -1;
+		if (m->rx_len >= sizeof(m->rx)) return -1;
+		ssize_t got = recv(m->fd, m->rx + m->rx_len, sizeof(m->rx) - m->rx_len, 0);
+		if (got == 0 || (got < 0 && errno != EINTR && errno != EAGAIN)) return -1;
+		if (got > 0) {
+			m->rx_len += (size_t)got;
+			m->last_received_ms = now_ms();
 		}
-		memmove(m->rx, m->rx + total, m->rx_len - (size_t)total);
-		m->rx_len -= (size_t)total;
+		for (;;) {
+			int type;
+			size_t offset, len;
+			long total = mqtt_parse_packet(m->rx, m->rx_len, &type, &offset, &len);
+			if (total < 0) return -1;
+			if (total == 0) break;
+			if (type == PUBLISH && len >= 2) {
+				const unsigned char* body = m->rx + offset;
+				size_t topic_len = ((size_t)body[0] << 8) | body[1];
+				int qos = (m->rx[0] >> 1) & 3;
+				size_t header = 2 + topic_len + (qos > 0 ? 2 : 0);
+				if (header <= len && on_message)
+					on_message((const char*)body + 2, topic_len, body + header, len - header, context);
+			}
+			memmove(m->rx, m->rx + total, m->rx_len - (size_t)total);
+			m->rx_len -= (size_t)total;
+		}
 	}
-	return 0;
+	return keepalive(m);
 }
 
 void mqtt_close(mqtt* m)

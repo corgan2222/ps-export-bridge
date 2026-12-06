@@ -13,6 +13,21 @@
 - Web page, demo mode: `?demo=auto` walks through the installed games, one every 20 seconds, without a reload;
   `&rotate=<id>,<id>` names the games. The choice of game switches without a reload in that mode.
 - `tools/make-demo.mjs` builds a static copy of the page with saved answers under `docs/demo`, for GitHub Pages.
+- ps5-ha 0.47.4: a browser that reaches the web page under a public host name is refused (protection against DNS rebinding).
+- ps5-ha: a new broker address without a password no longer sends the stored MQTT password to the new broker.
+- ps5-ha: a request with a negative or malformed `Content-Length` is refused instead of overrunning the buffer.
+- ps5-ha: commands from MQTT and from the web API run one after the other; shared state is guarded between the threads.
+- ps5-ha: the MQTT connection is dropped and opened again when the broker stops answering pings.
+- ps5-ha: mDNS no longer spins at full CPU when rest mode closes its socket; it opens a new one.
+- ps5-ha: `/api/state` stays valid JSON with long game lists in the config.
+- ps5-ha: game names with control characters no longer break `/api/games` and `/api/playtime`.
+- ps5-ha: idle connections can no longer hold the media server's two slots for long.
+- ps5-ha: today's play time is written to disk before it replaces the old file.
+- ps5-ha: the CPU load of a core is no longer computed from an unset value when its idle thread is found late.
+- PSN: presence and online friends are read again for accounts with more than ten friends.
+- PSN: after a failed sign-in ps5-ha waits an hour before it tries again by itself, and the error stays on the page.
+- PSN: a friend list that answered only in part no longer reports every friend as "came online" next time.
+- PSN: an https relay is checked against the bundled certificate roots.
 
 ## cards 0.9.1 · integration ha_ps5 0.6.1
 

@@ -3,11 +3,10 @@
 #   make           ps5-ha.elf      the local API on 127.0.0.1 only, the web interface on the network
 #   make dev       ps5-ha-dev.elf  the API also on the network, for testing from a PC; never release it
 #   make test      host tests with AddressSanitizer and UBSan (gcc, no SDK)
-PS5_HOST ?= 192.0.2.25
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-ha
-VERSION := 0.47.3
+VERSION := 0.47.4
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
@@ -74,6 +73,7 @@ dev: $(TITLE)-dev.elf
 
 $(TITLE)-dev.elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o build/stb.o
 	$(CC) $(CFLAGS) -DHA_DEV -o $@ $(SRCS) $(PSN_SRCS) build/sqlite3.o build/stb.o $(PSN_LIBS) $(LDLIBS)
+	$(PYTHON) tools/check_static.py $@ || (rm -f $@; false)
 
 test: build/host/sqlite3.o build/host/stb.o
 	@mkdir -p build/config

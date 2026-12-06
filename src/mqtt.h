@@ -15,6 +15,8 @@ typedef struct {
 	int fd;
 	uint16_t next_id;
 	long long last_sent_ms;
+	long long last_received_ms; /* any packet from the broker */
+	long long last_ping_ms;     /* the PINGREQ that waits for an answer, when later than last_received_ms */
 	int keepalive_s;
 	unsigned char rx[MQTT_MAX_PACKET];
 	size_t rx_len;
@@ -57,8 +59,8 @@ long mqtt_parse_packet(const unsigned char* in, size_t available, int* type, siz
 int mqtt_connect(mqtt* m, const char* host, int port, const mqtt_options* options, int timeout_ms);
 int mqtt_publish(mqtt* m, const char* topic, const void* payload, size_t payload_len, int retain);
 int mqtt_subscribe(mqtt* m, const char* filter);
-/* Waits up to timeout_ms for packets, hands PUBLISHes to on_message, answers the keepalive.
-   Returns 0, or -1 when the connection is gone. */
+/* Waits up to timeout_ms for packets, hands PUBLISHes to on_message, keeps the connection alive with PINGREQ.
+   Returns 0, or -1 when the connection is gone (also when a PINGREQ stays unanswered for a whole keepalive). */
 int mqtt_poll(mqtt* m, int timeout_ms, mqtt_message_fn on_message, void* context);
 void mqtt_close(mqtt* m);
 

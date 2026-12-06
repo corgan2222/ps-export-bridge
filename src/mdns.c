@@ -1,6 +1,8 @@
 #include "mdns.h"
 
 #include <arpa/inet.h>
+#include <errno.h>
+#include <stdint.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -149,35 +151,11 @@ size_t mdns_answer(const mdns_service* s, unsigned char* out, size_t cap)
 
 static mdns_service g_service;
 
-static void* respond(void* arg)
+/* The multicast socket on port 5353, joined to 224.0.0.251; -1 when that fails. */
+static int open_socket(void)
 {
-	const int fd = *(int*)arg;
-	static unsigned char in[1500], out[1024];
-	struct sockaddr_in group;
-	memset(&group, 0, sizeof(group));
-	group.sin_family = AF_INET;
-	group.sin_port = htons(5353);
-	group.sin_addr.s_addr = inet_addr("224.0.0.251");
-	const size_t n = mdns_answer(&g_service, out, sizeof(out));
-	/* Announce: three times, a second apart, as RFC 6762 asks. */
-	for (int i = 0; i < 3 && n; i++) {
-		sendto(fd, out, n, 0, (struct sockaddr*)&group, sizeof(group));
-		sleep(1);
-	}
-	for (;;) {
-		const ssize_t got = recv(fd, in, sizeof(in), 0);
-		if (got <= 0) continue;
-		if (n && mdns_wanted(in, (size_t)got, &g_service)) sendto(fd, out, n, 0, (struct sockaddr*)&group, sizeof(group));
-	}
-	return NULL;
-}
-
-bool mdns_start(const mdns_service* s)
-{
-	static int fd = -1;
-	g_service = *s;
-	fd = socket(AF_INET, SOCK_DGRAM, 0);
-	if (fd < 0) return false;
+	const int fd = socket(AF_INET, SOCK_DGRAM, 0);
+	if (fd < 0) return -1;
 	const int yes = 1;
 	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
 #ifdef SO_REUSEPORT
@@ -195,12 +173,57 @@ bool mdns_start(const mdns_service* s)
 	if (bind(fd, (struct sockaddr*)&any, sizeof(any)) != 0 ||
 	    setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &join, sizeof(join)) != 0) {
 		close(fd);
-		fd = -1;
-		return false;
+		return -1;
 	}
 	setsockopt(fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof(ttl));
+	return fd;
+}
+
+static void* respond(void* arg)
+{
+	int fd = (int)(intptr_t)arg;
+	static unsigned char in[1500], out[1024];
+	struct sockaddr_in group;
+	memset(&group, 0, sizeof(group));
+	group.sin_family = AF_INET;
+	group.sin_port = htons(5353);
+	group.sin_addr.s_addr = inet_addr("224.0.0.251");
+	const size_t n = mdns_answer(&g_service, out, sizeof(out));
+	/* Announce: three times, a second apart, as RFC 6762 asks. */
+	for (int i = 0; i < 3 && n; i++) {
+		sendto(fd, out, n, 0, (struct sockaddr*)&group, sizeof(group));
+		sleep(1);
+	}
+	int errors = 0;
+	for (;;) {
+		const ssize_t got = fd >= 0 ? recv(fd, in, sizeof(in), 0) : -1;
+		if (got < 0) {
+			if (fd >= 0 && errno == EINTR) continue;
+			/* Rest mode closes sockets: wait instead of spinning, and open a new one after a few failures. */
+			sleep(1);
+			if (++errors >= 5) {
+				if (fd >= 0) close(fd);
+				fd = open_socket();
+				errors = 0;
+			}
+			continue;
+		}
+		errors = 0;
+		if (got > 0 && n && mdns_wanted(in, (size_t)got, &g_service)) sendto(fd, out, n, 0, (struct sockaddr*)&group, sizeof(group));
+	}
+	return NULL;
+}
+
+bool mdns_start(const mdns_service* s)
+{
+	g_service = *s;
+	const int fd = open_socket();
+	if (fd < 0) return false;
 	pthread_t t;
-	if (pthread_create(&t, NULL, respond, &fd) != 0) return false;
+	if (pthread_create(&t, NULL, respond, (void*)(intptr_t)fd) != 0) {
+		close(fd);
+		return false;
+	}
 	pthread_detach(t);
 	return true;
 }
