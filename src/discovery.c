@@ -315,7 +315,7 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 {
 	buf_addf(b, "{\"name\":\"");
 	add_text(b, g->name, false);
-	buf_addf(b, "\",\"progress\":%d,\"earned\":%d,\"trophies\":%d,\"platinum\":%s", g->s.progress, g->s.earned,
+	buf_addf(b, "\",\"progress\":%d,\"earned\":%d,\"trophies\":%d,\"platinum_earned\":%s", g->s.progress, g->s.earned,
 	         g->s.total, g->s.earned_grade[1] > 0 ? "true" : "false");
 	add_utc(b, "last_earned", g->s.last_unix);
 	if (g->last_trophy[0]) {

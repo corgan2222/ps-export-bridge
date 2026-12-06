@@ -4,6 +4,7 @@
 #define LAUNCH_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #define LAUNCH_LOADER_PORT 9021
 #define LAUNCH_MAX_ELF (16L << 20)
@@ -17,5 +18,7 @@ int launch_payload(const char* path, char* error, size_t error_size);
    answered (0 when it was not called): a start once succeeded with a non-zero answer, so a caller can look whether
    the game runs after all. */
 int launch_title(const char* title_id, int* code, char* error, size_t error_size);
+/* The user in front of the console (its id names its folder under /user/home, as %08x). 0, else the error. */
+int launch_foreground_user(uint32_t* user_id);
 
 #endif

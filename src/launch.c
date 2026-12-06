@@ -4,6 +4,7 @@
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,14 +73,16 @@ typedef int (*user_init_fn)(void*);
 typedef int (*foreground_user_fn)(uint32_t*);
 typedef int (*launch_app_fn)(const char*, char**, launch_context*);
 
-int launch_title(const char* title_id, int* code, char* error, size_t error_size)
+/* Looked up on first use, so a firmware without them refuses a start instead of stopping the payload. */
+static user_init_fn user_init;
+static foreground_user_fn foreground_user;
+static launch_app_fn launch_app;
+
+static void resolve(void)
 {
-	*code = 0;
-	/* Looked up on first use, so a firmware without them refuses a start instead of stopping the payload. */
-	static user_init_fn user_init;
-	static foreground_user_fn foreground_user;
-	static launch_app_fn launch_app;
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 	static int tried;
+	pthread_mutex_lock(&lock);
 	if (!tried) {
 		tried = 1;
 		void* user = dlopen("libSceUserService.sprx", RTLD_LAZY);
@@ -91,6 +94,19 @@ int launch_title(const char* title_id, int* code, char* error, size_t error_size
 		if (system) launch_app = (launch_app_fn)dlsym(system, "sceSystemServiceLaunchApp");
 		if (user_init) user_init(NULL); /* already initialised is fine */
 	}
+	pthread_mutex_unlock(&lock);
+}
+
+int launch_foreground_user(uint32_t* user_id)
+{
+	resolve();
+	return foreground_user ? foreground_user(user_id) : -1;
+}
+
+int launch_title(const char* title_id, int* code, char* error, size_t error_size)
+{
+	*code = 0;
+	resolve();
 	if (!foreground_user || !launch_app) {
 		snprintf(error, error_size, "this firmware does not offer starting a title");
 		return -1;

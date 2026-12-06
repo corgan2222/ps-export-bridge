@@ -61,7 +61,7 @@ void discovery_last_trophy(const notification_row* trophy, int total, Buf* paylo
 /* The running game's trophies for ps5/<id>/game_trophies: {"progress": 12, "earned", "trophies", earned_<grade>,
    <grade>, "trophy_set", "last_earned"}; {"progress": null} for a NULL summary (no game, or no trophies). */
 void discovery_game_trophies(const char* set, const trophy_summary* summary, Buf* payload);
-/* One game of the trophy list: {"name", "progress", "earned", "trophies", "platinum" (earned or not),
+/* One game of the trophy list: {"name", "progress", "earned", "trophies", "platinum_earned",
    "last_earned", "last_trophy"}; full adds "set", per grade and "changed". */
 void discovery_trophy_game(const trophy_game* g, bool full, Buf* payload);
 /* {"temp_soc0": 61.0, ...} */

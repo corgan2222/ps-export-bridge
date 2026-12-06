@@ -870,7 +870,7 @@ static void test_trophies(void)
 	g.changed = 1800000000LL;
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, false, &b);
-	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum\":false") &&
+	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
 	                                                 strstr(text, "\"last_trophy\":\"Hall of Fame\"") && !strstr(text, "\"set\""));
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, true, &b);
