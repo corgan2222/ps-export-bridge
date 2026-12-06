@@ -529,6 +529,19 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			out->code = 200;
 			out->type = "image/png";
 			out->file = art;
+		} else if (strncmp(path + 14, "NPWR", 4) == 0) {
+			/* A game that is not installed: its trophy set's icon (ucp_read checks the name). The buffer lives
+			   until the next such request, which the single web thread only makes after this one is sent. */
+			static unsigned char* icon;
+			size_t len = 0;
+			free(icon);
+			icon = ucp_read(path + 14, "icon0*", &len, NULL);
+			if (icon) {
+				out->code = 200;
+				out->type = "image/png";
+				out->data = (const char*)icon;
+				out->length = len;
+			}
 		}
 		return;
 	}
@@ -1473,7 +1486,9 @@ static void playtime_json(const char* chosen, const char* off, bool trophies, Bu
 		buf_addf(b, "%s{\"id\":\"", i ? "," : "");
 		prom_label(b, list[i].t.id);
 		buf_addf(b, "\",\"name\":\"");
-		prom_label(b, list[i].name);
+		char name[sizeof(list[i].name)];
+		discovery_clean_title(list[i].name, name, sizeof(name)); /* as Home Assistant shows it */
+		prom_label(b, name);
 		bool via = false;
 		for (int k = 0; k < s && !via; k++) via = strcmp(selected[k].title_id, list[i].t.id) == 0;
 		/* Its trophy set, so the web page can tick it again whichever of the two was unticked. */

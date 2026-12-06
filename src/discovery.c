@@ -455,7 +455,15 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 			add_text(b, g->last_trophy_en, false);
 			buf_addf(b, "\"");
 		}
-		if (g->s.last_id >= 0 && g->s.earned > 0) buf_addf(b, ",\"last_id\":%d", g->s.last_id);
+		if (g->s.last_id >= 0 && g->s.earned > 0) {
+			static const char* const GRADE[5] = { "", "platinum", "gold", "silver", "bronze" };
+			buf_addf(b, ",\"last_id\":%d,\"last_grade\":\"%s\",\"last_description\":\"", g->s.last_id,
+			         g->s.last_grade >= 1 && g->s.last_grade <= 4 ? GRADE[g->s.last_grade] : "");
+			add_text(b, g->last_detail, false);
+			buf_addf(b, "\",\"last_description_en\":\"");
+			add_text(b, g->last_detail_en, false);
+			buf_addf(b, "\"");
+		}
 		static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
 		for (int k = 1; k <= 4; k++)
 			buf_addf(b, ",\"earned_%s\":%d,\"%s\":%d", GRADES[k], g->s.earned_grade[k], GRADES[k], g->s.grade[k]);
