@@ -921,6 +921,15 @@ static long long g_trophy_sent;  /* the notification id sent last */
 /* The newest TRPTITLE.DAT of this trophy set among the console's users (the one that played last). */
 static bool read_game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out);
 
+/* The folder under /user/home of the user in front of the console; "" when the system does not say, and then
+   every user's files count (the newest wins). */
+static void foreground_home(char* out, size_t cap)
+{
+	uint32_t id = 0;
+	out[0] = 0;
+	if (launch_foreground_user(&id) == 0 && id != 0 && id != 0xffffffffu) snprintf(out, cap, "%08x", (unsigned)id);
+}
+
 /* The web interface and the MQTT loop both ask; the read shares one buffer. */
 static bool game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out)
 {
@@ -944,13 +953,15 @@ static bool read_game_trophies(const char* title_id, char* set, size_t set_cap, 
 	size_t n = fread(buffer, 1, 64 * 1024, f);
 	fclose(f);
 	if (!trophies_set_from_npbind(buffer, n, set, set_cap)) return false;
+	char user[16];
+	foreground_home(user, sizeof(user));
 	DIR* d = opendir("/user/home");
 	if (!d) return false;
 	char best[160] = "";
 	long long newest = -1;
 	struct dirent* e;
 	while ((e = readdir(d)) != NULL) {
-		if (e->d_name[0] == '.' || strlen(e->d_name) > 16) continue;
+		if (e->d_name[0] == '.' || strlen(e->d_name) > 16 || (user[0] && strcmp(e->d_name, user) != 0)) continue;
 		struct stat st;
 		snprintf(path, sizeof(path), "/user/home/%s/trophy2/nobackup/data/%s/TRPTITLE.DAT", e->d_name, set);
 		if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && (long long)st.st_mtime > newest) {
@@ -1003,10 +1014,12 @@ static void read_trophy_games(void)
 {
 	static trophy_game found[TROPHY_GAMES_MAX];
 	int count = 0;
+	char user[16];
+	foreground_home(user, sizeof(user));
 	DIR* users = opendir("/user/home");
 	struct dirent* u;
 	while (users && (u = readdir(users)) != NULL) {
-		if (u->d_name[0] == '.' || strlen(u->d_name) > 16) continue;
+		if (u->d_name[0] == '.' || strlen(u->d_name) > 16 || (user[0] && strcmp(u->d_name, user) != 0)) continue;
 		char dir[128];
 		snprintf(dir, sizeof(dir), "/user/home/%s/trophy2/nobackup/data", u->d_name);
 		DIR* sets = opendir(dir);

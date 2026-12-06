@@ -214,7 +214,7 @@ For a console with id `<id>` (its MAC address without colons):
 | `ps5/<id>/command/rest`, `/power_off` | `PRESS`; only while power actions are on |
 | `ps5/<id>/event/trophy`, `/download`, `/game`, `/storage` | `{"event_type": ..., ...}`, not retained |
 | `ps5/<id>/details` | the extended values, `{"temp_soc0": ..., "cpu_core_0": ..., ...}`, retained; only with `"detail": "extended"` |
-| `ps5/<id>/trophy_games` | `{"games": [{"name", "progress", "earned", "trophies", "platinum", "last_earned", "last_trophy"}, ...]}`: the games with trophy progress changed in the last six months, newest first; the attributes of the game art image |
+| `ps5/<id>/trophy_games` | `{"games": [{"name", "progress", "earned", "trophies", "platinum_earned", "last_earned", "last_trophy"}, ...]}`: the games with trophy progress changed in the last six months, newest first; the attributes of the game art image |
 | `ps5/<id>/game_trophies` | the running game's trophy progress, `{"progress": 12, "earned": ..., "trophies": ..., ...}`, retained; `{"progress": null}` without a game |
 | `ps5/<id>/last_trophy` | the newest trophy, `{"trophy": ..., "grade": ..., "description": ..., "game": ..., "progress": ..., "earned": ...}`, retained |
 | `ps5/<id>/trophy_icon` | its icon as a JPEG, retained |

@@ -1,3 +1,8 @@
+## ps5-ha 0.15.2
+
+- Trophies come from the user in front of the console, not from whichever user changed a set last.
+- The trophy list says `platinum_earned`; `platinum` alone was also the platinum count.
+
 ## ps5-ha 0.15.1
 
 - Trophies earned in older progress files (flag 0x01 instead of 0x11) count as earned.
