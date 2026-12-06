@@ -152,6 +152,21 @@ td{padding:8px;border-top:1px solid var(--line)}
 td.r,th.r{text-align:right}
 tr:hover td{background:rgba(255,255,255,.025)}
 
+/* PlayStation Network: four steps side by side, one below the other on a narrow screen */
+.psn-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start}
+@media (max-width:1100px){.psn-steps{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.psn-steps{grid-template-columns:1fr}}
+.psn-step{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--panel-2);border:1px solid var(--line);min-width:0}
+.psn-step.done{border-color:rgba(52,211,153,.5)}
+.psn-step.bad{border-color:rgba(248,113,113,.5)}
+.psn-step.wait{opacity:.5}
+.psn-step small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.psn-out{font-size:12px;color:var(--muted);display:grid;gap:4px}
+.psn-out b{color:var(--text)}
+.psn-out .y{color:var(--green)}.psn-out .n{color:var(--red)}
+button.ghost{border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer;padding:12px 16px;border-radius:13px;font-weight:700;font-size:13px}
+button:disabled{opacity:.45;cursor:not-allowed}
+
 /* form */
 form{display:grid;gap:14px}
 .row{display:grid;grid-template-columns:1fr 120px;gap:12px}
@@ -258,6 +273,35 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
       <div class="msub">Measurements <small>what the payload reads on the console</small></div>
       <div class="mgrid one" id="measure"></div>
       <div class="actions" style="margin-top:14px"><button class="primary" id="saveMeasure" type="button">Apply measurements</button><span class="msg" id="measureMsg"></span></div>
+    </div>
+  </div>
+
+  <div class="card section fade fold closed" id="psnCard">
+    <h2>PlayStation Network <small>experimental · account data, asked from this console</small></h2>
+    <div class="psn-steps">
+      <div class="psn-step" id="psn1">
+        <b>1 · Can the console reach Sony?</b>
+        <small>Asks the sign-in server and the trophy server once, without signing in. Consoles often block these names, so ps5-ha also tries its own name lookup.</small>
+        <div class="actions"><button class="primary" type="button" id="psnReach">Test</button><span class="msg" id="psnReachMsg"></span></div>
+        <div class="psn-out" id="psnReachOut"></div>
+      </div>
+      <div class="psn-step" id="psn2">
+        <b>2 · Your NPSSO</b>
+        <small>Sign in at playstation.com in a browser on your computer, then open <span class="mono">https://ca.account.sony.com/api/v1/ssocookie</span> there and copy the 64 characters after "npsso". It works like a password for the account. It is kept on this console only, and nothing about the console goes to Sony.</small>
+        <div class="pw"><input type="password" id="psnNpsso" maxlength="64" autocomplete="off" spellcheck="false" placeholder="64 letters and digits"></div>
+        <div class="actions"><button class="primary" type="button" id="psnSave">Save</button><button class="ghost" type="button" id="psnForget">Forget</button><span class="msg" id="psnSaveMsg"></span></div>
+      </div>
+      <div class="psn-step" id="psn3">
+        <b>3 · Sign in</b>
+        <small>Trades the NPSSO for tokens. After that ps5-ha renews them by itself for about two months.</small>
+        <div class="actions"><button class="primary" type="button" id="psnSignin">Sign in</button><span class="msg" id="psnSigninMsg"></span></div>
+      </div>
+      <div class="psn-step" id="psn4">
+        <b>4 · Read the account</b>
+        <small>Trophy level, trophy counts, and how many trophy sets and played games the account has.</small>
+        <div class="actions"><button class="primary" type="button" id="psnRead">Read</button><span class="msg" id="psnReadMsg"></span></div>
+        <div class="psn-out" id="psnReadOut"></div>
+      </div>
     </div>
   </div>
 
@@ -699,6 +743,71 @@ if (DEMO) getJSON("api/games").then(function (list) {
 }).catch(function () {});
 
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+
+/* PlayStation Network, experimental: four steps, each one opened by the one before. The page never gets the
+   NPSSO or a token back; the status only says whether there is one. */
+var psnState = { reach: null, status: {} };
+function psnCall(method, url, body) {
+  return fetch(url, { method: method, cache: "no-store", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: body ? JSON.stringify(body) : undefined })
+    .then(function (r) { return r.json(); });
+}
+function psnRender() {
+  var s = psnState.status || {}, reach = psnState.reach;
+  $("psn1").className = "psn-step" + (reach === true ? " done" : reach === false ? " bad" : "");
+  $("psn2").className = "psn-step" + (s.npsso_set ? " done" : "");
+  $("psn3").className = "psn-step" + (s.signed_in ? " done" : !s.npsso_set ? " wait" : s.error ? " bad" : "");
+  $("psn4").className = "psn-step" + (!s.signed_in ? " wait" : "");
+  $("psnSignin").disabled = !s.npsso_set;
+  $("psnRead").disabled = !s.signed_in;
+  $("psnForget").disabled = !s.npsso_set;
+  $("psnSaveMsg").textContent = s.npsso_set ? "An NPSSO is kept on the console" : "";
+  $("psnSigninMsg").textContent = s.signed_in ? "Signed in · renews by itself for " + s.refresh_days + " more days" : s.error || "";
+}
+function psnStatus(s) { if (s && !s.error_only) psnState.status = s; psnRender(); }
+if (!DEMO) getJSON("api/psn/status").then(psnStatus).catch(function () {});
+$("psnCard").querySelector("h2").addEventListener("click", function () { $("psnCard").classList.toggle("closed"); });
+$("psnReach").addEventListener("click", function () {
+  $("psnReachMsg").textContent = "Asking, up to half a minute…";
+  $("psnReach").disabled = true;
+  getJSON("api/psn/reach").then(function (d) {
+    /* Reached means an HTTP answer: 400 and 401 are Sony saying "sign in first". */
+    var hit = function (host, lookup) { return d.probes.some(function (p) { return p.url.indexOf(host) > 0 && (!lookup || p.lookup === lookup) && p.status > 0; }); };
+    var signIn = hit("ca.account.sony.com"), trophies = hit("m.np.playstation.com"), blocked = !hit("m.np.playstation.com", "console") || !hit("ca.account.sony.com", "console");
+    psnState.reach = signIn && trophies;
+    $("psnReachMsg").textContent = psnState.reach ? "Both servers answer" : "Not reachable";
+    $("psnReachOut").innerHTML = d.probes.map(function (p) {
+      return "<div><b>" + esc(p.url.split("/")[2]) + "</b> · " + (p.lookup === "own" ? "ps5-ha's name lookup" : "the console's name lookup") + ": " +
+        (p.status > 0 ? '<span class="y">reached</span> (HTTP ' + p.status + ")" : '<span class="n">' + esc(p.error || "no answer") + "</span>") + "</div>"; }).join("") +
+      (psnState.reach && blocked ? "<div>The console blocks a name; ps5-ha's own lookup gets through and is used for every request.</div>" : "");
+  }).catch(function (e) { psnState.reach = false; $("psnReachMsg").textContent = "The test failed: " + e.message; })
+    .then(function () { $("psnReach").disabled = false; psnRender(); });
+});
+$("psnSave").addEventListener("click", function () {
+  var value = $("psnNpsso").value.trim();
+  psnCall("PUT", "api/psn/npsso", { npsso: value }).then(function (s) {
+    if (s.error && s.npsso_set === undefined) { $("psnSaveMsg").textContent = s.error; return; }
+    $("psnNpsso").value = "";
+    psnStatus(s);
+  });
+});
+$("psnForget").addEventListener("click", function () {
+  psnCall("POST", "api/psn/forget").then(function (s) { $("psnReadOut").innerHTML = ""; psnStatus(s); });
+});
+$("psnSignin").addEventListener("click", function () {
+  $("psnSigninMsg").textContent = "Signing in…";
+  psnCall("POST", "api/psn/signin").then(psnStatus);
+});
+$("psnRead").addEventListener("click", function () {
+  $("psnReadMsg").textContent = "Reading…";
+  getJSON("api/psn/overview").then(function (d) {
+    $("psnReadMsg").textContent = d.ok ? "" : d.error || "failed";
+    if (!d.ok) return;
+    $("psnReadOut").innerHTML = "<div>Trophy level <b>" + d.level + "</b> · " + d.progress + "% to the next</div><div>" +
+      ["platinum", "gold", "silver", "bronze"].map(function (g) { return "<i class='g-" + g + "' style='display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px'></i><b>" + d[g] + "</b>"; }).join(" · ") +
+      "</div><div><b>" + (d.trophy_sets == null ? "–" : d.trophy_sets) + "</b> trophy sets · <b>" + (d.played_games == null ? "–" : d.played_games) + "</b> played games</div>" +
+      (d.error ? "<div class='n'>" + esc(d.error) + "</div>" : "");
+  }).catch(function (e) { $("psnReadMsg").textContent = "failed: " + e.message; });
+});
 var firstState = true;
 function tick() {
   getJSON("api/state").then(function (s) {

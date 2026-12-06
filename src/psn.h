@@ -1,13 +1,32 @@
-/* Experimental: whether the console reaches the PlayStation Network's servers over HTTPS. */
+/* Experimental: the PlayStation Network from the console, over HTTPS with curl and mbedTLS (the console's build
+ * only). The requests themselves come from psn_proto.c, which cannot see the console; this file sends them as
+ * they are. Everything here runs when the web page asks, never by itself, and holds the web server's thread
+ * for as long as Sony takes to answer. */
 #ifndef PSN_H
 #define PSN_H
 
+#include <stdbool.h>
+#include <stddef.h>
+
 #include "buf.h"
 
-/* Asks a few HTTPS addresses once, without signing in, and writes as JSON how far each request got: curl's
-   result, the HTTP status, the address the name resolved to and the time taken. Blocks for up to about half a
-   minute when nothing answers. address_given (an IPv4 address, or "" or NULL) adds a request to the trophy server
-   at that address instead of the one the console looks up. */
+/* Whether the servers are reachable, without signing in: per request curl's result, the HTTP status, the address
+   used and the time taken, as JSON. The trophy server is asked twice: with the console's own name lookup and
+   with ps5-ha's (DNS over HTTPS), because consoles often block the first. address_given (an IPv4 address, or
+   "" or NULL) adds a request to the trophy server at that address. */
 void psn_probe(Buf* out, const char* address_given);
+
+/* Keeps the NPSSO (in CONFIG_DIRECTORY/psn.json, mode 0600) and drops tokens of an earlier one. False with a
+   reason when it is not 64 letters and digits or cannot be saved. */
+bool psn_set_npsso(const char* npsso, char* error, size_t cap);
+/* Signs in with the kept NPSSO: a code, then tokens. False with a reason. */
+bool psn_sign_in(char* error, size_t cap);
+/* Forgets the NPSSO and the tokens and deletes the file. */
+void psn_forget(void);
+/* {"npsso_set","signed_in","access_seconds","refresh_days","error"}: never the NPSSO or a token itself. */
+void psn_status(Buf* out);
+/* The account in short, read with the tokens: trophy level, counts, the number of trophy sets and of played
+   games. {"ok":false,"error":"..."} when not signed in or Sony refuses. */
+void psn_overview(Buf* out);
 
 #endif

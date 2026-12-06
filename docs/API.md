@@ -44,9 +44,22 @@ A `PUT` is saved to `/data/ps5-ha/config.json` (0600) and the payload connects a
 either pair is left out when the set lacks it. `404` for a set the console has no trophy data for.
 `/api/trophy-games` and `/api/playtime` carry `platform` per game: `PS5`, `PS4`, or empty when unknown.
 
+## The PlayStation Network account (experimental, web port 9161)
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/psn/status` | | `{"npsso_set":true,"signed_in":true,"access_seconds":3500,"refresh_days":59,"error":""}` |
+| `PUT /api/psn/npsso` | `{"npsso":"<64 letters and digits>"}` | the status, or `400` with `{"error":"..."}` |
+| `POST /api/psn/signin` | | the status; `error` says why a sign-in failed |
+| `GET /api/psn/overview` | | `{"ok":true,"level":205,"progress":76,"platinum":4,"gold":43,"silver":111,"bronze":609,"trophy_sets":56,"played_games":52,"error":""}` or `{"ok":false,"error":"..."}` |
+| `POST /api/psn/forget` | | deletes the NPSSO and the tokens; the status |
+
+The three that change something need the header `X-PS5-HA: 1`, as the page sends it. No answer carries the NPSSO
+or a token. Each call asks Sony when it is made and holds the web server until Sony has answered.
+
 ## Reaching the PlayStation Network (experimental)
 
-`GET /api/psn/reach` asks Sony's sign-in server, the trophy server and GitHub once over HTTPS and answers per
+`GET /api/psn/reach` asks Sony's sign-in server and the trophy server (each with the console's name lookup and with ps5-ha's own, `lookup`) and GitHub once over HTTPS and answers per
 request `curl` (curl's result, 0 for none), `error`, the HTTP `status`, the `ip` the name resolved to and the
 `seconds` taken. `GET /api/psn/reach/<IPv4>` adds a request to the trophy server at that address. A status of 400
 or 401 means the server was reached: nothing signs in here. The call holds the web server until the requests are
