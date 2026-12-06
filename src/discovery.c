@@ -351,11 +351,29 @@ static void add_utc(Buf* b, const char* key, long long unix)
 		buf_addf(b, ",\"%s\":\"%s\"", key, when);
 }
 
+void discovery_game_key(const char* title_id, const char* set, char* out, size_t cap)
+{
+	lower_set(title_id && title_id[0] ? title_id : set, out, cap);
+}
+
 void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 {
+	char key[16];
+	discovery_game_key(g->title_id, g->set, key, sizeof(key));
 	buf_addf(b, "{\"name\":\"");
 	add_text(b, g->name, false);
-	buf_addf(b, "\",\"progress\":%d,\"earned\":%d,\"trophies\":%d,\"platinum_earned\":%s", g->s.progress, g->s.earned,
+	buf_addf(b, "\"");
+	if (g->title_id[0]) buf_addf(b, ",\"title_id\":\"%s\"", g->title_id);
+	buf_addf(b, ",\"entity\":\"image.ps5_game_%s\"", key);
+	if (g->sessions > 0 || g->played_s > 0) {
+		buf_addf(b, ",\"played_hours\":%.1f,\"sessions\":%d", g->played_s / 3600, g->sessions);
+		add_utc(b, "last_played", g->last_played);
+	}
+	if (!g->set[0]) {
+		buf_addf(b, "}");
+		return;
+	}
+	buf_addf(b, ",\"progress\":%d,\"earned\":%d,\"trophies\":%d,\"platinum_earned\":%s", g->s.progress, g->s.earned,
 	         g->s.total, g->s.earned_grade[1] > 0 ? "true" : "false");
 	add_utc(b, "last_earned", g->s.last_unix);
 	if (g->last_trophy[0]) {
@@ -363,9 +381,7 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 		add_text(b, g->last_trophy, false);
 		buf_addf(b, "\"");
 	}
-	char lower[16];
-	lower_set(g->set, lower, sizeof(lower));
-	buf_addf(b, ",\"set\":\"%s\",\"entity\":\"image.ps5_trophies_%s\"", g->set, lower);
+	buf_addf(b, ",\"set\":\"%s\"", g->set);
 	if (full) {
 		static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
 		for (int k = 1; k <= 4; k++)
@@ -378,13 +394,11 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 /* ---- trophy games and the trophy history: retained images that stay when the console is off ---- */
 
 
-void discovery_trophy_game_topics(const char* set, const char* id, char* config_topic, size_t config_cap, char* base,
-                                  size_t base_cap)
+void discovery_game_topics(const char* key, const char* id, char* config_topic, size_t config_cap, char* base,
+                           size_t base_cap)
 {
-	char lower[16];
-	lower_set(set, lower, sizeof(lower));
-	snprintf(config_topic, config_cap, DISCOVERY_PREFIX "/image/ps5_%s/trophies_%s/config", id, lower);
-	snprintf(base, base_cap, "ps5/%s/trophy_game/%s", id, set);
+	snprintf(config_topic, config_cap, DISCOVERY_PREFIX "/image/ps5_%s/game_%s/config", id, key);
+	snprintf(base, base_cap, "ps5/%s/game/%s", id, key);
 }
 
 /* An image entity without availability: Home Assistant keeps showing it while the console is off. */
@@ -399,15 +413,14 @@ static void add_image_entity(Buf* b, const char* name, const char* unique, const
 	add_device(b, id, r, version);
 }
 
-bool discovery_trophy_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version,
-                                  char* topic, size_t topic_cap, Buf* b)
+bool discovery_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version, char* topic,
+                           size_t topic_cap, Buf* b)
 {
-	char base[96], lower[16], unique[32], name[128];
-	discovery_trophy_game_topics(g->set, id, topic, topic_cap, base, sizeof(base));
-	lower_set(g->set, lower, sizeof(lower));
-	snprintf(unique, sizeof(unique), "trophies_%s", lower);
-	snprintf(name, sizeof(name), "Trophies %s", g->name);
-	add_image_entity(b, name, unique, base, id, r, version);
+	char base[96], key[16], unique[32];
+	discovery_game_key(g->title_id, g->set, key, sizeof(key));
+	discovery_game_topics(key, id, topic, topic_cap, base, sizeof(base));
+	snprintf(unique, sizeof(unique), "game_%s", key);
+	add_image_entity(b, g->name, unique, base, id, r, version);
 	return !b->truncated;
 }
 
@@ -430,15 +443,15 @@ void discovery_history_item(const trophy_history_item* h, Buf* b)
 		return;
 	}
 	static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
-	char lower[16];
-	lower_set(h->set, lower, sizeof(lower));
+	char key[16];
+	discovery_game_key(h->title_id, h->set, key, sizeof(key));
 	buf_addf(b, "{\"trophy\":\"");
 	add_text(b, h->name, false);
 	buf_addf(b, "\",\"description\":\"");
 	add_text(b, h->detail, false);
 	buf_addf(b, "\",\"grade\":\"%s\",\"game\":\"", h->grade >= 1 && h->grade <= 4 ? GRADES[h->grade] : "");
 	add_text(b, h->game, false);
-	buf_addf(b, "\",\"trophy_set\":\"%s\",\"trophy_id\":%d,\"game_entity\":\"image.ps5_trophies_%s\"", h->set, h->id, lower);
+	buf_addf(b, "\",\"trophy_set\":\"%s\",\"trophy_id\":%d,\"game_entity\":\"image.ps5_game_%s\"", h->set, h->id, key);
 	add_utc(b, "earned", h->when);
 	buf_addf(b, "}");
 }

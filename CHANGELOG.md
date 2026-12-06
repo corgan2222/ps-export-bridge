@@ -1,3 +1,13 @@
+## ps5-ha 0.23.0
+
+- Play time per game, all time: ps5-ha counts it while a game runs, and its first start takes the sessions the
+  console still keeps in its own log (about two months). On the web page (a "Play time" table and "In total" in
+  Now playing), in `/api/playtime`, in `/metrics` (`ps5_play_total_seconds`, `ps5_play_sessions_total`,
+  `ps5_play_last_timestamp_seconds`) and as the sensor "Played in total" for the running game.
+- Home Assistant gets a game entity per game, `image.ps5_game_<title id>`, with its icon and both its trophies and
+  its play time as attributes. It replaces the trophy images `image.ps5_trophies_<set>`, which are removed.
+- The Now playing box is wider.
+
 ## ps5-ha 0.22.0
 
 - The web page in 19 languages: English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Romanian,

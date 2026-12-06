@@ -65,16 +65,19 @@ void discovery_last_trophy(const notification_row* trophy, int total, Buf* paylo
    earned_<grade>, <grade>, "trophy_set", "game", "running", and of its newest earned trophy "last_earned",
    "last_trophy_id", "last_trophy", "last_description", "last_grade"}; {"progress": null} for NULL. */
 void discovery_game_trophies(const trophy_game* game, bool running, Buf* payload);
-/* One game of the trophy list: {"name", "progress", "earned", "trophies", "platinum_earned",
-   "last_earned", "last_trophy", "set", "entity"}; full adds per grade and "changed". */
+/* A game's key in entity ids: its title ID, else its trophy set, in lower case (ppsa38500, npwr46385_00). */
+void discovery_game_key(const char* title_id, const char* set, char* out, size_t cap);
+/* One game: {"name", "title_id", "entity", then with a trophy set "progress", "earned", "trophies",
+   "platinum_earned", "last_earned", "last_trophy", "set", and with play time "played_hours", "sessions",
+   "last_played"}; full adds per grade and "changed". */
 void discovery_trophy_game(const trophy_game* g, bool full, Buf* payload);
-/* The image of a chosen trophy game (image.ps5_trophies_<set>): its icon on <base>/icon, the game's
-   discovery_trophy_game() as its attributes on <base>, no availability, so it stays while the console is off.
-   base is ps5/<id>/trophy_game/<set>; the config topic also serves to remove it. */
-void discovery_trophy_game_topics(const char* set, const char* id, char* config_topic, size_t config_cap, char* base,
-                                  size_t base_cap);
-bool discovery_trophy_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version,
-                                  char* topic, size_t topic_cap, Buf* payload);
+/* The image of a game (image.ps5_game_<key>): its icon on <base>/icon, discovery_trophy_game() as its attributes
+   on <base>, no availability, so it stays while the console is off. base is ps5/<id>/game/<key>; the config topic
+   also serves to remove it. */
+void discovery_game_topics(const char* key, const char* id, char* config_topic, size_t config_cap, char* base,
+                           size_t base_cap);
+bool discovery_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version, char* topic,
+                           size_t topic_cap, Buf* payload);
 /* The trophy history: TROPHY_HISTORY_SLOTS images (image.ps5_trophy_history_<n>), newest first, each the
    trophy's icon on ps5/<id>/trophy_history/<n>/icon and discovery_history_item() on ps5/<id>/trophy_history/<n>. */
 #define TROPHY_HISTORY_SLOTS 10
