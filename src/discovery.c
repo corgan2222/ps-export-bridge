@@ -35,7 +35,7 @@ static const entity ENTITIES[] = {
 	   ps5/<id>/trophy_icon. Both keep their value while the console sleeps. */
 	/* The running game's trophy progress (trophies.c), on ps5/<id>/game_trophies. */
 	{ "sensor", "trophy_progress", "Trophy progress",
-	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:trophy-outline\"," VALUE("progress"), false, false },
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:trophy-outline\"," VALUE("progress"), false, true },
 	/* The chosen trophy games (main.c), each with its own image entity: the count, the list as attributes. */
 	{ "sensor", "trophy_games", "Trophy games", "\"icon\":\"mdi:trophy-variant\"," VALUE("games | count"), false, true },
 	{ "sensor", "last_trophy", "Last trophy", "\"icon\":\"mdi:trophy-award\"," VALUE("trophy"), false, true },
@@ -285,19 +285,27 @@ void discovery_last_trophy(const notification_row* t, int total, Buf* b)
 	buf_addf(b, "}");
 }
 
-void discovery_game_trophies(const char* set, const trophy_summary* t, Buf* b)
+void discovery_game_trophies(const trophy_game* g, bool running, Buf* b)
 {
-	if (!t) {
+	if (!g) {
 		buf_addf(b, "{\"progress\":null}");
 		return;
 	}
 	static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
+	const trophy_summary* t = &g->s;
 	buf_addf(b, "{\"progress\":%d,\"earned\":%d,\"trophies\":%d", t->progress, t->earned, t->total);
-	for (int g = 1; g <= 4; g++) buf_addf(b, ",\"earned_%s\":%d,\"%s\":%d", GRADES[g], t->earned_grade[g], GRADES[g], t->grade[g]);
+	for (int k = 1; k <= 4; k++) buf_addf(b, ",\"earned_%s\":%d,\"%s\":%d", GRADES[k], t->earned_grade[k], GRADES[k], t->grade[k]);
 	buf_addf(b, ",\"trophy_set\":\"");
-	add_text(b, set, false);
-	buf_addf(b, "\"");
+	add_text(b, g->set, false);
+	buf_addf(b, "\",\"game\":\"");
+	add_text(b, g->name, false);
+	buf_addf(b, "\",\"running\":%s", running ? "true" : "false");
 	if (t->last_unix > 0) {
+		buf_addf(b, ",\"last_trophy\":\"");
+		add_text(b, g->last_trophy, false);
+		buf_addf(b, "\",\"last_description\":\"");
+		add_text(b, g->last_detail, false);
+		buf_addf(b, "\",\"last_grade\":\"%s\"", t->last_grade >= 1 && t->last_grade <= 4 ? GRADES[t->last_grade] : "");
 		time_t seconds = (time_t)t->last_unix;
 		struct tm utc;
 		char when[32];

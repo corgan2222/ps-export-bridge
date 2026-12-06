@@ -22,6 +22,7 @@ typedef struct {
 	int progress;         /* percent, by trophy points (bronze 15, silver 30, gold 90, platinum 180), rounded down */
 	long long last_unix;  /* when the newest earned trophy was earned, 0 when none */
 	int last_id;          /* its id, -1 when none */
+	int last_grade;       /* its grade, 0 when none */
 } trophy_summary;
 
 /* An earned trophy: its id, grade (1 platinum ... 4 bronze) and when (seconds since the epoch). */
@@ -36,6 +37,7 @@ typedef struct {
 	char set[16];          /* NPWRnnnnn_nn */
 	char name[96];         /* the game's name from the set's metadata, else the set */
 	char last_trophy[96];  /* the newest earned trophy's name, "" when none */
+	char last_detail[192]; /* its description, "" when none */
 	long long changed;     /* when the progress file last changed, seconds since the epoch */
 	char file[192];        /* its TRPTITLE.DAT */
 	trophy_summary s;
