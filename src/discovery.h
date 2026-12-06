@@ -90,6 +90,10 @@ void discovery_game_topics(const char* key, const char* id, char* config_topic, 
                            size_t base_cap);
 bool discovery_game_entity(const trophy_game* g, const char* id, const readings* r, const char* version, char* topic,
                            size_t topic_cap, Buf* payload);
+/* The account as a sensor: its topics, and the discovery message. The state is psn_overview's JSON: the trophy
+   level is the sensor's value, everything else its attributes. */
+void discovery_account_topics(const char* id, char* config_topic, size_t config_cap, char* state, size_t state_cap);
+void discovery_account(const char* id, const readings* r, const char* version, Buf* b);
 /* A game's trophies as a sensor of their own: its state is the number earned, its attributes carry every
    trophy. The topics, the discovery message, and the state: {"earned","total","set","icon_base","trophies":[{"id",
    "grade","name","description","earned","earned_at","rate","icon"}]}. list is the console's side, meta the set's

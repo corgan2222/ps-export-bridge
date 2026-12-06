@@ -53,6 +53,9 @@ static struct {
 	char error[200];         /* why the last sign-in or request failed, "" when it worked */
 } g;
 
+/* Held while the lists change, and by psn_fill, which must not wait for Sony: it runs in the MQTT loop. */
+static pthread_mutex_t g_lists_lock = PTHREAD_MUTEX_INITIALIZER;
+
 typedef struct {
 	char* text;
 	size_t cap;
@@ -372,6 +375,9 @@ static bool fetch(const char* path, char* body, size_t cap)
 	return false;
 }
 
+/* The last answer of do_overview that read the account, "" for none; under g_lists_lock. */
+static char g_account[1024];
+
 static void do_overview(Buf* b)
 {
 	static char body[32 * 1024];
@@ -380,6 +386,10 @@ static void do_overview(Buf* b)
 		return;
 	}
 	const char* earned = strstr(body, "\"earnedTrophies\"");
+	/* The profile is asked for by the account's number, which this answer carries. */
+	const long long account = psn_number(body, "accountId", 0);
+	char profile[96];
+	snprintf(profile, sizeof(profile), "/userProfile/v1/internal/users/%lld/profiles", account);
 	buf_addf(b, "{\"ok\":true,\"level\":%lld,\"progress\":%lld,\"platinum\":%lld,\"gold\":%lld,\"silver\":%lld,\"bronze\":%lld",
 	         psn_number(body, "trophyLevel", -1), psn_number(body, "progress", -1), psn_number(earned, "platinum", -1),
 	         psn_number(earned, "gold", -1), psn_number(earned, "silver", -1), psn_number(earned, "bronze", -1));
@@ -388,7 +398,26 @@ static void do_overview(Buf* b)
 		buf_addf(b, ",\"trophy_sets\":%lld", psn_number(body, "totalItemCount", -1));
 	if (fetch("/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&limit=1&offset=0", body, sizeof(body)))
 		buf_addf(b, ",\"played_games\":%lld", psn_number(body, "totalItemCount", -1));
+	if (account > 0 && fetch(profile, body, sizeof(body))) {
+		char online_id[32], avatar[256];
+		bool plus = false;
+		if (psn_profile_from_json(body, online_id, sizeof(online_id), avatar, sizeof(avatar), &plus)) {
+			buf_addf(b, ",\"plus\":%s,\"online_id\":\"", plus ? "true" : "false");
+			for (const char* c = online_id; *c; c++)
+				if (*c != '"' && *c != '\\' && (unsigned char)*c >= 32) buf_addf(b, "%c", *c);
+			buf_addf(b, "\",\"avatar\":\"");
+			for (const char* c = avatar; *c; c++)
+				if (*c != '"' && *c != '\\' && (unsigned char)*c >= 32) buf_addf(b, "%c", *c);
+			buf_addf(b, "\"");
+		}
+	}
+	g.error[0] = 0; /* the profile is an extra: without it the account still reads */
 	buf_addf(b, ",\"error\":\"%s\"}", g.error);
+	if (!b->truncated && b->len < sizeof(g_account)) {
+		pthread_mutex_lock(&g_lists_lock);
+		memcpy(g_account, b->data, b->len + 1);
+		pthread_mutex_unlock(&g_lists_lock);
+	}
 }
 
 /* ---- the account's lists ---- */
@@ -400,8 +429,6 @@ static void do_overview(Buf* b)
 static psn_set g_sets[PSN_SETS_MAX];
 static psn_played g_played[PSN_SETS_MAX];
 static int g_set_count, g_played_count;
-/* Held while the lists change, and by psn_fill, which must not wait for Sony: it runs in the MQTT loop. */
-static pthread_mutex_t g_lists_lock = PTHREAD_MUTEX_INITIALIZER;
 static long long g_lists_at; /* unix seconds of the last full read, 0 for never */
 
 /* Reads both lists page by page; false with g.error set, and the lists as they were. */
@@ -495,6 +522,7 @@ static struct {
 	char set[16];
 	long long at;    /* unix seconds of the last read, 0 for never */
 	long long tried; /* of the last try */
+	char updated[32]; /* the set's last change on the account at that read */
 	int count;
 	psn_trophy* trophies; /* count of them, allocated when read: a set has 20 to 100, rarely more */
 } g_kept[PSN_KEPT_SETS];
@@ -532,6 +560,7 @@ void psn_forget(void)
 	g_set_count = g_played_count = 0;
 	for (int i = 0; i < PSN_KEPT_SETS; i++) free(g_kept[i].trophies);
 	memset(g_kept, 0, sizeof(g_kept));
+	g_account[0] = 0;
 	pthread_mutex_unlock(&g_lists_lock);
 	pthread_mutex_unlock(&g_psn);
 }
@@ -554,11 +583,44 @@ bool psn_sign_in(char* error, size_t cap)
 	return fine;
 }
 
+int psn_add_ticked(const char* ticked, trophy_game* games, int count, int cap)
+{
+	pthread_mutex_lock(&g_lists_lock);
+	count = psn_merge_account_games(ticked, g_sets, g_set_count, g_played, g_played_count, games, count, cap);
+	pthread_mutex_unlock(&g_lists_lock);
+	return count;
+}
+
 void psn_fill(trophy_game* games, int count)
 {
 	pthread_mutex_lock(&g_lists_lock);
 	for (int i = 0; i < count; i++) psn_merge_game(&games[i], g_sets, g_set_count, g_played, g_played_count);
 	pthread_mutex_unlock(&g_lists_lock);
+}
+
+/* When the account last changed a set, as the list of sets says; "" for a set the account does not have. */
+static const char* set_updated(const char* set)
+{
+	for (int i = 0; i < g_set_count; i++)
+		if (strcmp(g_sets[i].set, set) == 0) return g_sets[i].updated;
+	return "";
+}
+
+/* A set's names, icons and trophies never change; what does is what the account earned, which the hourly list
+   of sets shows, and how rare a trophy is, which may be a day old. So a set is read once, again when the
+   account earned something in it, and else once a day. */
+static bool kept_is_stale(int slot, long long now)
+{
+	return !g_kept[slot].at || strcmp(g_kept[slot].updated, set_updated(g_kept[slot].set)) != 0 || now - g_kept[slot].at > 86400;
+}
+
+bool psn_account(char* out, size_t cap)
+{
+	pthread_mutex_lock(&g_lists_lock);
+	const bool have = g_account[0] != 0 && strlen(g_account) < cap;
+	if (have) snprintf(out, cap, "%s", g_account);
+	pthread_mutex_unlock(&g_lists_lock);
+	return have;
 }
 
 int psn_kept_trophies(const char* set, psn_trophy* out, int cap, long long* read_at)
@@ -593,14 +655,20 @@ void* psn_keep_fresh(void* unused)
 		static long long tried;
 		if (g.npsso[0] && now - g_lists_at > PSN_KEEP_FRESH_S && now - tried > PSN_KEEP_FRESH_S) {
 			tried = now;
-			read_lists();
+			if (read_lists()) {
+				/* The account for Home Assistant: read with the lists, into its keep. */
+				static char scratch[1024];
+				Buf account;
+				buf_init(&account, scratch, sizeof(scratch));
+				do_overview(&account);
+			}
 		}
 		/* The trophies of the wanted sets, when a set is new here or an hour old; one set every twenty seconds at most. */
 		char set[16] = "";
 		int slot = -1;
 		pthread_mutex_lock(&g_lists_lock);
 		for (int i = 0; i < PSN_KEPT_SETS && slot < 0; i++)
-			if (g_kept[i].set[0] && now - g_kept[i].at > PSN_KEEP_FRESH_S && now - g_kept[i].tried > PSN_KEEP_FRESH_S) {
+			if (g_kept[i].set[0] && now - g_kept[i].tried > PSN_KEEP_FRESH_S && kept_is_stale(i, now)) {
 				slot = i;
 				g_kept[i].tried = now;
 				snprintf(set, sizeof(set), "%s", g_kept[i].set);
@@ -618,6 +686,7 @@ void* psn_keep_fresh(void* unused)
 					g_kept[slot].trophies = copy;
 					g_kept[slot].count = count;
 					g_kept[slot].at = now;
+					snprintf(g_kept[slot].updated, sizeof(g_kept[slot].updated), "%s", set_updated(set));
 				}
 			}
 			pthread_mutex_unlock(&g_lists_lock);

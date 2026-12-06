@@ -55,6 +55,7 @@ typedef struct {
 	int psn_trophies;
 	double psn_played_s;
 	int psn_sessions;
+	char icon_url[192];    /* the game's icon on Sony's servers, "" when the account does not know the set */
 } trophy_game;
 
 /* A trophy of the history: one earned trophy with its game and names. */

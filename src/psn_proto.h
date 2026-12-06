@@ -97,6 +97,9 @@ typedef struct {
    (/trophy/v1/users/me/npCommunicationIds/<set>/trophyGroups/all/trophies). Either may be NULL. The count. */
 int psn_trophies_from_json(const char* defined, const char* earned, psn_trophy* out, int cap);
 
+/* The account's name, its largest avatar and whether it has PS Plus, from an answer to
+   /userProfile/v1/internal/users/me/profiles. False when the answer names no account. */
+bool psn_profile_from_json(const char* json, char* online_id, size_t id_cap, char* avatar, size_t avatar_cap, bool* plus);
 /* "PT228H56M33S" in seconds, 0 when it is not such a text. */
 long long psn_duration(const char* iso);
 

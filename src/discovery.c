@@ -488,6 +488,11 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 	}
 	if (g->psn_sessions > 0 || g->psn_played_s > 0)
 		buf_addf(b, ",\"account_played_hours\":%.1f,\"account_sessions\":%d", g->psn_played_s / 3600, g->psn_sessions);
+	if (g->icon_url[0]) {
+		buf_addf(b, ",\"icon_url\":\"");
+		add_text(b, g->icon_url, false);
+		buf_addf(b, "\"");
+	}
 	if (g->psn_trophies > 0)
 		buf_addf(b, ",\"psn_progress\":%d,\"psn_earned\":%d,\"psn_trophies\":%d", g->psn_progress, g->psn_earned, g->psn_trophies);
 	if (!g->set[0]) {
@@ -561,6 +566,21 @@ bool discovery_game_entity(const trophy_game* g, const char* id, const readings*
 	snprintf(name, sizeof(name), "Game %s", title); /* the games stand together in Home Assistant's lists */
 	add_image_entity(b, name, unique, base, id, r, version);
 	return !b->truncated;
+}
+
+void discovery_account_topics(const char* id, char* config_topic, size_t config_cap, char* state, size_t state_cap)
+{
+	snprintf(config_topic, config_cap, DISCOVERY_PREFIX "/sensor/ps5_%s/psn_account/config", id);
+	snprintf(state, state_cap, "ps5/%s/psn_account", id);
+}
+
+void discovery_account(const char* id, const readings* r, const char* version, Buf* b)
+{
+	buf_addf(b, "{\"name\":\"PSN account\",\"unique_id\":\"ps5_%s_psn_account\",\"default_entity_id\":\"sensor.ps5_psn_account\","
+	            "\"state_topic\":\"ps5/%s/psn_account\",\"value_template\":\"{{ value_json.level }}\","
+	            "\"json_attributes_topic\":\"ps5/%s/psn_account\",\"icon\":\"mdi:sony-playstation\",",
+	         id, id, id);
+	add_device(b, id, r, version);
 }
 
 void discovery_trophy_sensor_topics(const char* key, const char* id, char* config_topic, size_t config_cap, char* state,

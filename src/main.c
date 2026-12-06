@@ -342,7 +342,8 @@ static void* count_playtime(void* unused)
 static bool game_trophies(const char* title_id, trophy_game* out);
 static bool trophy_game_by_set(const char* set, trophy_game* out);
 static int trophy_games_copy(trophy_game* out, int cap);
-static void trophy_lists_set(bool on);
+/* How far the games are on their way to Home Assistant: of g_send_total, g_send_sent are through. */
+static volatile int g_send_total, g_send_sent;
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -724,6 +725,8 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		buf_init(&b, scratch, cap);
 		if (get && strcmp(what, "status") == 0) {
 			psn_status(&b);
+		} else if (get && strcmp(what, "progress") == 0) {
+			buf_addf(&b, "{\"sent\":%d,\"total\":%d}", g_send_sent, g_send_total);
 		} else if (get && strcmp(what, "overview") == 0) {
 			psn_overview(&b);
 		} else if (get && strncmp(what, "trophies/NPWR", 13) == 0 && strlen(what + 9) == 12 && what[18] == '_' &&
@@ -752,9 +755,6 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			} else {
 				psn_status(&b);
 			}
-		} else if (strncmp(what, "trophy-lists/", 13) == 0 && strcmp(method, "POST") == 0) {
-			trophy_lists_set(strcmp(what + 13, "on") == 0);
-			snprintf(scratch, cap, "{\"trophy_lists\":%s}", strcmp(what + 13, "on") == 0 ? "true" : "false");
 		} else if (strcmp(what, "signin") == 0 && strcmp(method, "POST") == 0) {
 			psn_sign_in(error, sizeof(error));
 			psn_status(&b);
@@ -1767,6 +1767,7 @@ static int ha_games(const config* c, trophy_game* out, int cap)
 		out[at].last_played = p->last;
 	}
 	psn_fill(out, n);
+	if (c->trophies && c->psn) n = psn_add_ticked(c->trophy_games, out, n, cap);
 	return n;
 }
 
@@ -1820,71 +1821,101 @@ static int remove_old_trophy_images(mqtt* m)
 
 /* ps5/<id>/trophy_games (the sensor's list) and an image entity per chosen game: discovery and icon once per
    session, the attributes when they changed. Games no longer chosen are removed (empty retained messages). */
-/* Experimental, so off at every start: switched on by /api/psn/trophy-lists/on until the payload ends. A fault
-   in it cannot come back by itself after a restart. */
-static volatile bool g_trophy_lists;
+/* The account as a sensor (sensor.ps5_psn_account): the trophy level as its state, the name, picture and counts
+   as attributes. Sent when the account is in use and its answer changed; removed when it is not in use. */
+static int publish_account(mqtt* m, const readings* r, const config* c, bool force)
+{
+	static char text[1024], entity[2048];
+	static unsigned sent;
+	static bool known;
+	char config_topic[192], state[96];
+	discovery_account_topics(g_id, config_topic, sizeof(config_topic), state, sizeof(state));
+	const bool on = c->trophies && c->psn && psn_account(text, sizeof(text));
+	if (force) sent = 0, known = false;
+	if (!on) {
+		if (known || force) {
+			if (publish_text(m, config_topic, "", 1) != 0 || publish_text(m, state, "", 1) != 0) return -1;
+			known = false;
+		}
+		return 0;
+	}
+	const unsigned hash = text_hash(text);
+	if (known && hash == sent) return 0;
+	if (!known) {
+		Buf e;
+		buf_init(&e, entity, sizeof(entity));
+		discovery_account(g_id, r, HA_VERSION, &e);
+		if (!e.truncated && publish_text(m, config_topic, entity, 1) != 0) return -1;
+	}
+	if (publish_text(m, state, text, 1) != 0) return -1;
+	known = true;
+	sent = hash;
+	return 0;
+}
 
-/* Each sent game's trophies as a sensor (discovery_trophy_sensor): the console's list with the network's rarity
-   and icons, sent again when the game's trophy file or the network's answer changed. */
-static int publish_trophy_lists(mqtt* m, const readings* r, const trophy_game* games, int n, bool force)
+/* A game's trophies as text for its attributes: ,"trophy_list":{"earned","total","set","icon_base","trophies":[...]}
+   (discovery_trophy_sensor_state), "" when it has none. Built again only when the game's trophy file or the
+   network's answer for its set changed, and kept until then: reading a set's metadata is not cheap. */
+static const char* trophy_list_text(const trophy_game* g)
 {
 	static struct {
 		char set[16];
 		long long stamp;
-	} sent[GAMES_HA_MAX];
-	static int sent_count;
+		char* text;
+	} kept[GAMES_HA_MAX];
+	static int kept_count;
 	static trophy_entry list[512];
 	static psn_trophy psn[256];
-	static char payload[96 * 1024], entity[2048];
-	if (force) sent_count = 0;
-	if (!g_trophy_lists) return 0;
-	for (int i = 0; i < n; i++) {
-		if (!games[i].set[0] || !games[i].file[0]) continue;
-		long long read_at = 0;
-		const int psn_count = psn_kept_trophies(games[i].set, psn, 256, &read_at);
-		const long long stamp = games[i].changed * 4 + read_at + 1;
-		int at = -1;
-		for (int k = 0; k < sent_count && at < 0; k++)
-			if (strcmp(sent[k].set, games[i].set) == 0) at = k;
-		if (at >= 0 && sent[at].stamp == stamp) continue;
+	static char payload[96 * 1024];
+	if (!g->set[0]) return "";
+	long long read_at = 0;
+	const int psn_count = psn_kept_trophies(g->set, psn, 256, &read_at);
+	const long long stamp = g->changed * 4 + read_at + 1;
+	int at = -1;
+	for (int k = 0; k < kept_count && at < 0; k++)
+		if (strcmp(kept[k].set, g->set) == 0) at = k;
+	if (at >= 0 && kept[at].stamp == stamp) return kept[at].text ? kept[at].text : "";
+	int count = 0;
+	char* meta = NULL;
+	size_t meta_len = 0;
+	if (g->file[0]) {
 		unsigned char* data = malloc(1 << 20);
-		FILE* f = data ? fopen(games[i].file, "rb") : NULL;
+		FILE* f = data ? fopen(g->file, "rb") : NULL;
 		const size_t len = f ? fread(data, 1, 1 << 20, f) : 0;
 		if (f) fclose(f);
-		const int count = trophies_all(data, len, list, (int)(sizeof(list) / sizeof(list[0])));
+		count = trophies_all(data, len, list, (int)(sizeof(list) / sizeof(list[0])));
 		free(data);
-		if (count <= 0) continue;
-		size_t meta_len = 0;
-		char* meta = (char*)ucp_read(games[i].set, "tropmeta_de-DE.json", &meta_len, NULL);
-		if (!meta) meta = (char*)ucp_read(games[i].set, "tropmeta_en-US.json", &meta_len, NULL);
-		Buf b;
-		buf_init(&b, payload, sizeof(payload));
-		discovery_trophy_sensor_state(&games[i], list, count, meta, meta_len, psn, psn_count, &b);
-		free(meta);
-		if (b.truncated) continue;
-		char config_topic[192], state[96], key[16];
-		discovery_game_key(games[i].title_id, games[i].set, key, sizeof(key));
-		discovery_trophy_sensor_topics(key, g_id, config_topic, sizeof(config_topic), state, sizeof(state));
-		if (at < 0) {
-			Buf e;
-			buf_init(&e, entity, sizeof(entity));
-			if (discovery_trophy_sensor(&games[i], g_id, r, HA_VERSION, config_topic, sizeof(config_topic), &e) &&
-			    publish_text(m, config_topic, entity, 1) != 0)
-				return -1;
-			if (sent_count >= GAMES_HA_MAX) continue;
-			at = sent_count++;
-			snprintf(sent[at].set, sizeof(sent[at].set), "%s", games[i].set);
+		meta = (char*)ucp_read(g->set, "tropmeta_de-DE.json", &meta_len, NULL);
+		if (!meta) meta = (char*)ucp_read(g->set, "tropmeta_en-US.json", &meta_len, NULL);
+	} else {
+		/* A set only the account has: the network's list stands in for the console's. */
+		static const char* const GRADE[5] = { "", "platinum", "gold", "silver", "bronze" };
+		for (int i = 0; i < psn_count && count < 512; i++) {
+			trophy_entry* e = &list[count++];
+			memset(e, 0, sizeof(*e));
+			e->id = psn[i].id;
+			for (int k = 1; k <= 4; k++)
+				if (strcmp(psn[i].grade, GRADE[k]) == 0) e->grade = k;
 		}
-		if (mqtt_publish(m, state, (const unsigned char*)payload, b.len, 1) != 0) return -1;
-		sent[at].stamp = stamp;
 	}
-	return 0;
+	if (count < 0) count = 0;
+	Buf b;
+	buf_init(&b, payload, sizeof(payload));
+	buf_addf(&b, ",\"trophy_list\":");
+	discovery_trophy_sensor_state(g, list, count, meta, meta_len, psn, psn_count, &b);
+	free(meta);
+	if (at < 0) {
+		if (kept_count >= GAMES_HA_MAX) return "";
+		at = kept_count++;
+		snprintf(kept[at].set, sizeof(kept[at].set), "%s", g->set);
+		kept[at].text = NULL;
+	}
+	free(kept[at].text);
+	kept[at].text = count > 0 && !b.truncated ? strdup(payload) : NULL;
+	kept[at].stamp = stamp;
+	return kept[at].text ? kept[at].text : "";
 }
 
-static void trophy_lists_set(bool on)
-{
-	g_trophy_lists = on;
-}
 
 static int publish_trophy_games(mqtt* m, const readings* r, const config* c, bool force)
 {
@@ -1931,19 +1962,38 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	if (f) fclose(f);
 	mkdir(CONFIG_DIRECTORY, 0755);
 	f = fopen(PUBLISHED_GAMES, "w");
+	g_send_total = n;
 	for (int i = 0; i < n; i++) {
+		g_send_sent = i;
 		if (f) fprintf(f, "%s\n", keys[i]);
 		int at = -1;
 		for (int k = 0; k < sent_count && at < 0; k++)
 			if (strcmp(sent[k].set, keys[i]) == 0) at = k;
-		char attributes[2048];
+		static char attributes[100 * 1024];
 		Buf a;
 		buf_init(&a, attributes, sizeof(attributes));
 		discovery_trophy_game(&games[i], true, &a);
+		/* With the account in use, every trophy of the game rides along as one more attribute. */
+		/* Not in the first 45 seconds: should building the lists ever take the payload down, the switch on the
+		   web page can still be reached after a restart. */
+		static long long started;
+		if (!started) started = now_ms();
+		const char* trophies = c->psn && now_ms() - started > 45000 ? trophy_list_text(&games[i]) : "";
+		if (trophies[0] && !a.truncated && a.len + strlen(trophies) + 2 < sizeof(attributes)) {
+			buf_rewind(&a, buf_mark(&a) - 1); /* reopen the object */
+			buf_addf(&a, "%s}", trophies);
+		}
 		const unsigned hash = text_hash(attributes);
 		if (at >= 0 && sent[at].attributes == hash) continue;
 		discovery_game_topics(keys[i], g_id, config_topic, sizeof(config_topic), base, sizeof(base));
 		int rc = 0;
+		if (at < 0) {
+			/* 0.38 sent the trophies as a sensor of their own: that one goes. */
+			char list_config[192], list_state[96];
+			discovery_trophy_sensor_topics(keys[i], g_id, list_config, sizeof(list_config), list_state, sizeof(list_state));
+			rc |= publish_text(m, list_config, "", 1);
+			rc |= publish_text(m, list_state, "", 1);
+		}
 		if (at < 0) {
 			/* New this session: discovery, then the game's icon from its trophy set, else from the app. */
 			static char entity[2048];
@@ -1970,7 +2020,8 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 		}
 	}
 	if (f) fclose(f);
-	return c->trophies ? publish_trophy_lists(m, r, games, n, force) : 0;
+	g_send_sent = n;
+	return publish_account(m, r, c, force);
 }
 
 /* The newest earned trophies of the chosen games, newest first, with names and the game's: the count. */

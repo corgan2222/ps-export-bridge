@@ -115,6 +115,8 @@ bool psn_request_data(psn_request* r, const char* path, const char* access_token
 	}
 	snprintf(r->url, sizeof(r->url), "https://m.np.playstation.com/api%s", path);
 	snprintf(r->headers[0], sizeof(r->headers[0]), "Authorization: Bearer %s", access_token);
+	/* Without it Sony names games and trophies in the account's language. */
+	snprintf(r->headers[1], sizeof(r->headers[1]), "Accept-Language: en-US");
 	return true;
 }
 
@@ -409,4 +411,18 @@ int psn_trophies_from_json(const char* defined, const char* earned, psn_trophy* 
 		text_of(each[i], "trophyEarnedRate", t->rate, sizeof(t->rate));
 	}
 	return n;
+}
+
+bool psn_profile_from_json(const char* json, char* online_id, size_t id_cap, char* avatar, size_t avatar_cap, bool* plus)
+{
+	span root = { json, json ? strlen(json) : 0 }, avatars, item = { NULL, 0 };
+	online_id[0] = avatar[0] = 0;
+	*plus = false;
+	if (!json) return false;
+	text_of(root, "onlineId", online_id, id_cap);
+	*plus = flag_of(root, "isPlus");
+	/* The last one is the largest. */
+	if (member(root, "avatars", &avatars))
+		while (next_item(avatars, &item)) text_of(item, "url", avatar, avatar_cap);
+	return online_id[0] != 0;
 }

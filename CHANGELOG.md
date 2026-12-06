@@ -1,3 +1,27 @@
+## ps5-ha 0.40.0
+
+- One entity per game again: with the account in use, every trophy of a game rides along as the attribute
+  `trophy_list` of its game entity (`earned`, `total`, `set`, `icon_base`, `trophies`). The separate sensors of
+  0.38 are removed from Home Assistant. A game only the account has gets the list from the network alone.
+- The account is a sensor, `sensor.ps5_psn_account`: the trophy level as its state; the name, picture, PS Plus,
+  trophy counts and the number of sets and played games as attributes.
+- A set's trophies are read from the network once, again when the account earned a trophy in it, and else once
+  a day for the rarity, instead of every hour. Home Assistant gets a game again only when something changed.
+- The web page shows how far the games are on their way to Home Assistant (`/api/psn/progress`).
+
+## ps5-ha 0.39.0
+
+- The account box is called "Combine trophies from jailbreak and PSN", is open by default and starts with what
+  goes to Sony and what does not. A switch, "Use the account" (`psn` in the config), puts it in use: its table
+  then decides which games go to Home Assistant, also games only the account has, and the Trophies table goes.
+  With the switch off, or without "Trophies" in the MQTT settings, everything is as before.
+- The table sorts by its columns, shows the platform and the last trophy, and ticks games one by one or in
+  groups: the last 20 played, all PS5, all PS4, over 50%, none. The account's name, picture and counts stand
+  next to the sign-in.
+- The Play time box is gone: a game's play time stands in the tables and goes to Home Assistant with the game.
+- Games and trophies are asked for in English, whatever the account's language is. Game titles from the account
+  lose their trade mark signs like the console's.
+
 ## ps5-ha 0.38.0
 
 - Experimental: each game sent to Home Assistant gets a second entity, `sensor.ps5_game_<id>_trophies`. Its state
