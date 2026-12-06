@@ -10,7 +10,8 @@ changes:
   values as before; the "ps5-exporter" health entity is now called "Metrics" and says whether the measurement works.
 - **A web interface** on `http://<console-ip>:9161`: every value live (temperatures, CPU cores, power rails,
   storage, network, memory, processes, and a searchable list of all metrics), and an editor for the MQTT broker
-  login. `http://<console-ip>:9161/metrics` serves the Prometheus text, so a Prometheus scrape works too.
+  login. The page follows the browser's language (19 languages, a selector at the top). `http://<console-ip>:9161/metrics` serves the Prometheus text; `tools/monitoring/` holds a
+  Prometheus and Grafana stack with a PS5 dashboard for it.
 
 Changes from the page need the `X-PS5-HA` header and, when the browser sends one, an `Origin` matching the page;
 the stored passwords are never sent back. Without a web page password anyone on your network can open the page and
