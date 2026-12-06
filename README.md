@@ -144,6 +144,23 @@ automations; they appear under Settings, Automations, Blueprints.
 
 `node homeassistant/test-cards.mjs` checks the cards' time formatting without a browser.
 
+### PSN test page
+
+`tools/psn-demo/` is a test page that puts what the PlayStation Network knows about your account next to what ps5-ha
+reads on the console. It uses [psn-api](https://github.com/achievements-app/psn-api). Both sides name a game by its
+trophy set (`NPWR…_00`), so the rows join without a list of your own. From the network come the trophy list with
+rarity and the day earned, the play time of the whole account and games that are no longer on the console.
+
+```sh
+cd tools/psn-demo
+npm install
+cp config.example.json config.json   # the console's address, and your NPSSO
+npm start                            # http://127.0.0.1:9170
+```
+
+The NPSSO works like a password for the account. It stays in `config.json`, which git ignores, and the server
+listens on your own computer only. `node test.mjs` checks how the two sides are joined.
+
 ## Rest mode and power off
 
 Off by default. Switch them on with `"power_actions": true` in the config (the web page, or the local API).

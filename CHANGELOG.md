@@ -1,3 +1,8 @@
+## tools/psn-demo
+
+- A test page that joins PlayStation Network data (psn-api) and the console's data by trophy set: trophy progress on
+  both sides, what is not synced yet, play time on the console and on the account, a set's trophies with rarity.
+
 ## homeassistant/ 0.3.0
 
 - `custom:ps5-compact-card`: the running game in one row with gauges for frame rate, GPU power, CPU load and power.

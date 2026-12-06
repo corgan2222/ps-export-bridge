@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PSN and console, side by side</title>
+<style>
+:root{--line:rgba(148,163,255,.12);--muted:#8e9bc4;--faint:#5c6890;--cyan:#38e1ff;--violet:#8b5cf6;--green:#34d399;--amber:#fbbf24;--red:#f87171}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#060914;color:#e7ecff;font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;
+  background-image:radial-gradient(60vmax 50vmax at 5% 0%,rgba(37,72,170,.42),transparent 70%),radial-gradient(55vmax 45vmax at 100% 15%,rgba(91,33,182,.40),transparent 70%);background-attachment:fixed}
+.wrap{max-width:1360px;margin:0 auto;padding:26px 22px 60px}
+h1{font-size:22px;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 20px}
+.num{font-variant-numeric:tabular-nums}
+.src{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media (max-width:800px){.src{grid-template-columns:1fr}}
+.card{background:rgba(18,24,44,.78);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.card h2{margin:0 0 10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--red)}.dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
+.big{font-size:22px;font-weight:800}
+.kv{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);margin-top:6px}.kv b{color:#e7ecff}
+.g{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.err{color:#fca5a5;margin-top:8px}
+.hint{margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);color:#fde68a;font-size:13px}
+.hint code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.tools button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:12px}
+.tools button.on{color:#06101f;background:linear-gradient(135deg,var(--cyan),var(--violet));border-color:transparent;font-weight:700}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--faint);font-weight:600;text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:0 8px 8px;white-space:nowrap}
+td{padding:8px;border-top:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+th.r,td.r{text-align:right}
+tr.game{cursor:pointer}tr.game:hover td{background:rgba(255,255,255,.03)}
+.gc{display:flex;align-items:center;gap:10px;white-space:normal;min-width:200px}
+.gc img{width:40px;height:40px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.05);flex-shrink:0}
+.gc small{display:block;color:var(--faint)}
+.bar{display:flex;align-items:center;gap:8px;min-width:150px}
+.bar .tk{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar .tk i{display:block;height:100%;border-radius:8px}
+.c i{background:linear-gradient(135deg,var(--cyan),var(--violet))}.p i{background:linear-gradient(135deg,#f5c542,#f472b6)}
+.bar b{min-width:86px;text-align:right;font-weight:600}
+.tag{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
+.same{background:rgba(52,211,153,.14);color:var(--green)}.console-ahead{background:rgba(251,191,36,.14);color:var(--amber)}
+.psn-ahead{background:rgba(139,92,246,.2);color:#c4b5fd}.console-only,.psn-only{background:rgba(142,155,196,.14);color:var(--muted)}
+.list{padding:6px 0 14px 50px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;white-space:normal}
+.t{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;background:rgba(6,9,20,.45);border:1px solid var(--line)}
+.t.no{opacity:.45}
+.t img{width:44px;height:44px;border-radius:9px;flex-shrink:0}
+.t .n{font-weight:700}.t .d{color:var(--muted);font-size:12px}.t .m{color:var(--faint);font-size:11px;margin-top:2px}
+.legend{color:var(--faint);font-size:12px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PSN and console, side by side</h1>
+  <p class="lead">What the PlayStation Network knows about the account (through psn-api) next to what ps5-ha reads on the console. Both name a game by its trophy set, <span class="mono">NPWR…_00</span>, so the rows join by themselves.</p>
+  <div class="src">
+    <div class="card"><h2><span class="dot" id="cDot"></span>Console · ps5-ha</h2><div id="cBox">Loading…</div></div>
+    <div class="card"><h2><span class="dot" id="pDot"></span>PlayStation Network · psn-api</h2><div id="pBox">Loading…</div></div>
+  </div>
+  <div class="card">
+    <div class="tools" id="tools"></div>
+    <div class="scroll"><table id="games"></table></div>
+    <p class="legend">Cyan: the console. Gold: the network. A click on a game loads its trophies from the network, with rarity and the day earned. "Console ahead" means trophies earned on this console that have not been synced yet.</p>
+  </div>
+  <div class="card" style="margin-top:16px" id="extraCard" hidden>
+    <h2>Played on the account, without a trophy set on either side</h2>
+    <div class="scroll"><table id="extra"></table></div>
+  </div>
+</div>
+<script>
+var GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
+var data = null, filter = "all", open = {};
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function dur(s) { if (s == null) return "–"; var m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
+function day(iso) { return iso ? new Date(iso).toLocaleDateString() : ""; }
+function bar(side, o) {
+  if (!o) return '<span style="color:var(--faint)">–</span>';
+  return '<div class="bar ' + side + '"><div class="tk"><i style="width:' + Math.max(0, Math.min(100, o.progress || 0)) + '%"></i></div><b class="num">' + o.earned + " / " + o.trophies + " · " + (o.progress || 0) + "%</b></div>";
+}
+function sources() {
+  var c = data.console, p = data.psn, s = p.summary;
+  $("cDot").className = "dot" + (c.ok ? " ok" : ""); $("pDot").className = "dot" + (p.ok ? " ok" : "");
+  var withC = data.games.filter(function (g) { return g.console; });
+  $("cBox").innerHTML = c.ok ? '<div class="big">' + esc(c.model || "PS5") + ' <span style="font-size:13px;color:var(--muted);font-weight:500">ps5-ha ' + esc(c.version || "") + '</span></div><div class="kv"><span><b class="num">' + withC.length + '</b> games with trophy data</span><span><b class="num">' +
+    withC.reduce(function (n, g) { return n + g.console.earned; }, 0) + '</b> trophies earned</span><span class="mono">' + esc(data.ps5) + "</span></div>" : '<div class="err">' + esc(c.error) + "</div>";
+  if (s) {
+    var e = s.earnedTrophies || {};
+    $("pBox").innerHTML = '<div class="big">Level ' + esc(s.trophyLevel) + ' <span style="font-size:13px;color:var(--muted);font-weight:500">' + esc(s.progress) + '% to the next</span></div><div class="kv">' +
+      ["platinum", "gold", "silver", "bronze"].map(function (g) { return '<span><i class="g" style="background:' + GRADE[g] + '"></i><b class="num">' + (e[g] || 0) + "</b></span>"; }).join("") +
+      '<span><b class="num">' + (p.titles == null ? "–" : p.titles) + '</b> trophy sets</span><span><b class="num">' + (p.played == null ? "–" : p.played) + "</b> played games</span></div>" + (p.error ? '<div class="err">' + esc(p.error) + "</div>" : "");
+  } else {
+    $("pBox").innerHTML = '<div class="err">' + esc(p.error || "No data") + '</div><div class="hint">To connect: sign in at playstation.com in your browser, then open <code>https://ca.account.sony.com/api/v1/ssocookie</code> in the same browser. Copy the 64 characters after <code>"npsso":</code> into <code>config.json</code> next to this server, as <code>"npsso": "…"</code>, and start the server again. The token works like a password for the account: it stays in that file on this computer.</div>';
+  }
+}
+function render() {
+  var counts = {}; data.games.forEach(function (g) { counts[g.status] = (counts[g.status] || 0) + 1; });
+  $("tools").innerHTML = [["all", "All"], ["same", "Same"], ["console ahead", "Console ahead"], ["psn ahead", "PSN ahead"], ["console only", "Console only"], ["psn only", "PSN only"]].map(function (f) {
+    var n = f[0] === "all" ? data.games.length : counts[f[0]] || 0;
+    return '<button data-f="' + f[0] + '" class="' + (filter === f[0] ? "on" : "") + '">' + f[1] + " " + n + "</button>"; }).join("");
+  var rows = data.games.filter(function (g) { return filter === "all" || g.status === filter; });
+  $("games").innerHTML = '<tr><th>Game</th><th>Console</th><th>Network</th><th></th><th class="r">Played · console</th><th class="r">Played · account</th><th class="r">Last change</th></tr>' + rows.map(function (g) {
+    var icon = g.icon || (data.ps5 ? data.ps5 + "/api/game-icon/" + encodeURIComponent(g.title_id || g.set) : "");
+    var tr = '<tr class="game" data-set="' + g.set + '" data-service="' + (g.psn ? g.psn.service : "") + '"><td><div class="gc"><img loading="lazy" src="' + esc(icon) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(g.name) +
+      '</b><small class="mono">' + esc(g.set) + (g.title_id ? " · " + esc(g.title_id) : "") + (g.psn ? " · " + esc(g.psn.platform) : "") + "</small></div></div></td><td>" + bar("c", g.console) + "</td><td>" + bar("p", g.psn) +
+      '</td><td><span class="tag ' + g.status.replace(" ", "-") + '">' + g.status + '</span></td><td class="r num">' + (g.console_play ? dur(g.console_play.seconds) : "") + '</td><td class="r num">' + (g.psn_play ? dur(g.psn_play.seconds) : "") +
+      '</td><td class="r num">' + day((g.psn && g.psn.updated) || (g.console && g.console.last_earned)) + "</td></tr>";
+    if (open[g.set]) tr += '<tr><td colspan="7"><div class="list">' + open[g.set] + "</div></td></tr>";
+    return tr;
+  }).join("");
+  var x = data.played_without_trophies || [];
+  $("extraCard").hidden = !x.length;
+  $("extra").innerHTML = '<tr><th>Game</th><th class="r">Played · console</th><th class="r">Played · account</th><th class="r">Starts</th><th class="r">First played</th><th class="r">Last played</th></tr>' + x.map(function (g) {
+    return '<tr><td><div class="gc"><img loading="lazy" src="' + esc(g.icon || "") + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(g.name) + '</b><small class="mono">' + esc(g.title_id) + "</small></div></div></td><td class=\"r num\">" +
+      (g.console_play ? dur(g.console_play.seconds) : "") + '</td><td class="r num">' + dur(g.psn_play.seconds) + '</td><td class="r num">' + (g.psn_play.sessions || "") + '</td><td class="r num">' + day(g.psn_play.first) + '</td><td class="r num">' + day(g.psn_play.last) + "</td></tr>"; }).join("");
+}
+function trophies(set, service) {
+  if (open[set]) { delete open[set]; return render(); }
+  open[set] = "Loading…"; render();
+  fetch("api/title?set=" + set + "&service=" + service).then(function (r) { return r.json(); }).then(function (d) {
+    open[set] = d.error ? '<div class="err">' + esc(d.error) + "</div>" : d.trophies.map(function (t) {
+      return '<div class="t' + (t.earned ? "" : " no") + '"><img loading="lazy" src="' + esc(t.icon) + '" alt=""><div><div class="n"><i class="g" style="background:' + (GRADE[t.grade] || "#888") + '"></i>' + esc(t.name) + (t.hidden ? " · hidden" : "") +
+        '</div><div class="d">' + esc(t.detail) + '</div><div class="m">' + (t.rate != null ? t.rate + "% of players" : "") + (t.earned ? " · earned " + day(t.earned_at) : "") + " · ID " + t.id + "</div></div></div>"; }).join("");
+    render();
+  });
+}
+$("tools").addEventListener("click", function (e) { var f = e.target.getAttribute("data-f"); if (f) { filter = f; render(); } });
+$("games").addEventListener("click", function (e) { var tr = e.target.closest("tr.game"); if (tr) trophies(tr.getAttribute("data-set"), tr.getAttribute("data-service")); });
+fetch("api/all").then(function (r) { return r.json(); }).then(function (d) {
+  if (d.error) { $("cBox").innerHTML = $("pBox").innerHTML = '<div class="err">' + esc(d.error) + "</div>"; return; }
+  data = d; sources(); render();
+});
+</script>
+</body>
+</html>
