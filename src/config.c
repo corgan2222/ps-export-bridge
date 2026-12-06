@@ -17,6 +17,7 @@ void config_defaults(config* out)
 	out->interval = 10;
 	out->interval_idle = 60;
 	out->trophies = true;
+	out->power_actions = true; /* rest mode and power off buttons, on until turned off */
 	snprintf(out->device_name, sizeof(out->device_name), "PS5");
 	out->measure = MEASURE_SAFE;
 }

@@ -24,6 +24,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, WEB_PORT
+from .coordinator import headers
 from .psn import PsnClient, PsnError, npsso_valid
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,19 +54,19 @@ async def hand_to_console(hass: HomeAssistant, host: str, npsso: str) -> bool:
     trophies as its web page would, for MQTT and the direct way alike. Only when ps5-ha has no NPSSO of its own:
     an account set up there is never replaced."""
     session = async_get_clientsession(hass)
-    base, headers = f"http://{host}:{WEB_PORT}/api", {"X-PS5-HA": "1"}
+    base, sent = f"http://{host}:{WEB_PORT}/api", headers(host)
     try:
-        async with session.get(f"{base}/psn/status", timeout=aiohttp.ClientTimeout(total=8)) as answer:
+        async with session.get(f"{base}/psn/status", headers=sent, timeout=aiohttp.ClientTimeout(total=8)) as answer:
             if (await answer.json(content_type=None)).get("npsso_set"):
                 return False
-        async with session.put(f"{base}/psn/npsso", json={"npsso": npsso}, headers=headers,
+        async with session.put(f"{base}/psn/npsso", json={"npsso": npsso}, headers=sent,
                                timeout=aiohttp.ClientTimeout(total=8)) as answer:
             if answer.status != 200:
                 return False
-        async with session.post(f"{base}/psn/signin", headers=headers, timeout=aiohttp.ClientTimeout(total=40)) as answer:
+        async with session.post(f"{base}/psn/signin", headers=sent, timeout=aiohttp.ClientTimeout(total=40)) as answer:
             if not (await answer.json(content_type=None)).get("signed_in"):
                 return False
-        async with session.put(f"{base}/config", json={"psn": True}, headers=headers,
+        async with session.put(f"{base}/config", json={"psn": True}, headers=sent,
                                timeout=aiohttp.ClientTimeout(total=8)) as answer:
             if answer.status == 200:
                 _LOGGER.info("ps5-ha at %s signed in with the PlayStation Network integration's account", host)
@@ -82,17 +83,18 @@ class AccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, _LOGGER, name=f"{DOMAIN} account {host}", update_interval=timedelta(minutes=30))
         self.host = host
         self.client = PsnClient(hass, npsso) if npsso else None
+        self._npsso = npsso
         self._handed = False
 
     async def _from_console(self) -> dict[str, Any] | None:
         session = async_get_clientsession(self.hass)
         base = f"http://{self.host}:{WEB_PORT}/api/psn"
         try:
-            async with session.get(f"{base}/status", timeout=aiohttp.ClientTimeout(total=8)) as answer:
+            async with session.get(f"{base}/status", headers=headers(self.host), timeout=aiohttp.ClientTimeout(total=8)) as answer:
                 status = await answer.json(content_type=None)
             if not status.get("signed_in"):
                 return None
-            async with session.get(f"{base}/overview", timeout=aiohttp.ClientTimeout(total=40)) as answer:
+            async with session.get(f"{base}/overview", headers=headers(self.host), timeout=aiohttp.ClientTimeout(total=40)) as answer:
                 data = await answer.json(content_type=None)
         except (aiohttp.ClientError, TimeoutError, ValueError):
             return None
@@ -124,7 +126,7 @@ class AccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         if (data := await self._from_console()) is not None:
             return {**data, "source": "ps5-ha"}
-        borrowed = borrowed_npsso(self.hass)
+        borrowed = borrowed_npsso(self.hass) or self._npsso
         if borrowed and not self._handed and await hand_to_console(self.hass, self.host, borrowed) and (data := await self._from_console()) is not None:
             return {**data, "source": "ps5-ha"}
         # Once per start, as soon as the PlayStation Network integration runs: a refusal is not repeated every 30 min.

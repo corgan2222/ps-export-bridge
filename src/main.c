@@ -35,6 +35,9 @@
 #include "json.h"
 #include "playtime.h"
 #include "captures.h"
+#include "pair.h"
+#include "mdns.h"
+#include <netinet/in.h>
 #include "mediasrv.h"
 #include "psn.h"
 #include "power.h"
@@ -394,6 +397,8 @@ static bool trophy_game_by_set(const char* set, trophy_game* out);
 static int trophy_games_copy(trophy_game* out, int cap);
 static void ha_games_json(Buf* b);
 static void ha_extras_json(Buf* b);
+#define EVENT_RING 32 /* events kept for MQTT and the integration (g_ring) */
+static int ring_since(long long after, console_event* out, long long* seqs, long long* newest);
 static void web_command(const char* action, const char* body, char* scratch, size_t cap, http_response* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
@@ -543,7 +548,13 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	pthread_mutex_lock(&g_lock);
 	snprintf(wanted, sizeof(wanted), "%s", g_config.web_password);
 	pthread_mutex_unlock(&g_lock);
-	if (wanted[0] && (!http_basic_password(head, given, sizeof(given)) || strcmp(given, wanted) != 0)) {
+	/* Home Assistant's integration shows the media token it got by pairing instead; pairing itself needs only its
+	   code. */
+	char token[40] = "";
+	const bool paired = g_media_token[0] && http_header(head, "X-PS5-HA-Token", token, sizeof(token)) &&
+	                    strcmp(token, g_media_token) == 0;
+	const bool pairing = strcmp(path, "/api/pair") == 0 && strcmp(method, "POST") == 0;
+	if (wanted[0] && !paired && !pairing && (!http_basic_password(head, given, sizeof(given)) || strcmp(given, wanted) != 0)) {
 		out->code = 401;
 		out->type = "application/json";
 		out->data = scratch;
@@ -778,6 +789,26 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		}
 		return;
 	}
+	if (strncmp(path, "/api/ha/events", 14) == 0 && (path[14] == 0 || path[14] == '/') && strcmp(method, "GET") == 0) {
+		/* The events MQTT sends on ps5/<id>/event/<object> (trophy, download, storage), with their payloads:
+		   /api/ha/events/<n> answers those after number n. "seq" is the newest number, to pass next time. */
+		static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+		static console_event events[EVENT_RING];
+		static long long seqs[EVENT_RING];
+		const long long after = path[14] ? atoll(path + 15) : 0;
+		pthread_mutex_lock(&lock);
+		long long newest;
+		const int n = ring_since(after, events, seqs, &newest);
+		Buf b;
+		buf_init(&b, scratch, cap);
+		buf_addf(&b, "{\"seq\":%lld,\"events\":[", newest);
+		for (int i = 0; i < n; i++)
+			buf_addf(&b, "%s{\"seq\":%lld,\"object\":\"%s\",\"payload\":%s}", i ? "," : "", seqs[i], events[i].object,
+			         events[i].payload[0] ? events[i].payload : "null");
+		buf_addf(&b, "]}");
+		pthread_mutex_unlock(&lock);
+		return;
+	}
 	if (strcmp(path, "/api/ha/games") == 0 && strcmp(method, "GET") == 0) {
 		/* The games Home Assistant gets, with the same attributes MQTT sends: for an integration that asks ps5-ha
 		   directly instead of listening to MQTT. */
@@ -805,6 +836,44 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			return;
 		}
 		snprintf(scratch, cap, "{\"port\":%d,\"token\":\"%s\"}", MEDIA_PORT, g_media_token);
+		return;
+	}
+	if (strncmp(path, "/api/pair", 9) == 0 && strcmp(method, "POST") == 0) {
+		/* Pairing (pair.c): /api/pair/open, from the page, shows a new code; /api/pair with {"code": "123456"},
+		   from Home Assistant, trades the code for the media token. */
+		static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+		static pair_state pairing;
+		const long long now = (long long)time(NULL);
+		pthread_mutex_lock(&lock);
+		if (strcmp(path, "/api/pair/open") == 0) {
+			unsigned int random = 0;
+			const int fd = open("/dev/urandom", O_RDONLY);
+			const bool fine = fd >= 0 && read(fd, &random, sizeof(random)) == (ssize_t)sizeof(random);
+			if (fd >= 0) close(fd);
+			if (!same_site(head) || !fine) {
+				out->code = !fine ? 500 : 403;
+				snprintf(scratch, cap, "{\"error\":\"%s\"}", !fine ? "no random number" : "only from the page itself");
+			} else {
+				pair_open(&pairing, random, now);
+				snprintf(scratch, cap, "{\"code\":\"%s\",\"seconds\":%d}", pairing.code, pair_left(&pairing, now));
+			}
+		} else if (path[9] == 0) {
+			static json_document doc;
+			char guess[8] = "";
+			const json_node* code = body && json_parse(&doc, body, strlen(body)) && doc.nodes[0].type == JSON_OBJECT
+			                            ? json_member(&doc, &doc.nodes[0], "code") : NULL;
+			if (code && code->type == JSON_STRING && code->length == 6) memcpy(guess, code->text, 6);
+			if (pair_take(&pairing, guess, now) && g_media_token[0]) {
+				snprintf(scratch, cap, "{\"token\":\"%s\",\"port\":%d,\"console_id\":\"%s\"}", g_media_token, MEDIA_PORT, g_id);
+			} else {
+				out->code = 403;
+				snprintf(scratch, cap, "{\"error\":\"wrong or expired code\"}");
+			}
+		} else {
+			out->code = 404;
+			snprintf(scratch, cap, "{\"error\":\"not found\"}");
+		}
+		pthread_mutex_unlock(&lock);
 		return;
 	}
 	if (strncmp(path, "/api/captures", 13) == 0 && (path[13] == 0 || path[13] == '/') && strcmp(method, "GET") == 0) {
@@ -883,6 +952,27 @@ static void handle_web(const char* method, const char* path, const char* head, c
 				if (isalnum((unsigned char)what[6 + i]) || what[6 + i] == ',') platforms[i] = what[6 + i], platforms[i + 1] = 0;
 				else break;
 			psn_games(&b, console, trophy_games_copy(console, 128), platforms);
+		} else if (strcmp(what, "relay") == 0 && strcmp(method, "PUT") == 0) {
+			/* ha_ps5's relay to Sony (psn.c), {"url": "http://…/api/ha_ps5/relay/…"} or {"url": ""}; only from a
+			   paired Home Assistant, which calls back with the same token. */
+			char token[40] = "";
+			static json_document doc;
+			const json_node* url = body && json_parse(&doc, body, strlen(body)) && doc.nodes[0].type == JSON_OBJECT
+			                           ? json_member(&doc, &doc.nodes[0], "url") : NULL;
+			if (!g_media_token[0] || !http_header(head, "X-PS5-HA-Token", token, sizeof(token)) || strcmp(token, g_media_token) != 0) {
+				out->code = 403;
+				snprintf(scratch, cap, "{\"error\":\"only from a paired Home Assistant\"}");
+			} else if (!url || url->type != JSON_STRING || url->length >= 256 ||
+			           (url->length && strncmp(url->text, "http://", 7) != 0 && strncmp(url->text, "https://", 8) != 0)) {
+				out->code = 400;
+				snprintf(scratch, cap, "{\"error\":\"url: http(s)://… or empty\"}");
+			} else {
+				char text[256];
+				memcpy(text, url->text, url->length);
+				text[url->length] = 0;
+				psn_set_relay(text, g_media_token);
+				psn_status(&b);
+			}
 		} else if (get || !same_site(head)) {
 			out->code = get ? 404 : 403;
 			snprintf(scratch, cap, get ? "{\"error\":\"not found\"}" : "{\"error\":\"only from the page itself\"}");
@@ -998,6 +1088,33 @@ static void console_id(void)
 	freeifaddrs(list);
 }
 
+/* Announces ps5-ha for Home Assistant's discovery (mdns.c): the web port, the console's ID and model.
+   ponytail: the address is read once at start; a console that gets a new address announces it after a restart. */
+static void announce(void)
+{
+	mdns_service s;
+	memset(&s, 0, sizeof(s));
+	struct ifaddrs* list = NULL;
+	if (getifaddrs(&list) != 0) return;
+	for (struct ifaddrs* a = list; a; a = a->ifa_next) {
+		if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET || strncmp(a->ifa_name, "lo", 2) == 0) continue;
+		memcpy(s.ip, &((const struct sockaddr_in*)a->ifa_addr)->sin_addr, 4);
+		break;
+	}
+	freeifaddrs(list);
+	if (!s.ip[0]) return;
+	static readings r;
+	sources_read(&r);
+	snprintf(s.instance, sizeof(s.instance), "PS5 %s", g_id + (strlen(g_id) > 6 ? strlen(g_id) - 6 : 0));
+	snprintf(s.host, sizeof(s.host), "ps5-ha-%s", g_id);
+	s.port = WEB_PORT;
+	snprintf(s.txt[0], sizeof(s.txt[0]), "id=%s", g_id);
+	snprintf(s.txt[1], sizeof(s.txt[1]), "model=%.50s", r.model[0] ? r.model : "PS5");
+	snprintf(s.txt[2], sizeof(s.txt[2]), "version=%s", HA_VERSION);
+	snprintf(s.txt[3], sizeof(s.txt[3]), "media_port=%d", MEDIA_PORT);
+	if (!mdns_start(&s)) fprintf(stderr, "ps5-ha: mDNS port taken, no discovery\n");
+}
+
 static const char* topic(const char* suffix)
 {
 	snprintf(g_topic, sizeof(g_topic), "ps5/%s/%s", g_id, suffix);
@@ -1068,14 +1185,65 @@ static int publish_events(mqtt* m, const console_event* events, int count)
 	char suffix[32];
 	for (int i = 0; i < count; i++) {
 		snprintf(suffix, sizeof(suffix), "event/%s", events[i].object);
-		if (strcmp(events[i].object, "trophy") == 0) g_trophy_due = g_tgames_stale_due = true;
 		if (publish_text(m, topic(suffix), events[i].payload, 0) != 0) return -1;
 	}
 	return 0;
 }
 
-/* The notification database and ShadowMountPlus' storage job, every EVENTS_TICK_MS. */
-static int check_events(mqtt* m)
+/* The events of the notification database and of ShadowMountPlus' storage job, kept for whoever passes them on:
+   the MQTT loop and the integration (/api/ha/events). A thread fills it whether or not a broker is connected. */
+static struct {
+	long long seq;
+	console_event e;
+} g_ring[EVENT_RING];
+static long long g_ring_seq; /* the newest event's number; 0: none yet */
+static pthread_mutex_t g_ring_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void ring_add(const console_event* events, int count)
+{
+	pthread_mutex_lock(&g_ring_lock);
+	for (int i = 0; i < count; i++) {
+		if (strcmp(events[i].object, "trophy") == 0) g_trophy_due = g_tgames_stale_due = true;
+		g_ring_seq++;
+		g_ring[g_ring_seq % EVENT_RING].seq = g_ring_seq;
+		g_ring[g_ring_seq % EVENT_RING].e = events[i];
+	}
+	pthread_mutex_unlock(&g_ring_lock);
+}
+
+/* The kept events after number `after`, oldest first, at most EVENT_RING; returns how many, *newest the last number. */
+static int ring_since(long long after, console_event* out, long long* seqs, long long* newest)
+{
+	int n = 0;
+	pthread_mutex_lock(&g_ring_lock);
+	*newest = g_ring_seq;
+	long long first = g_ring_seq - EVENT_RING + 1;
+	if (after + 1 > first) first = after + 1;
+	if (first < 1) first = 1;
+	for (long long s = first; s <= g_ring_seq; s++) {
+		if (g_ring[s % EVENT_RING].seq != s) continue;
+		out[n] = g_ring[s % EVENT_RING].e;
+		if (seqs) seqs[n] = s;
+		n++;
+	}
+	pthread_mutex_unlock(&g_ring_lock);
+	return n;
+}
+
+/* Sends what came since the last call; across sessions, so events of a short disconnection still go out. */
+static int publish_ring(mqtt* m)
+{
+	static long long sent;
+	static console_event events[EVENT_RING];
+	long long newest;
+	int n = ring_since(sent, events, NULL, &newest);
+	if (publish_events(m, events, n) != 0) return -1;
+	sent = newest;
+	return 0;
+}
+
+/* The notification database and ShadowMountPlus' storage job, every EVENTS_TICK_MS, into the ring. */
+static void check_events(void)
 {
 	if (g_simulate_trophy) {
 		g_simulate_trophy = 0;
@@ -1088,7 +1256,7 @@ static int check_events(mqtt* m)
 		snprintf(row.trophy_id, sizeof(row.trophy_id), "0");
 		snprintf(row.np_comm_id, sizeof(row.np_comm_id), "NPWR00000_00");
 		console_event simulated;
-		if (events_from_row(&g_events, &row, &simulated) && publish_events(m, &simulated, 1) != 0) return -1;
+		if (events_from_row(&g_events, &row, &simulated)) ring_add(&simulated, 1);
 	}
 	static notification_row rows[NOTIFICATIONS_MAX_ROWS];
 	static console_event events[NOTIFICATIONS_MAX_ROWS];
@@ -1103,13 +1271,24 @@ static int check_events(mqtt* m)
 		long long wall_ms = (long long)wall.tv_sec * 1000 + wall.tv_nsec / 1000000;
 		int n = events_from_notifications(&g_events, rows, count, wall_ms, events, NOTIFICATIONS_MAX_ROWS);
 		set_events_note(g_events.skipped[0] ? g_events.skipped : "");
-		if (publish_events(m, events, n) != 0) return -1;
+		ring_add(events, n);
 	}
 	storage_status storage;
 	sources_read_storage(&storage);
 	int n = events_from_storage(&g_events, &storage, events, NOTIFICATIONS_MAX_ROWS);
 	if (n > 0) g_games_due = 1; /* a copy, move or delete can change the list of titles */
-	return publish_events(m, events, n);
+	ring_add(events, n);
+}
+
+/* Watches for events all the time, so the integration gets them without a broker as well. */
+static void* watch_events(void* unused)
+{
+	(void)unused;
+	while (!g_quit) {
+		check_events();
+		usleep(EVENTS_TICK_MS * 1000);
+	}
+	return NULL;
 }
 
 static int reading_events(mqtt* m, const readings* r)
@@ -2873,7 +3052,7 @@ static int session(const config* c)
 			next_games = now_ms() + GAMES_REFRESH_MS;
 		}
 		if (now_ms() >= next_events) {
-			if (check_events(&m) != 0 || publish_last_trophy(&m) != 0) break;
+			if (publish_ring(&m) != 0 || publish_last_trophy(&m) != 0) break;
 			next_events = now_ms() + EVENTS_TICK_MS;
 		}
 	}
@@ -2910,8 +3089,12 @@ int main(void)
 	pthread_create(&counter, NULL, count_playtime, NULL);
 	pthread_t psn;
 	pthread_create(&psn, NULL, psn_keep_fresh, NULL);
+	pthread_t watcher;
+	pthread_create(&watcher, NULL, watch_events, NULL);
+	pthread_detach(watcher);
 	media_token_load();
 	mediasrv_start(CAPTURES_ROOT, g_media_token);
+	announce();
 	pthread_detach(counter);
 	int backoff = 1;
 	while (!g_quit) {

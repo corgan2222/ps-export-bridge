@@ -519,8 +519,8 @@ Object.assign(TEXT.de, {
 
 /* The editors: Home Assistant draws them from these forms, in the language of its interface. */
 const uiText = () => { const h = document.querySelector("home-assistant"); return TEXT[lang(h && h.hass)]; };
-const F_DEVICE = { name: "device", selector: { device: { filter: [{ integration: "mqtt", manufacturer: "Sony Interactive Entertainment" }, { integration: "ps5_ha" }] } } };
-const F_GAMES_LIST = { name: "games", selector: { entity: { multiple: true, filter: [{ domain: "image", integration: "mqtt" }, { domain: "image", integration: "ps5_ha" }] } } };
+const F_DEVICE = { name: "device", selector: { device: { filter: [{ integration: "mqtt", manufacturer: "Sony Interactive Entertainment" }, { integration: "ha_ps5" }] } } };
+const F_GAMES_LIST = { name: "games", selector: { entity: { multiple: true, filter: [{ domain: "image", integration: "mqtt" }, { domain: "image", integration: "ha_ps5" }] } } };
 /* labels: the name of another set of labels in TEXT than "opt", where a value means something else there. */
 const pick = (name, values, more, labels) => ({ name, selector: { select: Object.assign({ mode: "dropdown",
   options: values.map((v) => ({ value: String(v), label: uiText()[labels || "opt"][v] || String(v) })) }, more) } });

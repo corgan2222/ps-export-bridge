@@ -21,6 +21,8 @@
 #include "../src/nanodns.h"
 #include "../src/captures.h"
 #include "../src/mediasrv.h"
+#include "../src/pair.h"
+#include "../src/mdns.h"
 #include "../src/psn_merge.h"
 #include "../src/psn_proto.h"
 #include "../src/trophies.h"
@@ -460,7 +462,8 @@ static void test_config(void)
 	config c;
 	char error[128];
 	config_defaults(&c);
-	ok("config: defaults are not ready", !config_ready(&c) && c.port == 1883 && c.interval == 10 && !c.power_actions);
+	ok("config: defaults are not ready", !config_ready(&c) && c.port == 1883 && c.interval == 10);
+	ok("config: power actions are on by default", c.power_actions);
 	ok("config: 60 s between messages without a game", c.interval_idle == 60);
 	ok("config: the device is called PS5", strcmp(c.device_name, "PS5") == 0);
 	ok("config: trophies are sent by default", c.trophies);
@@ -1430,6 +1433,78 @@ static void test_media(void)
 	}
 }
 
+/* A query packet with one question; name dotted, labels written out. */
+static size_t mdns_query(unsigned char* out, const char* name, int type)
+{
+	memset(out, 0, 12);
+	out[5] = 1;
+	size_t at = 12;
+	const char* p = name;
+	while (*p) {
+		const char* dot = strchr(p, '.');
+		const size_t n = dot ? (size_t)(dot - p) : strlen(p);
+		out[at++] = (unsigned char)n;
+		memcpy(out + at, p, n);
+		at += n;
+		p += n + (dot ? 1 : 0);
+	}
+	out[at++] = 0;
+	out[at++] = 0, out[at++] = (unsigned char)type, out[at++] = 0, out[at++] = 1;
+	return at;
+}
+
+static bool has_bytes(const unsigned char* hay, size_t len, const char* needle)
+{
+	const size_t n = strlen(needle);
+	for (size_t i = 0; i + n <= len; i++)
+		if (memcmp(hay + i, needle, n) == 0) return true;
+	return false;
+}
+
+static void test_mdns(void)
+{
+	mdns_service s;
+	memset(&s, 0, sizeof(s));
+	snprintf(s.instance, sizeof(s.instance), "PS5 a1b2c3");
+	snprintf(s.host, sizeof(s.host), "ps5-ha-aabbcca1b2c3");
+	s.port = 9161;
+	s.ip[0] = 192, s.ip[1] = 168, s.ip[2] = 1, s.ip[3] = 23;
+	snprintf(s.txt[0], sizeof(s.txt[0]), "id=aabbcca1b2c3");
+	unsigned char q[300], a[1024];
+	ok("mdns: a question for the service type", mdns_wanted(q, mdns_query(q, "_ha-ps5._tcp.local", 12), &s));
+	ok("mdns: any type is fine too", mdns_wanted(q, mdns_query(q, "_ha-ps5._tcp.local", 255), &s));
+	ok("mdns: the host name", mdns_wanted(q, mdns_query(q, "ps5-ha-aabbcca1b2c3.local", 1), &s));
+	ok("mdns: someone else's service is not ours", !mdns_wanted(q, mdns_query(q, "_googlecast._tcp.local", 12), &s));
+	q[2] = 0x84;
+	ok("mdns: an answer is no question", !mdns_wanted(q, 40, &s));
+	const size_t n = mdns_answer(&s, a, sizeof(a));
+	const unsigned char port[2] = { 9161 >> 8, 9161 & 0xFF }, ip[4] = { 192, 168, 1, 23 };
+	bool port_in = false, ip_in = false;
+	for (size_t i = 0; i + 4 <= n; i++) ip_in |= memcmp(a + i, ip, 4) == 0;
+	for (size_t i = 0; i + 2 <= n; i++) port_in |= memcmp(a + i, port, 2) == 0;
+	ok("mdns: the answer names instance, host and TXT", n > 12 && a[7] == 4 && has_bytes(a, n, "PS5 a1b2c3") &&
+	                                                       has_bytes(a, n, "ps5-ha-aabbcca1b2c3") && has_bytes(a, n, "id=aabbcca1b2c3"));
+	ok("mdns: with port and address", port_in && ip_in);
+	ok("mdns: too small a buffer gives nothing", mdns_answer(&s, a, 40) == 0);
+}
+
+static void test_pair(void)
+{
+	pair_state p;
+	memset(&p, 0, sizeof(p));
+	ok("pair: no code, nothing to take", !pair_take(&p, "000000", 100) && pair_left(&p, 100) == 0);
+	pair_open(&p, 42, 100);
+	ok("pair: six digits", strcmp(p.code, "000042") == 0 && pair_left(&p, 100) == PAIR_SECONDS);
+	ok("pair: the right code once", pair_take(&p, "000042", 101) && !pair_take(&p, "000042", 102));
+	pair_open(&p, 123456, 200);
+	ok("pair: too late", !pair_take(&p, "123456", 200 + PAIR_SECONDS));
+	pair_open(&p, 123456, 300);
+	ok("pair: two wrong guesses keep it", !pair_take(&p, "111111", 301) && !pair_take(&p, "222222", 302) && pair_left(&p, 303) > 0);
+	ok("pair: the third closes it", !pair_take(&p, "333333", 303) && !pair_take(&p, "123456", 304));
+	pair_open(&p, 7, 400);
+	ok("pair: a short guess is wrong", !pair_take(&p, "7", 401));
+}
+
 static void test_captures(void)
 {
 	/* A folder of its own per run: several runs may test at once. */
@@ -1650,6 +1725,8 @@ int main(void)
 	test_nanodns();
 	test_psn();
 	test_psn_lists();
+	test_pair();
+	test_mdns();
 	test_captures();
 	test_media();
 	test_mqtt();

@@ -25,6 +25,8 @@ bool psn_set_npsso(const char* npsso, char* error, size_t cap);
 bool psn_sign_in(char* error, size_t cap);
 /* Forgets the NPSSO and the tokens and deletes the file. */
 void psn_forget(void);
+/* Where Home Assistant's relay to Sony is ("" for none) and the token it wants; see psn.c. */
+void psn_set_relay(const char* url, const char* token);
 /* {"npsso_set","signed_in","access_seconds","refresh_days","error"}: never the NPSSO or a token itself. */
 void psn_status(Buf* out);
 /* The account in short, read with the tokens: trophy level, counts, the number of trophy sets and of played
