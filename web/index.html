@@ -313,6 +313,9 @@ function parseMetrics(text) {
     /* Demo: no real address or MAC on a screenshot. */
     if (DEMO && labels.address) labels.address = labels.address.indexOf("127.") === 0 ? labels.address : "192.168.1.50";
     if (DEMO && labels.mac) labels.mac = "00:11:22:33:44:55";
+    if (DEMO && labels.model) labels.model = "CFI-1000A";
+    if (DEMO && labels.firmware) labels.firmware = "10.00";
+    if (DEMO && labels.system_version) labels.system_version = "10.000.001";
     (out[m[1]] = out[m[1]] || []).push({ labels: labels, value: parseFloat(m[4]) });
   });
   metrics = out; help = h;
