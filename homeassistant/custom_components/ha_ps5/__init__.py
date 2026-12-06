@@ -106,8 +106,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry) -> bool:
     # Tell ps5-ha where the relay is, now and every two minutes: ps5-ha forgets it when it starts again, and its web
     # page shows Home Assistant as connected while it knows the relay.
     await _offer_relay(hass, entry)
-    entry.async_on_unload(async_track_time_interval(hass, lambda _: hass.async_create_task(_offer_relay(hass, entry)),
-                                                    timedelta(minutes=2)))
+    async def offer_again(_now) -> None:
+        # A coroutine function: Home Assistant runs it in its loop. A plain lambda would run in a worker thread,
+        # where creating the task fails without a word.
+        await _offer_relay(hass, entry)
+
+    entry.async_on_unload(async_track_time_interval(hass, offer_again, timedelta(minutes=2)))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True

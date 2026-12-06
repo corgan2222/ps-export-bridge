@@ -133,6 +133,22 @@ static CURL* handle(const char* url, bool own_lookup, answer* a)
 static pthread_mutex_t g_relay_lock = PTHREAD_MUTEX_INITIALIZER;
 static char g_relay_url[256], g_relay_token[40];
 static long long g_relay_since; /* when Sony was last out of reach while a relay was there; 0: never */
+static long long g_blocked_until; /* a test: until then Sony counts as out of reach, nothing goes there directly */
+static int g_relay_calls, g_relay_failed; /* requests through the relay since the start, and those without an answer */
+
+void psn_block_sony(int seconds)
+{
+	pthread_mutex_lock(&g_relay_lock);
+	g_blocked_until = seconds > 0 ? (long long)time(NULL) + seconds : 0;
+	pthread_mutex_unlock(&g_relay_lock);
+}
+
+/* Seconds the test block still lasts; 0 for none. */
+static long long blocked_for(void)
+{
+	const long long left = g_blocked_until - (long long)time(NULL);
+	return left > 0 ? left : 0;
+}
 
 void psn_set_relay(const char* url, const char* token)
 {
@@ -147,7 +163,7 @@ void psn_set_relay(const char* url, const char* token)
 static const char* relay_state(void)
 {
 	pthread_mutex_lock(&g_relay_lock);
-	const char* s = !g_relay_url[0] ? "none" : g_relay_since && (long long)time(NULL) - g_relay_since < PSN_RELAY_HOLD_S ? "in_use" : "ready";
+	const char* s = !g_relay_url[0] ? "none" : blocked_for() || (g_relay_since && (long long)time(NULL) - g_relay_since < PSN_RELAY_HOLD_S) ? "in_use" : "ready";
 	pthread_mutex_unlock(&g_relay_lock);
 	return s;
 }
@@ -201,6 +217,10 @@ static long via_relay(const char* url, bool post, const char* body, const char (
 	const CURLcode result = curl_easy_perform(curl);
 	if (result == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
 	else snprintf(error, cap, "relay: %s", curl_easy_strerror(result));
+	pthread_mutex_lock(&g_relay_lock);
+	g_relay_calls++;
+	if (status == 0) g_relay_failed++;
+	pthread_mutex_unlock(&g_relay_lock);
 	curl_slist_free_all(headers);
 	curl_easy_cleanup(curl);
 	return status;
@@ -210,7 +230,7 @@ static long via_relay(const char* url, bool post, const char* body, const char (
 static bool relay_first(void)
 {
 	pthread_mutex_lock(&g_relay_lock);
-	const bool on = g_relay_url[0] && g_relay_since && (long long)time(NULL) - g_relay_since < PSN_RELAY_HOLD_S;
+	const bool on = blocked_for() || (g_relay_url[0] && g_relay_since && (long long)time(NULL) - g_relay_since < PSN_RELAY_HOLD_S);
 	pthread_mutex_unlock(&g_relay_lock);
 	return on;
 }
@@ -463,9 +483,9 @@ static void do_status(Buf* b)
 	load();
 	const long long now = (long long)time(NULL);
 	const bool access = g.tokens.access[0] && g.access_until > now, refresh = g.tokens.refresh[0] && g.refresh_until > now;
-	buf_addf(b, "{\"npsso_set\":%s,\"signed_in\":%s,\"access_seconds\":%lld,\"refresh_days\":%lld,\"error\":\"%s\",\"relay\":\"%s\"}",
+	buf_addf(b, "{\"npsso_set\":%s,\"signed_in\":%s,\"access_seconds\":%lld,\"refresh_days\":%lld,\"error\":\"%s\",\"relay\":\"%s\",\"relay_calls\":%d,\"relay_failed\":%d,\"sony_blocked_s\":%lld}",
 	         g.npsso[0] ? "true" : "false", access || refresh ? "true" : "false", access ? g.access_until - now : 0,
-	         refresh ? (g.refresh_until - now) / 86400 : 0, g.error, relay_state());
+	         refresh ? (g.refresh_until - now) / 86400 : 0, g.error, relay_state(), g_relay_calls, g_relay_failed, blocked_for());
 }
 
 /* A data request's answer into body; false with g.error set. */

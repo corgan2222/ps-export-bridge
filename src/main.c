@@ -988,6 +988,20 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			} else {
 				psn_status(&b);
 			}
+		} else if (strcmp(what, "block") == 0 && strcmp(method, "POST") == 0) {
+			/* A test of the relay: {"seconds": n} makes Sony count as out of reach for n seconds (at most an hour,
+			   0 ends it), so every request goes through Home Assistant as on a console that cannot reach Sony. */
+			static json_document doc;
+			const json_node* seconds = body && json_parse(&doc, body, strlen(body)) && doc.nodes[0].type == JSON_OBJECT
+			                               ? json_member(&doc, &doc.nodes[0], "seconds") : NULL;
+			const int n = seconds && seconds->type == JSON_NUMBER ? (int)seconds->number : -1;
+			if (n < 0 || n > 3600) {
+				out->code = 400;
+				snprintf(scratch, cap, "{\"error\":\"seconds: 0 to 3600\"}");
+			} else {
+				psn_block_sony(n);
+				psn_status(&b);
+			}
 		} else if (strcmp(what, "signin") == 0 && strcmp(method, "POST") == 0) {
 			psn_sign_in(error, sizeof(error));
 			psn_status(&b);
