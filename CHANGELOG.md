@@ -1,3 +1,9 @@
+## ps5-ha 0.32.1
+
+- The PlayStation Network box has two steps instead of four: the reachability test, and one button that keeps the
+  NPSSO, signs in and reads the account, saying which of the three failed. The address for the NPSSO is a link.
+- The box shows every address ps5-ha asks: the full addresses in the test, and a list of what a connection calls.
+
 ## ps5-ha 0.32.0
 
 - Experimental: the PlayStation Network account from the console. A box on the web page leads through four steps:
