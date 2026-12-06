@@ -1,3 +1,11 @@
+## ps5-ha 0.22.0
+
+- The web page in 19 languages: English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Romanian,
+  Hungarian, Russian, Ukrainian, Turkish, Japanese, Korean, Chinese (simplified and traditional), Thai, Arabic and
+  Persian, right to left for the last two. The browser's language picks one; the selector keeps a choice.
+- `tools/monitoring/`: Prometheus and Grafana in Docker with a dashboard for `/metrics` (console values and every
+  game's trophies).
+
 ## ps5-ha 0.21.0
 
 - `/metrics` carries the trophies of every game (`ps5_trophy_progress_ratio`, `ps5_trophies`, `ps5_trophies_earned`,
