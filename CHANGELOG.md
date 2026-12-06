@@ -1,3 +1,15 @@
+## cards 0.9.0
+
+- Games table: a designed layout for narrow cards (one tile per game: icon and platform, trophy bar, grades next to
+  the play time, latest trophy, sessions and last played). The trophy bar no longer sits indented.
+- New card `ps5-compact-plus-card`: the compact row, and below it the three temperatures and the three drives as
+  slim bars; `blocks` chooses between them.
+- New card `ps5-header-card`: the page's header alone, the console and the account.
+- Now playing: every part can be switched off (`parts` with `parts_mode`: title ID, the three play times, trophy
+  progress, latest trophy, frame rate, its curve).
+- In the "add card" dialog the tall cards are cut to a preview height.
+- The dashboard's header shows ps5-ha's own mark.
+
 ## ps5-ha 0.47.3
 
 - CPU load: the sampling thread no longer gives up for good when its symbol or memory is missing at the start; it
