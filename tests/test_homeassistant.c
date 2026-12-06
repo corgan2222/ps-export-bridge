@@ -464,6 +464,16 @@ static void test_config(void)
 	config_defaults(&c);
 	ok("config: defaults are not ready", !config_ready(&c) && c.port == 1883 && c.interval == 10);
 	ok("config: power actions are on by default", c.power_actions);
+	ok("config: MQTT is the way by default", strcmp(c.link, "mqtt") == 0);
+	{
+		const char* way = "{\"link\":\"integration\"}";
+		ok("config: the integration as the way", config_parse(way, strlen(way), &c, error, sizeof(error)) &&
+		                                             strcmp(c.link, "integration") == 0);
+		const char* wrong = "{\"link\":\"carrier pigeon\"}";
+		ok("config: an unknown way is refused", !config_parse(wrong, strlen(wrong), &c, error, sizeof(error)) &&
+		                                            strstr(error, "link") != NULL);
+		config_defaults(&c);
+	}
 	ok("config: 60 s between messages without a game", c.interval_idle == 60);
 	ok("config: the device is called PS5", strcmp(c.device_name, "PS5") == 0);
 	ok("config: trophies are sent by default", c.trophies);

@@ -18,6 +18,7 @@ void config_defaults(config* out)
 	out->interval_idle = 60;
 	out->trophies = true;
 	out->power_actions = true; /* rest mode and power off buttons, on until turned off */
+	snprintf(out->link, sizeof(out->link), "mqtt");
 	snprintf(out->device_name, sizeof(out->device_name), "PS5");
 	out->measure = MEASURE_SAFE;
 }
@@ -148,6 +149,14 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 		if (n->type != JSON_BOOL) return fail(error, error_size, "psn: true or false");
 		c.psn = n->number != 0;
 	}
+	if ((n = json_member(&doc, root, "link")) != NULL) {
+		if (n->type != JSON_STRING || !((n->length == 4 && memcmp(n->text, "mqtt", 4) == 0) ||
+		                                (n->length == 11 && memcmp(n->text, "integration", 11) == 0) ||
+		                                (n->length == 4 && memcmp(n->text, "both", 4) == 0)))
+			return fail(error, error_size, "link: mqtt, integration or both");
+		memcpy(c.link, n->text, n->length);
+		c.link[n->length] = 0;
+	}
 	if ((n = json_member(&doc, root, "detail")) != NULL) {
 		if (n->type != JSON_STRING || !((n->length == 5 && memcmp(n->text, "basic", 5) == 0) ||
 		                                (n->length == 8 && memcmp(n->text, "extended", 8) == 0)))
@@ -224,9 +233,9 @@ bool config_save(const config* c, char* error, size_t error_size)
 	if (c->host[0]) snprintf(host_line, sizeof(host_line), "\n  \"host\": %s,", host);
 	int written = fprintf(f,
 	                      "{%s\n  \"device_name\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"web_password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
-	                      "  \"power_actions\": %s,\n  \"trophies\": %s,\n  \"psn\": %s,\n  \"detail\": \"%s\",\n  \"trophy_games\": \"%s\",\n  \"games_off\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
+	                      "  \"power_actions\": %s,\n  \"trophies\": %s,\n  \"psn\": %s,\n  \"link\": \"%s\",\n  \"detail\": \"%s\",\n  \"trophy_games\": \"%s\",\n  \"games_off\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
 	                      host_line, name, c->port, user, pass, web, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
-	                      c->trophies ? "true" : "false", c->psn ? "true" : "false",
+	                      c->trophies ? "true" : "false", c->psn ? "true" : "false", c->link,
 	                      c->extended ? "extended" : "basic", c->trophy_games, c->games_off, measure);
 	int closed = fclose(f);
 	if (written < 0 || closed != 0 || rename(temporary, CONFIG_PATH) != 0) {
@@ -244,8 +253,8 @@ void config_public_json(const config* c, char* out, size_t cap)
 	json_string(name, sizeof(name), c->device_name);
 	json_string(user, sizeof(user), c->username);
 	measure_csv(c->measure, measure, sizeof(measure));
-	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"web_password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,\"trophies\":%s,\"psn\":%s,"
+	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"web_password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,\"trophies\":%s,\"psn\":%s,\"link\":\"%s\","
 	                   "\"detail\":\"%s\",\"trophy_games\":\"%s\",\"games_off\":\"%s\",\"measure\":\"%s\"}",
 	         host, name, c->port, user, c->password[0] ? "true" : "false", c->web_password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
-	         c->trophies ? "true" : "false", c->psn ? "true" : "false", c->extended ? "extended" : "basic", c->trophy_games, c->games_off, measure);
+	         c->trophies ? "true" : "false", c->psn ? "true" : "false", c->link, c->extended ? "extended" : "basic", c->trophy_games, c->games_off, measure);
 }

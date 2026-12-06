@@ -3102,6 +3102,12 @@ int main(void)
 		config c = g_config;
 		g_reconfigured = 0;
 		pthread_mutex_unlock(&g_lock);
+		if (strcmp(c.link, "integration") == 0) {
+			/* Home Assistant's ha_ps5 asks the web API itself; the broker's settings stay for a switch back. */
+			set_status("integration", "");
+			sleep(1);
+			continue;
+		}
 		if (!config_ready(&c)) {
 			set_status("not configured", "");
 			sleep(1);

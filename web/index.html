@@ -191,6 +191,48 @@ tr:hover td{background:rgba(255,255,255,.025)}
 .pn-reach.done .msg{color:var(--green)}.pn-reach.bad .msg{color:var(--red)}
 .pn-send{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(56,225,255,.06);border:1px solid rgba(56,225,255,.2);font-size:13px}
 .pn-send[hidden]{display:none}
+.cw-lead{color:var(--muted);margin:0 0 16px;max-width:900px}
+.cw-ways{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cw-way{text-align:left;cursor:pointer;border-radius:18px;padding:16px 18px;background:var(--panel-2);border:1px solid var(--line);color:var(--text);font:inherit}
+.cw-way:hover{border-color:rgba(148,163,255,.3)}
+.cw-way.on{background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--grad) border-box;border:1px solid transparent;box-shadow:0 10px 40px -20px rgba(56,225,255,.6)}
+.cw-t{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}.cw-t svg{color:var(--cyan)}
+.cw-way p{margin:8px 0 10px;color:var(--muted)}.cw-need{font-size:12px;color:var(--faint)}.cw-need b{color:var(--text);font-weight:600}
+.cw-badge{margin-left:auto;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(52,211,153,.12);color:var(--green);border:1px solid rgba(52,211,153,.3);white-space:nowrap}
+.cw-radio{width:16px;height:16px;border-radius:50%;border:2px solid var(--faint);flex-shrink:0}
+.cw-way.on .cw-radio{border-color:var(--cyan);background:radial-gradient(circle,var(--cyan) 40%,transparent 45%)}
+.cw-both{display:flex;align-items:center;gap:8px;margin:12px 2px 0;color:var(--muted);font-size:13px}.cw-both span{color:var(--faint)}.cw-both input{accent-color:var(--violet)}
+.cw-same{margin-top:16px;display:grid;grid-template-columns:1.4fr .5fr .5fr;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:13px}
+.cw-same div{padding:7px 12px;border-top:1px solid var(--line)}
+.cw-same .h{border-top:0;color:var(--faint);font-size:11px;letter-spacing:.1em;text-transform:uppercase;background:var(--panel-2)}
+.cw-same .c{text-align:center}.cw-same .y{color:var(--green);font-weight:700}.cw-same .n{color:var(--faint)}
+.cw-part{margin-top:18px;border-top:1px solid var(--line);padding-top:18px}.cw-part h3{margin:0 0 12px;font-size:15px}
+#connectCard>label.f{margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+.cw-steps{display:grid;gap:14px;counter-reset:s}
+.cw-step{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start}
+.cw-step::before{counter-increment:s;content:counter(s);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--grad);color:#0b1020}
+.cw-step b{display:block;margin-bottom:3px}.cw-step span{color:var(--muted)}
+.cw-my{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.cw-my a{display:inline-flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:#18bcf2;color:#fff;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
+.cw-my a i{font-style:normal;background:#fff;color:#18bcf2;border-radius:999px;padding:4px 10px}
+.cw-code{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.cw-code b{font-size:28px;letter-spacing:.2em;color:var(--text)}.cw-code span{color:var(--faint);font-size:12px}
+.cw-st{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:13px;color:var(--muted)}
+.cw-st i{width:9px;height:9px;border-radius:50%;background:var(--faint);display:inline-block}.cw-st.on i{background:var(--green)}.cw-st.on b{color:var(--text)}
+.cw-sw3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tw-three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.tw-three>div{border-radius:16px;padding:14px;background:var(--panel-2);border:1px solid var(--line)}
+.tw-three b{display:block;margin-bottom:6px}.tw-three ul{margin:0;padding-left:18px;color:var(--muted)}
+.tw-three .sum{border-color:rgba(56,225,255,.35);background:rgba(56,225,255,.05)}
+.tw-paths{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.tw-paths>div{border-radius:16px;padding:14px;border:1px solid var(--line);background:var(--panel-2)}
+.tw-paths>div.on{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.05)}
+.tw-paths b{display:flex;align-items:center;gap:8px;margin-bottom:6px}.tw-paths .dot::after{display:none}
+.tw-paths>div.on .dot{background:var(--green)}
+.tw-paths p{margin:0;color:var(--muted);font-size:13px}
+.tw-flow{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--faint);flex-wrap:wrap}
+.tw-flow span{padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.3);border:1px solid var(--line);color:var(--text)}
+@media (max-width:820px){.cw-ways,.cw-sw3,.tw-three,.tw-paths{grid-template-columns:1fr}}
 .md-lead{color:var(--muted);margin:0 0 14px;max-width:900px}
 .md-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:700px}
 .md-grid>div{display:grid;gap:4px;padding:10px 14px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line)}
@@ -317,11 +359,38 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
       <h2 style="margin-top:20px">Power rails <small id="powerSub"></small></h2><div class="bars" id="rails"></div></div>
   </div>
 
-  <div class="grid three section">
+  <div class="grid two section">
     <div class="card fade"><h2>Storage</h2><div class="disks" id="disks"></div></div>
     <div class="card fade"><h2>Network</h2><div id="net"></div><h2 style="margin-top:20px">Memory</h2><div class="bars" id="mem"></div></div>
-    <div class="card fade">
-      <h2>MQTT broker <small>Home Assistant connection</small></h2>
+  </div>
+
+  <div class="card section fade" id="connectCard">
+    <h2>Connect to Home Assistant <small id="wayNow"></small></h2>
+    <p class="cw-lead">Pick how Home Assistant gets this PS5's values. Both ways make the same entities: live values, games, trophies, buttons and notifications. The ha_ps5 integration adds screenshots and videos to Home Assistant's media browser, and it fetches the PlayStation Network data when this PS5 cannot.</p>
+    <div class="cw-ways">
+      <button class="cw-way" data-way="mqtt" type="button">
+        <div class="cw-t"><span class="cw-radio"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/></svg>MQTT</div>
+        <p>ps5-ha sends everything to your MQTT broker; Home Assistant picks it up by itself.</p>
+        <div class="cw-need">Needs: <b>an MQTT broker</b> and Home Assistant's MQTT integration</div>
+      </button>
+      <button class="cw-way" data-way="integration" type="button">
+        <div class="cw-t"><span class="cw-radio"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12 12 4l9 8M5 10v10h14V10"/></svg>ha_ps5 integration<span class="cw-badge">+ Screenshots &amp; videos</span></div>
+        <p>Home Assistant asks ps5-ha itself. No broker in between.</p>
+        <div class="cw-need">Needs: <b>the ha_ps5 integration</b> in Home Assistant</div>
+      </button>
+    </div>
+    <label class="cw-both"><input type="checkbox" id="wayBoth"> Both at once <span>– makes every entity twice (ps5_… and ha_ps5_…), rarely what you want</span></label>
+    <div class="cw-same">
+      <div class="h">What Home Assistant gets</div><div class="h c">MQTT</div><div class="h c">ha_ps5</div>
+      <div>Live values, temperatures, storage</div><div class="c y">✓</div><div class="c y">✓</div>
+      <div>Games, play time, trophies</div><div class="c y">✓</div><div class="c y">✓</div>
+      <div>Rest mode, power off, start a game, notifications</div><div class="c y">✓</div><div class="c y">✓</div>
+      <div>Screenshots and videos in the media browser</div><div class="c n">–</div><div class="c y">✓</div>
+      <div>PlayStation Network data when this PS5 cannot reach Sony</div><div class="c n">–</div><div class="c y">✓</div>
+      <div>Works without an MQTT broker</div><div class="c n">–</div><div class="c y">✓</div>
+    </div>
+    <div class="cw-part" id="wayMqtt">
+      <h3>Your MQTT broker</h3>
       <form id="cfg" autocomplete="off">
         <div class="row">
           <label class="f">Broker host<input type="text" id="host" placeholder="192.168.1.10 or homeassistant.local" spellcheck="false"></label>
@@ -332,24 +401,51 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <label class="f">Password<div class="pw"><input type="password" id="pass" autocomplete="new-password"><button type="button" id="peek">SHOW</button></div></label>
         <label class="f">Publish every, in a game <b id="intVal" style="color:var(--text)">10 s</b><input type="range" id="interval" min="5" max="300" step="5" value="10"></label>
         <label class="f">Publish every, without a game <b id="idleVal" style="color:var(--text)">60 s</b><input type="range" id="intervalIdle" min="5" max="600" step="5" value="60"></label>
-        <div class="switch"><div><b>Extended values</b><small>Off: Live, Now playing, the three temperatures, the CPU as a whole and storage. On: also every SoC sensor, CPU core, power rail and memory pool</small></div><input type="checkbox" id="extended"></div>
-        <label class="f">Web page password <small style="color:var(--faint)">Optional: the page asks for it, any user name</small><div class="pw"><input type="password" id="webpass" autocomplete="new-password"><button type="button" id="webpassRemove">Remove</button></div></label>
-        <div class="switch"><div><b>Trophies</b><small>Trophy progress, the latest trophy, the trophy games and their history in Home Assistant</small></div><input type="checkbox" id="trophies"></div>
-        <div class="switch"><div><b>Power actions</b><small>Rest mode and power off buttons in Home Assistant</small></div><input type="checkbox" id="power"></div>
         <div class="actions"><button class="primary" id="save" type="submit">Save &amp; connect</button><span class="msg" id="saveMsg"></span></div>
         <div class="status-box" id="statusBox"></div>
       </form>
-      <div class="msub">Measurements <small>what the payload reads on the console</small></div>
-      <div class="mgrid one" id="measure"></div>
-      <div class="actions" style="margin-top:14px"><button class="primary" id="saveMeasure" type="button">Apply measurements</button><span class="msg" id="measureMsg"></span></div>
     </div>
+    <div class="cw-part" id="wayIntegration">
+      <h3>Set up ha_ps5</h3>
+      <div class="cw-steps">
+        <div class="cw-step"><div><b>Install it</b><span>From HACS, or copy the folder <span class="mono">custom_components/ha_ps5</span> into Home Assistant's <span class="mono">config/custom_components</span>. Restart Home Assistant.</span>
+          <div class="cw-my"><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=corgan2222&repository=ha_ps5&category=integration" target="_blank" rel="noopener">Open in HACS <i>MY</i></a><a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=ha_ps5" target="_blank" rel="noopener">Add integration <i>MY</i></a></div></div></div>
+        <div class="cw-step"><div><b>Home Assistant finds this PS5 by itself</b><span>It shows up under Settings → Devices &amp; services as discovered. Click Add. Not there? Add "ha_ps5" by hand with this PS5's address, <span class="mono" id="wayHost"></span>.</span></div></div>
+        <div class="cw-step"><div><b>Type the code</b><span>Home Assistant asks for a six-digit code once. It works for five minutes and only once.</span>
+          <div class="cw-code"><button class="primary" type="button" id="pairOpen">Show a code</button><b class="mono" id="pairCode"></b><span id="pairLeft"></span></div></div></div>
+      </div>
+      <div class="cw-st" id="haLinked"></div>
+    </div>
+        <label class="f">Web page password <small style="color:var(--faint)">Optional: the page asks for it, any user name</small><div class="pw"><input type="password" id="webpass" autocomplete="new-password"><button type="button" id="webpassRemove">Remove</button></div></label>
+  </div>
+
+  <div class="card section fade" id="sendCard">
+    <h2>What Home Assistant gets <small>for either way</small></h2>
+    <div class="cw-sw3">
+        <div class="switch"><div><b>Trophies</b><small>Trophy progress, the latest trophy, the trophy games and their history in Home Assistant</small></div><input type="checkbox" id="trophies"></div>
+        <div class="switch"><div><b>Power actions</b><small>Rest mode and power off buttons in Home Assistant</small></div><input type="checkbox" id="power"></div>
+        <div class="switch"><div><b>Extended values</b><small>Off: Live, Now playing, the three temperatures, the CPU as a whole and storage. On: also every SoC sensor, CPU core, power rail and memory pool</small></div><input type="checkbox" id="extended"></div>
+    </div>
+    <div class="msub">Measurements <small>what the payload reads on this PS5</small></div>
+    <div class="mgrid" id="measure"></div>
+    <div class="actions" style="margin-top:14px"><button class="primary" id="saveMeasure" type="button">Apply</button><span class="msg" id="measureMsg"></span></div>
   </div>
 
   <div class="card section fade fold" id="psnCard">
-    <h2>Combine trophies from jailbreak and PSN <small>experimental</small></h2>
+    <h2>Trophies from this PS5 and from PlayStation Network</h2>
+    <p class="cw-lead">This PS5 knows the trophies earned on it. Your PlayStation Network account knows more. ps5-ha puts both together, one row per game, and Home Assistant gets the result.</p>
+    <div class="tw-three">
+      <div><b>Trophies on this PS5</b><ul><li>games played on this PS5</li><li>trophies not yet synced to Sony</li><li>works offline</li></ul></div>
+      <div><b>Trophies from PlayStation Network</b><ul><li>games from every console you own</li><li>how rare each trophy is</li><li>play time on every console</li></ul></div>
+      <div class="sum"><b>Together</b><ul><li>one row per game</li><li>where the two differ, the higher count wins</li><li>sent to Home Assistant</li></ul></div>
+    </div>
     <div class="pn-safe"><b>Safe to use.</b> ps5-ha only reads, and asks Sony the way the PlayStation App does, over its own connection. Nothing about this console goes along: no model, serial, firmware or console ID. The console's own block of the PlayStation Network stays as it is, and your sign-in is kept on this console only.</div>
+    <div class="msub">Who asks PlayStation Network</div>
+    <div class="tw-paths">
+      <div id="askPs5"><b><span class="dot"></span>This PS5</b><p>If this PS5 reaches Sony's servers, it signs in with your NPSSO below and fetches the data itself.</p><div class="tw-flow"><span>PS5</span>→<span>Sony</span></div></div>
+      <div id="askHa"><b><span class="dot"></span>Home Assistant</b><p>If this PS5 cannot reach Sony (normal on a jailbroken PS5 with PlayStation Network blocked), the ha_ps5 integration fetches the data in Home Assistant and hands it to this PS5, which puts it together. The sign-in of Home Assistant's PlayStation Network integration is taken over by itself.</p><div class="tw-flow"><span>Sony</span>→<span>Home Assistant</span>→<span>PS5</span></div></div>
+    </div>
     <div class="pn-lead">
-      <p>The console only knows the games played on it. Your account knows every game, trophy and hour on any console, and how rare each trophy is. With this on, ps5-ha reads the account and sends the games you tick below to Home Assistant; with it off, the Trophies table further down decides.</p>
       <label class="pn-use"><input type="checkbox" id="psnUse"> Use the account</label>
     </div>
     <div class="pn-top">
@@ -394,16 +490,6 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
     </div>
   </div>
 
-  <div class="card section fade fold closed" id="mediaCard">
-    <h2>Screenshots and videos in Home Assistant <small>experimental</small></h2>
-    <p class="md-lead">ps5-ha serves the console's captures to Home Assistant's media browser. Nothing is copied: Home Assistant passes each file through while you look at it, so this works only while the console is on. Install the "PS5 (ps5-ha)" integration in Home Assistant and give it these two values.</p>
-    <div class="md-grid">
-      <div><span>Console address</span><b class="mono" id="mediaHost"></b></div>
-      <div><span>Port</span><b class="mono" id="mediaPort"></b></div>
-      <div style="grid-column:1/-1"><span>Token</span><div class="md-tok"><b class="mono" id="mediaToken">hidden</b><button class="ghost" type="button" id="mediaShow">Show</button><button class="ghost" type="button" id="mediaCopy">Copy</button></div></div>
-    </div>
-    <small class="md-note">The token keeps others in your network out of the captures. Keep it like a password; it stays the same until /data/ps5-ha/media.json is deleted.</small>
-  </div>
 
   <div class="card section fade" hidden>
     <h2>Play time <small id="ptSub"></small></h2>
@@ -842,23 +928,6 @@ if (DEMO) getJSON("api/games").then(function (list) {
   $("langSel").parentNode.insertBefore(sel, $("langSel"));
 }).catch(function () {});
 
-/* Screenshots and videos for Home Assistant: the address, port and token its integration asks for. The token
-   is fetched only when shown or copied. */
-(function () {
-  var card = $("mediaCard"), token = null;
-  card.querySelector("h2").addEventListener("click", function () { card.classList.toggle("closed"); });
-  $("mediaHost").textContent = location.hostname;
-  $("mediaPort").textContent = "9162";
-  var get = function () {
-    return token ? Promise.resolve(token) : fetch("api/media", { cache: "no-store", headers: { "X-PS5-HA": "1" } })
-      .then(function (r) { return r.json(); }).then(function (d) { $("mediaPort").textContent = d.port; token = d.token || ""; return token; });
-  };
-  $("mediaShow").addEventListener("click", function () { get().then(function (t) { $("mediaToken").textContent = t || "none: the console could not make one"; }); });
-  $("mediaCopy").addEventListener("click", function () {
-    get().then(function (t) { return navigator.clipboard.writeText(t); }).then(function () { $("mediaCopy").textContent = "Copied"; })
-      .catch(function () { $("mediaCopy").textContent = "Copy failed: use Show"; });
-  });
-})();
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
 
 /* PlayStation Network, experimental: a reachability test, then one button that connects the account. The page
@@ -869,6 +938,7 @@ function psnCall(method, url, body) {
     .then(function (r) { return r.json(); });
 }
 function psnRender() {
+  showLinked(psnState.status);
   var s = psnState.status || {}, reach = psnState.reach;
   $("psn1").className = "pn-reach psn-step" + (reach === true ? " done" : reach === false ? " bad" : "");
   $("psn2").className = "pn-box psn-step" + (s.signed_in ? " done" : s.error ? " bad" : "");
@@ -1145,7 +1215,7 @@ $("saveMeasure").addEventListener("click", function () {
   if (DEMO) { $("measureMsg").className = "msg"; $("measureMsg").textContent = "Demo: nothing is saved"; return; }
   var list = Array.prototype.filter.call(document.querySelectorAll("#measure input"), function (i) { return i.checked; }).map(function (i) { return i.getAttribute("data-m"); });
   var msg = $("measureMsg"), btn = this; btn.disabled = true; msg.className = "msg"; msg.textContent = "Applying…";
-  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ measure: list.join(",") }) })
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ measure: list.join(","), power_actions: $("power").checked, trophies: $("trophies").checked, detail: $("extended").checked ? "extended" : "basic" }) })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (x) { if (!x.ok) throw new Error(x.j.error || "not applied"); msg.className = "msg ok"; msg.textContent = "Applied"; measureDirty = false; if (state) state.config = x.j; renderMeasures(true); setTimeout(tick, 1500); })
     .catch(function (err) { msg.className = "msg bad"; msg.textContent = err.message; })
@@ -1162,6 +1232,9 @@ var ICONS = {
   "Storage": '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
   "Network": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   "Memory": '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M11 7v10M15 7v10M19 17v3M5 17v3"/>',
+  "Connect to Home Assistant": '<path d="M3 12 12 4l9 8M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  "What Home Assistant gets": '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+  "Trophies from this PS5": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/>',
   "MQTT broker": '<path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="2"/><path d="M12 18v3"/>',
   "Play time": '<path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"/>',
   "Trophies": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/>',
@@ -1172,19 +1245,60 @@ var ICONS = {
 Array.prototype.forEach.call(document.querySelectorAll(".card h2"), function (h) {
   var title = h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent.trim() : "";
   Object.keys(ICONS).forEach(function (k) {
-    if (title === k) h.insertAdjacentHTML("afterbegin", '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + "</svg>");
+    if (title === k || (k === "Trophies from this PS5" && title.indexOf(k) === 0)) h.insertAdjacentHTML("afterbegin", '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + "</svg>");
   });
 });
 
-/* The MQTT box folds; it closes by itself once the broker is connected, until it is opened by hand. */
-var mqttCard = $("cfg").closest(".card"), mqttTouched = false;
-mqttCard.classList.add("fold");
-mqttCard.querySelector("h2").addEventListener("click", function () { mqttTouched = true; mqttCard.classList.toggle("closed"); });
+/* The way to Home Assistant (config "link"): MQTT, the ha_ps5 integration, or both. A click saves it at once. */
+function wayOf(c) { return (c && c.link) || "mqtt"; }
+function showWay(c) {
+  var way = wayOf(c), both = way === "both";
+  Array.prototype.forEach.call(document.querySelectorAll(".cw-way"), function (b) {
+    b.classList.toggle("on", both || b.getAttribute("data-way") === way);
+  });
+  $("wayBoth").checked = both;
+  $("wayMqtt").hidden = way === "integration";
+  $("wayIntegration").hidden = way === "mqtt";
+  $("wayNow").textContent = both ? "both ways" : way === "integration" ? "ha_ps5 integration" : "MQTT";
+  $("wayHost").textContent = location.hostname;
+}
+function setWay(link) {
+  if (DEMO) { if (state && state.config) { state.config.link = link; showWay(state.config); } return; }
+  psnCall("PUT", "api/config", { link: link }).then(function (j) { if (!j.error && state) { state.config = j; showWay(j); } });
+}
+Array.prototype.forEach.call(document.querySelectorAll(".cw-way"), function (b) {
+  b.addEventListener("click", function () { setWay($("wayBoth").checked ? "both" : b.getAttribute("data-way")); });
+});
+$("wayBoth").addEventListener("change", function () {
+  setWay(this.checked ? "both" : wayOf(state && state.config) === "both" ? "mqtt" : wayOf(state && state.config));
+});
+/* Pairing: a code the integration trades for its token (api/pair). */
+var pairTimer = null;
+$("pairOpen").addEventListener("click", function () {
+  if (DEMO) { $("pairCode").textContent = "123 456"; return; }
+  psnCall("POST", "api/pair/open").then(function (d) {
+    if (!d.code) throw new Error(d.error || "no code");
+    $("pairCode").textContent = d.code.slice(0, 3) + " " + d.code.slice(3);
+    var until = Date.now() + d.seconds * 1000;
+    clearInterval(pairTimer);
+    pairTimer = setInterval(function () {
+      var left = Math.round((until - Date.now()) / 1000);
+      if (left <= 0) { clearInterval(pairTimer); $("pairCode").textContent = ""; $("pairLeft").textContent = "The code ran out. Show a new one."; return; }
+      $("pairLeft").textContent = "valid for " + Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2);
+    }, 1000);
+  }).catch(function (e) { $("pairLeft").textContent = e.message; });
+});
+/* Home Assistant's ha_ps5 tells ps5-ha its relay every ten minutes: a relay known means it is paired and running. */
+function showLinked(st) {
+  var linked = st && st.relay && st.relay !== "none", inUse = st && st.relay === "in_use";
+  $("haLinked").className = "cw-st" + (linked ? " on" : "");
+  $("haLinked").innerHTML = "<i></i>" + (linked ? "<b>Home Assistant's ha_ps5 is connected</b>" : "ha_ps5 has not been in touch yet");
+  $("askHa").classList.toggle("on", !!inUse);
+  $("askPs5").classList.toggle("on", !!(st && st.signed_in && !inUse));
+}
 function foldMqtt(s) {
   psnMode(s);
-  if (mqttTouched) return;
-  var connected = s && s.state === "connected" && s.config && s.config.host;
-  mqttCard.classList.toggle("closed", !!connected);
+  if (s && s.config) showWay(s.config);
 }
 
 /* Sortable columns: a click on a heading sorts by it, a second click turns the order around. */
