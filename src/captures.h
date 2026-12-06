@@ -1,6 +1,6 @@
 /* The console's screenshots, read only (tested on the host with a folder of its own).
  *
- * ps5-ha does not know how the console names and sorts them, and does not need to: the newest picture below a
+ * PS Export Bridge does not know how the console names and sorts them, and does not need to: the newest picture below a
  * folder is the one whose file changed last. */
 #ifndef CAPTURES_H
 #define CAPTURES_H

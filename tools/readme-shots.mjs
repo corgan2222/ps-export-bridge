@@ -1,4 +1,4 @@
-// Screenshots of ps5-ha's web page in demo mode for the README, through headless Chrome and the DevTools protocol.
+// Screenshots of PS Export Bridge's web page in demo mode for the README, through headless Chrome and the DevTools protocol.
 // node tools/readme-shots.mjs http://<console-ip>:9161 docs/screenshots   (CHROME=<path to chrome> if it is elsewhere)
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
@@ -100,7 +100,7 @@ try {
     await way("integration");
     await evaluate(`document.getElementById("pairOpen").click(); true`);
     await sleep(400);
-    await shot("connect-ha_ps5", `document.getElementById("connectCard")`);
+    await shot("connect-integration", `document.getElementById("connectCard")`);
     await shot("what-home-assistant-gets", `document.getElementById("sendCard")`);
     await shot("trophies-psn", `document.getElementById("psnCard")`);
     // Full page at scale 1: at scale 2 the picture would be some 3200 px wide and tens of megabytes.

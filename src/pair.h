@@ -1,4 +1,4 @@
-/* Pairing: ps5-ha's web page shows a six-digit code, and Home Assistant's ha_ps5 integration trades it for the
+/* Pairing: PS Export Bridge's web page shows a six-digit code, and the PS Export Bridge integration trades it for the
    media token, so nobody copies the token by hand. A code lasts PAIR_SECONDS, works once, and dies after
    PAIR_TRIES wrong guesses. Pure: the caller brings the random number and the time. */
 #ifndef PS5HA_PAIR_H

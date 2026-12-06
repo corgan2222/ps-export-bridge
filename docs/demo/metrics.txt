@@ -124,7 +124,7 @@ ps5_process_cpu_seconds_total{name="eboot.bin"} 12567.875
 ps5_process_cpu_seconds_total{name="auto-ps5-mvfg.elf"} 21.638
 ps5_process_cpu_seconds_total{name="SceNKNetworkProcess"} 0.530
 ps5_process_cpu_seconds_total{name="SceNKUIProcess"} 29.566
-ps5_process_cpu_seconds_total{name="ps5-hass.elf"} 75.823
+ps5_process_cpu_seconds_total{name="ps5-export-bridge.e"} 75.823
 ps5_process_cpu_seconds_total{name="SceSocialScreenMgr"} 3.046
 ps5_process_cpu_seconds_total{name="SceRemotePlay"} 13.247
 ps5_process_cpu_seconds_total{name="SceShellUI"} 5734.199
@@ -218,7 +218,7 @@ ps5_process_resident_bytes{name="eboot.bin"} 7162789888
 ps5_process_resident_bytes{name="auto-ps5-mvfg.elf"} 27246592
 ps5_process_resident_bytes{name="SceNKNetworkProcess"} 35831808
 ps5_process_resident_bytes{name="SceNKUIProcess"} 29720576
-ps5_process_resident_bytes{name="ps5-hass.elf"} 74121216
+ps5_process_resident_bytes{name="ps5-export-bridge.e"} 74121216
 ps5_process_resident_bytes{name="SceSocialScreenMgr"} 4096000
 ps5_process_resident_bytes{name="SceRemotePlay"} 15925248
 ps5_process_resident_bytes{name="SceShellUI"} 950419456
@@ -312,7 +312,7 @@ ps5_process_instances{name="eboot.bin"} 1
 ps5_process_instances{name="auto-ps5-mvfg.elf"} 1
 ps5_process_instances{name="SceNKNetworkProcess"} 1
 ps5_process_instances{name="SceNKUIProcess"} 1
-ps5_process_instances{name="ps5-hass.elf"} 1
+ps5_process_instances{name="ps5-export-bridge.e"} 1
 ps5_process_instances{name="SceSocialScreenMgr"} 1
 ps5_process_instances{name="SceRemotePlay"} 1
 ps5_process_instances{name="SceShellUI"} 1
@@ -709,7 +709,7 @@ ps5_exporter_collect_seconds{group="fps"} 0.0000
 ps5_exporter_collect_seconds{group="shadowmount"} 0.2040
 # HELP ps5_exporter_build_info Exporter version.
 # TYPE ps5_exporter_build_info gauge
-ps5_exporter_build_info{version="ps5-ha 0.47.3"} 1
+ps5_exporter_build_info{version="PS Export Bridge 0.47.3"} 1
 # HELP ps5_exporter_scrapes_total Metrics requests served.
 # TYPE ps5_exporter_scrapes_total counter
 ps5_exporter_scrapes_total 2422
@@ -1351,7 +1351,7 @@ ps5_trophy_earned_timestamp_seconds{set="NPWR20188_00",game="ASTRO's PLAYROOM",t
 ps5_trophy_earned_timestamp_seconds{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",trophy_id="6",trophy="Mal wieder zur Schule",grade="bronze"} 1671985333
 ps5_trophy_earned_timestamp_seconds{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",trophy_id="26",trophy="Kombostoß",grade="bronze"} 1671985333
 ps5_trophy_earned_timestamp_seconds{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",trophy_id="1",trophy="Schluss mit Ferien",grade="bronze"} 1671929532
-# HELP ps5_play_today_seconds How long a title ran today (ps5-ha counts while it runs).
+# HELP ps5_play_today_seconds How long a title ran today (PS Export Bridge counts while it runs).
 # TYPE ps5_play_today_seconds gauge
 ps5_play_today_seconds{title_id="PPSA38500"} 10721
 ps5_play_today_seconds{title_id="PPSA99050"} 116
@@ -1362,7 +1362,7 @@ ps5_play_today_seconds{title_id="PPSA12544"} 1760
 # HELP ps5_play_run_seconds How long the running title has run without a break; 0 when none runs.
 # TYPE ps5_play_run_seconds gauge
 ps5_play_run_seconds{title_id="PPSA38500"} 2973
-# HELP ps5_play_total_seconds How long a title ran in all (the console's log of about two months, then ps5-ha).
+# HELP ps5_play_total_seconds How long a title ran in all (the console's log of about two months, then PS Export Bridge).
 # TYPE ps5_play_total_seconds counter
 ps5_play_total_seconds{title_id="PPSA38500",game="Grand Theft Auto VI"} 64319
 ps5_play_total_seconds{title_id="PPSA07631",game="SAROS"} 4061

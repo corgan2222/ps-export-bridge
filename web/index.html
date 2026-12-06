@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <!-- The page is dark already; tells the Dark Reader extension to leave it alone. -->
 <meta name="darkreader-lock">
-<title>PS5 · Home Assistant</title>
+<title>PS Export Bridge</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338e1ff'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1020'/%3E%3Cpath d='M18 40l14-20 14 20' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='44' r='4' fill='url(%23g)'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -322,7 +322,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 <div class="wrap">
   <header>
     <div class="logo"><svg width="30" height="30" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38e1ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path d="M14 44l18-26 18 26" fill="none" stroke="url(#lg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="48" r="5" fill="url(#lg)"/></svg></div>
-    <div class="brand"><h1>PS5 <span>Home Assistant</span> <small id="verTop" class="mono" style="font-size:13px;font-weight:500;color:var(--muted)"></small></h1><p id="subtitle">Connecting to the console…</p></div>
+    <div class="brand"><h1>PS <span>Export Bridge</span> <small id="verTop" class="mono" style="font-size:13px;font-weight:500;color:var(--muted)"></small></h1><p id="subtitle">Connecting to the console…</p></div>
     <div class="spacer"></div>
     <div class="chips" id="chips"></div>
     <select id="langSel" aria-label="Language" style="padding:6px 10px;border-radius:10px;width:auto"></select>
@@ -360,22 +360,22 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="card section fade fold" id="connectCard">
     <h2>Connect to Home Assistant <small id="wayNow"></small></h2>
-    <p class="cw-lead">Pick how Home Assistant gets this PS5's values. Both ways make the same entities: live values, games, trophies, buttons and notifications. The ha_ps5 integration adds screenshots and videos to Home Assistant's media browser, wakes this PS5 from rest mode, and fetches the PlayStation Network data when this PS5 cannot.</p>
+    <p class="cw-lead">Pick how Home Assistant gets this PS5's values. Both ways make the same entities: live values, games, trophies, buttons and notifications. The PS Export Bridge integration adds screenshots and videos to Home Assistant's media browser, wakes this PS5 from rest mode, and fetches the PlayStation Network data when this PS5 cannot.</p>
     <div class="cw-ways">
       <button class="cw-way" data-way="mqtt" type="button">
         <div class="cw-t"><span class="cw-radio"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/></svg>MQTT</div>
-        <p>ps5-ha sends everything to your MQTT broker; Home Assistant picks it up by itself.</p>
+        <p>PS Export Bridge sends everything to your MQTT broker; Home Assistant picks it up by itself.</p>
         <div class="cw-need">Needs: <b>an MQTT broker</b> and Home Assistant's MQTT integration</div>
       </button>
       <button class="cw-way" data-way="integration" type="button">
-        <div class="cw-t"><span class="cw-radio"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12 12 4l9 8M5 10v10h14V10"/></svg>ha_ps5 integration<span class="cw-badge">+ Screenshots &amp; videos</span></div>
-        <p>Home Assistant asks ps5-ha itself. No broker in between.</p>
-        <div class="cw-need">Needs: <b>the ha_ps5 integration</b> in Home Assistant</div>
+        <div class="cw-t"><span class="cw-radio"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12 12 4l9 8M5 10v10h14V10"/></svg>PS Export Bridge integration<span class="cw-badge">+ Screenshots &amp; videos</span></div>
+        <p>Home Assistant asks PS Export Bridge itself. No broker in between.</p>
+        <div class="cw-need">Needs: <b>the PS Export Bridge integration</b> in Home Assistant</div>
       </button>
     </div>
-    <label class="cw-both"><input type="checkbox" id="wayBoth"> Both at once <span>– makes every entity twice (ps5_… and ha_ps5_…), rarely what you want</span></label>
+    <label class="cw-both"><input type="checkbox" id="wayBoth"> Both at once <span>– makes every entity twice (ps5_… and ps_export_bridge_…), rarely what you want</span></label>
     <div class="cw-same">
-      <div class="h">What Home Assistant gets</div><div class="h c">MQTT</div><div class="h c">ha_ps5</div>
+      <div class="h">What Home Assistant gets</div><div class="h c">MQTT</div><div class="h c">Integration</div>
       <div>Live values, temperatures, storage</div><div class="c y">✓</div><div class="c y">✓</div>
       <div>Games, play time, trophies</div><div class="c y">✓</div><div class="c y">✓</div>
       <div>Rest mode, power off, start a game, notifications</div><div class="c y">✓</div><div class="c y">✓</div>
@@ -401,11 +401,11 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
       </form>
     </div>
     <div class="cw-part" id="wayIntegration">
-      <h3>Set up ha_ps5</h3>
+      <h3>Set up the PS Export Bridge integration</h3>
       <div class="cw-steps">
-        <div class="cw-step"><div><b>Install it</b><span>From HACS, or copy the folder <span class="mono">custom_components/ha_ps5</span> into Home Assistant's <span class="mono">config/custom_components</span>. Restart Home Assistant.</span>
-          <div class="cw-my"><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=corgan2222&repository=ha_ps5&category=integration" target="_blank" rel="noopener">Open in HACS <i>MY</i></a><a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=ha_ps5" target="_blank" rel="noopener">Add integration <i>MY</i></a></div></div></div>
-        <div class="cw-step"><div><b>Home Assistant finds this PS5 by itself</b><span>It shows up under Settings → Devices &amp; services as discovered. Click Add. Not there? Add "ha_ps5" by hand with this PS5's address, <span class="mono" id="wayHost"></span>.</span></div></div>
+        <div class="cw-step"><div><b>Install it</b><span>From HACS, or copy the folder <span class="mono">custom_components/ps_export_bridge</span> into Home Assistant's <span class="mono">config/custom_components</span>. Restart Home Assistant.</span>
+          <div class="cw-my"><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=corgan2222&repository=ha-ps-export-bridge&category=integration" target="_blank" rel="noopener">Open in HACS <i>MY</i></a><a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=ps_export_bridge" target="_blank" rel="noopener">Add integration <i>MY</i></a></div></div></div>
+        <div class="cw-step"><div><b>Home Assistant finds this PS5 by itself</b><span>It shows up under Settings → Devices &amp; services as discovered. Click Add. Not there? Add "PS Export Bridge" by hand with this PS5's address, <span class="mono" id="wayHost"></span>.</span></div></div>
         <div class="cw-step"><div><b>Type the code</b><span>Home Assistant asks for a six-digit code once. It works for five minutes and only once.</span>
           <div class="cw-code"><button class="primary" type="button" id="pairOpen">Show a code</button><b class="mono" id="pairCode"></b><span id="pairLeft"></span></div></div></div>
       </div>
@@ -429,17 +429,17 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="card section fade fold" id="psnCard">
     <h2>Trophies from this PS5 and from PlayStation Network</h2>
-    <p class="cw-lead">This PS5 knows the trophies earned on it. Your PlayStation Network account knows more. ps5-ha puts both together, one row per game, and Home Assistant gets the result.</p>
+    <p class="cw-lead">This PS5 knows the trophies earned on it. Your PlayStation Network account knows more. PS Export Bridge puts both together, one row per game, and Home Assistant gets the result.</p>
     <div class="tw-three">
       <div><b>Trophies on this PS5</b><ul><li>games played on this PS5</li><li>trophies not yet synced to Sony</li><li>works offline</li></ul></div>
       <div><b>Trophies from PlayStation Network</b><ul><li>games from every console you own</li><li>how rare each trophy is</li><li>play time on every console</li></ul></div>
       <div class="sum"><b>Together</b><ul><li>one row per game</li><li>where the two differ, the higher count wins</li><li>sent to Home Assistant</li></ul></div>
     </div>
-    <div class="pn-safe"><b>Safe to use.</b> ps5-ha only reads, and asks Sony the way the PlayStation App does, over its own connection. Nothing about this console goes along: no model, serial, firmware or console ID. The console's own block of the PlayStation Network stays as it is, and your sign-in is kept on this console only.</div>
+    <div class="pn-safe"><b>Safe to use.</b> PS Export Bridge only reads, and asks Sony the way the PlayStation App does, over its own connection. Nothing about this console goes along: no model, serial, firmware or console ID. The console's own block of the PlayStation Network stays as it is, and your sign-in is kept on this console only.</div>
     <div class="msub">Who asks PlayStation Network</div>
     <div class="tw-paths">
       <div id="askPs5"><b><span class="dot"></span>This PS5</b><p>If this PS5 reaches Sony's servers, it signs in with your NPSSO below and fetches the data itself.</p><div class="tw-flow"><span>PS5</span>→<span>Sony</span></div></div>
-      <div id="askHa"><b><span class="dot"></span>Home Assistant</b><p>If this PS5 cannot reach Sony (normal on a jailbroken PS5 with PlayStation Network blocked), the ha_ps5 integration fetches the data in Home Assistant and hands it to this PS5, which puts it together. The sign-in of Home Assistant's PlayStation Network integration is taken over by itself.</p><div class="tw-flow"><span>Sony</span>→<span>Home Assistant</span>→<span>PS5</span></div></div>
+      <div id="askHa"><b><span class="dot"></span>Home Assistant</b><p>If this PS5 cannot reach Sony (normal on a jailbroken PS5 with PlayStation Network blocked), the PS Export Bridge integration fetches the data in Home Assistant and hands it to this PS5, which puts it together. The sign-in of Home Assistant's PlayStation Network integration is taken over by itself.</p><div class="tw-flow"><span>Sony</span>→<span>Home Assistant</span>→<span>PS5</span></div></div>
     </div>
     <div class="pn-lead">
       <label class="pn-use"><input type="checkbox" id="psnUse"> Use the account</label>
@@ -457,7 +457,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <small>Sign in at <a href="https://www.playstation.com/" target="_blank" rel="noopener">playstation.com</a> in this browser, then open <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener">ca.account.sony.com/api/v1/ssocookie</a> and copy the 64 characters after "npsso". It works like a password for the account.</small>
         <div class="pn-reach psn-step" id="psn1"><button class="ghost" type="button" id="psnReach">Test the connection</button><span class="msg" id="psnReachMsg">Asks the sign-in server and the trophy server once, without signing in.</span></div>
         <div class="psn-out" id="psnReachOut"></div>
-        <details class="psn-urls"><summary>What ps5-ha asks Sony for</summary>
+        <details class="psn-urls"><summary>What PS Export Bridge asks Sony for</summary>
           <div class="mono">GET https://ca.account.sony.com/api/authz/v3/oauth/authorize<br><span>with the NPSSO as a cookie; answers a code</span></div>
           <div class="mono">POST https://ca.account.sony.com/api/authz/v3/oauth/token<br><span>the code, later the refresh token; answers the tokens</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary<br><span>trophy level and counts</span></div>
@@ -466,7 +466,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
           <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=20&amp;offset=0<br><span>the played games, 20 at a time; as often as the trophy sets</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/titles/trophyTitles?npTitleIds=…<br><span>which trophy set belongs to a played game, five games at a time; once per game</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/npCommunicationIds/NPWR…/trophyGroups/all/trophies<br>GET https://m.np.playstation.com/api/trophy/v1/users/me/npCommunicationIds/NPWR…/trophyGroups/all/trophies<br><span>a game's trophies and which of them the account has; when you open a game in the list below, and for the games sent to Home Assistant</span></div>
-          <div class="mono"><span id="psnLookup" style="color:var(--text);font-family:inherit">GET https://1.1.1.1/dns-query</span><br><span>ps5-ha's own name lookup for the two servers above; the first server of nanoDNS' upstream list that answers DNS over HTTPS, else 1.1.1.1</span></div>
+          <div class="mono"><span id="psnLookup" style="color:var(--text);font-family:inherit">GET https://1.1.1.1/dns-query</span><br><span>PS Export Bridge's own name lookup for the two servers above; the first server of nanoDNS' upstream list that answers DNS over HTTPS, else 1.1.1.1</span></div>
         </details>
       </div>
     </div>
@@ -507,7 +507,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
     <div id="families"></div>
   </div>
 
-  <footer>ps5-ha <span id="ver"></span> · © <a href="https://github.com/corgan2222" style="color:var(--muted)">Corgan</a> · values from <a class="mono" href="metrics" style="color:var(--muted)">/metrics</a></footer>
+  <footer>PS Export Bridge <span id="ver"></span> · © <a href="https://github.com/corgan2222" style="color:var(--muted)">Corgan</a> · values from <a class="mono" href="metrics" style="color:var(--muted)">/metrics</a></footer>
 </div>
 
 <script>
@@ -801,7 +801,7 @@ function renderTrophyGames(list) {
 }
 var trophyTick = 0;
 
-/* All-time play time per game (api/playtime): the console's log of about two months, then what ps5-ha counted. */
+/* All-time play time per game (api/playtime): the console's log of about two months, then what PS Export Bridge counted. */
 var lastPlaytime = { games: [] };
 function renderPlaytime(list) {
   lastPlaytime = list;
@@ -949,7 +949,7 @@ function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (
    never gets the NPSSO or a token back; the status only says whether there is one. */
 var psnState = { reach: null, status: {}, config: {} };
 function psnCall(method, url, body) {
-  return fetch(url, { method: method, cache: "no-store", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: body ? JSON.stringify(body) : undefined })
+  return fetch(url, { method: method, cache: "no-store", headers: { "Content-Type": "application/json", "X-PS-Export-Bridge": "1" }, body: body ? JSON.stringify(body) : undefined })
     .then(function (r) { return r.json(); });
 }
 function psnRender() {
@@ -977,7 +977,7 @@ function psnAccount() {
 }
 
 /* Every game of the console and the account in one table: trophies and play time, a click on a row opens its
-   trophies. ps5-ha joins the two sides (api/psn/games); where they differ, the side that is ahead counts. A
+   trophies. PS Export Bridge joins the two sides (api/psn/games); where they differ, the side that is ahead counts. A
    ticked game goes to Home Assistant: the ticks are the config's trophy_games and games_off, as for the Trophies
    table, so the two tables never disagree. */
 var PG_GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
@@ -1107,7 +1107,7 @@ function psnGames() {
     pg.data = d; pgRender(); psnMode();
   }).catch(function (e) { $("psnGamesMsg").textContent = e.message; });
 }
-/* How far ps5-ha is with sending the ticked games to Home Assistant; shown while it is not through. */
+/* How far PS Export Bridge is with sending the ticked games to Home Assistant; shown while it is not through. */
 /* One timer chain: a new request replaces a waiting one instead of starting a second chain. */
 function psnProgressIn(ms) { clearTimeout(pg.timer); pg.timer = setTimeout(psnProgress, ms); }
 function psnProgress() {
@@ -1194,11 +1194,11 @@ $("psnReach").addEventListener("click", function () {
     psnState.reach = signIn && trophies;
     $("psnReachMsg").textContent = psnState.reach ? "Both servers answer" : "Not reachable";
     $("psnReachOut").innerHTML = d.probes.map(function (p) {
-      return "<div><b class='mono'>" + esc(p.url) + "</b><br>" + (p.lookup === "own" ? "ps5-ha's name lookup" : "the console's name lookup") + ": " +
+      return "<div><b class='mono'>" + esc(p.url) + "</b><br>" + (p.lookup === "own" ? "PS Export Bridge's name lookup" : "the console's name lookup") + ": " +
         (p.status > 0 ? '<span class="y">reached</span> (HTTP ' + p.status + ")" : '<span class="n">' + esc(p.error || "no answer") + "</span>") +
         (p.rule ? ' · nanoDNS rule <span class="mono">' + esc(p.rule) + "</span>" : "") + "</div>"; }).join("") +
       (psnState.reach && blocked ? "<div>" + (d.nanodns ? "nanoDNS on this console blocks a name. The block stays as it is for the console: " : "The console blocks a name: ") +
-        "ps5-ha looks the names up itself at <span class='mono'>" + esc(d.lookup || "") + "</span> and uses that for every request.</div>" : "");
+        "PS Export Bridge looks the names up itself at <span class='mono'>" + esc(d.lookup || "") + "</span> and uses that for every request.</div>" : "");
     if (d.lookup) $("psnLookup").textContent = "GET " + d.lookup;
   }).catch(function (e) { psnState.reach = false; $("psnReachMsg").textContent = "The test failed: " + e.message; })
     .then(function () { $("psnReach").disabled = false; psnRender(); });
@@ -1239,7 +1239,7 @@ $("cfg").addEventListener("submit", function (e) {
   if ($("pass").value) body.password = $("pass").value;
   if ($("webpass").value) body.web_password = $("webpass").value;
   var msg = $("saveMsg"), btn = $("save"); btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
-  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify(body) })
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS-Export-Bridge": "1" }, body: JSON.stringify(body) })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (x) {
       if (!x.ok) throw new Error(x.j.error || "not saved");
@@ -1253,7 +1253,7 @@ $("saveMeasure").addEventListener("click", function () {
   if (DEMO) { $("measureMsg").className = "msg"; $("measureMsg").textContent = "Demo: nothing is saved"; return; }
   var list = Array.prototype.filter.call(document.querySelectorAll("#measure input"), function (i) { return i.checked; }).map(function (i) { return i.getAttribute("data-m"); });
   var msg = $("measureMsg"), btn = this; btn.disabled = true; msg.className = "msg"; msg.textContent = "Applying…";
-  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ measure: list.join(","), power_actions: $("power").checked, trophies: $("trophies").checked, detail: $("extended").checked ? "extended" : "basic" }) })
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS-Export-Bridge": "1" }, body: JSON.stringify({ measure: list.join(","), power_actions: $("power").checked, trophies: $("trophies").checked, detail: $("extended").checked ? "extended" : "basic" }) })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (x) { if (!x.ok) throw new Error(x.j.error || "not applied"); msg.className = "msg ok"; msg.textContent = "Applied"; measureDirty = false; if (state) state.config = x.j; renderMeasures(true); setTimeout(tick, 1500); })
     .catch(function (err) { msg.className = "msg bad"; msg.textContent = err.message; })
@@ -1285,7 +1285,7 @@ Array.prototype.forEach.call(document.querySelectorAll(".card h2"), function (h)
   });
 });
 
-/* The way to Home Assistant (config "link"): MQTT, the ha_ps5 integration, or both. A click saves it at once. */
+/* The way to Home Assistant (config "link"): MQTT, the PS Export Bridge integration, or both. A click saves it at once. */
 function wayOf(c) { return (c && c.link) || "mqtt"; }
 function showWay(c) {
   var way = wayOf(c), both = way === "both";
@@ -1295,7 +1295,7 @@ function showWay(c) {
   $("wayBoth").checked = both;
   $("wayMqtt").hidden = way === "integration";
   $("wayIntegration").hidden = way === "mqtt";
-  $("wayNow").textContent = both ? "both ways" : way === "integration" ? "ha_ps5 integration" : "MQTT";
+  $("wayNow").textContent = both ? "both ways" : way === "integration" ? "PS Export Bridge integration" : "MQTT";
   $("wayHost").textContent = DEMO ? "192.168.1.50" : location.hostname;
 }
 function setWay(link) {
@@ -1324,11 +1324,11 @@ $("pairOpen").addEventListener("click", function () {
     }, 1000);
   }).catch(function (e) { $("pairLeft").textContent = e.message; });
 });
-/* Home Assistant's ha_ps5 tells ps5-ha its relay every ten minutes: a relay known means it is paired and running. */
+/* The PS Export Bridge integration tells the payload its relay every ten minutes: a relay known means it is paired and running. */
 function showLinked(st) {
   var linked = st && st.relay && st.relay !== "none", inUse = st && st.relay === "in_use";
   $("haLinked").className = "cw-st" + (linked ? " on" : "");
-  $("haLinked").innerHTML = "<i></i>" + (linked ? "<b>Home Assistant's ha_ps5 is connected</b>" : "ha_ps5 has not been in touch yet");
+  $("haLinked").innerHTML = "<i></i>" + (linked ? "<b>The PS Export Bridge integration is connected</b>" : "The PS Export Bridge integration has not been in touch yet");
   $("askHa").classList.toggle("on", !!inUse);
   $("askPs5").classList.toggle("on", !!(st && st.signed_in && !inUse));
 }
@@ -1377,7 +1377,7 @@ function setGame(id, also, preselected, on) {
   if (!on && preselected) off.push(id);
   if (DEMO) { $("tgSub").textContent = "Demo: nothing is saved"; renderTrophyGames(lastTrophyList); renderPlaytime(lastPlaytime); return; }
   $("tgSub").textContent = "Saving…";
-  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ trophy_games: chosen.join(","), games_off: off.join(",") }) })
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS-Export-Bridge": "1" }, body: JSON.stringify({ trophy_games: chosen.join(","), games_off: off.join(",") }) })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (j) { if (state) state.config = j; return Promise.all([getJSON("api/trophy-games"), ptVisible() ? getJSON("api/playtime") : null]); })
     .then(function (a) { renderTrophyGames(a[0]); if (a[1]) renderPlaytime(a[1]); })
@@ -1390,7 +1390,7 @@ function saveWebpass(value, done) {
   var msg = $("webpassMsg");
   if (DEMO) { msg.className = "msg"; msg.textContent = "Demo: nothing is saved"; return; }
   msg.className = "msg"; msg.textContent = "Saving…";
-  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ web_password: value }) })
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS-Export-Bridge": "1" }, body: JSON.stringify({ web_password: value }) })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (x) { if (!x.ok) throw new Error(x.j.error || "not saved"); if (state) state.config = x.j; showWebpass(x.j); msg.className = "msg ok"; msg.textContent = done; })
     .catch(function (err) { msg.className = "msg bad"; msg.textContent = err.message; });

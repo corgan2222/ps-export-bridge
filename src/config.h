@@ -1,4 +1,4 @@
-/* /data/ps5-ha/config.json: where the broker is and how often to publish.
+/* /data/ps-export-bridge/config.json: where the broker is and how often to publish.
  *
  *   { "host": "192.168.1.10", "port": 1883, "username": "ps5", "password": "...", "interval": 10,
  *     "power_actions": true }
@@ -17,7 +17,7 @@
 #include <stddef.h>
 
 #ifndef CONFIG_DIRECTORY /* the host tests point it elsewhere */
-#define CONFIG_DIRECTORY "/data/ps5-ha"
+#define CONFIG_DIRECTORY "/data/ps-export-bridge"
 #endif
 #define CONFIG_PATH CONFIG_DIRECTORY "/config.json"
 #define CONFIG_MAX_SIZE 4096
@@ -35,7 +35,7 @@ typedef struct {
 	bool trophies;     /* "trophies" (default true): trophy data goes to Home Assistant */
 	bool extended;    /* "detail": "extended" */
 	bool psn;         /* "psn" (default false): the account's games count too, also those that are not on the console */
-	char link[12];    /* "link": how Home Assistant gets the values, "mqtt" (default), "integration" (ha_ps5 asks; no
+	char link[12];    /* "link": how Home Assistant gets the values, "mqtt" (default), "integration" (the PS Export Bridge integration asks; no
 	                     broker connection, its settings kept) or "both" */
 	char trophy_games[1024]; /* ticked games: trophy sets besides those of the last six months, and played titles, "NPWR..,PPSA.." */
 	char games_off[1024];    /* unticked games that would be sent by default: trophy sets and title IDs */
@@ -55,8 +55,10 @@ bool config_save(const config* c, char* error, size_t error_size);
 /* The config as JSON, without the password: "password_set" says whether there is one. */
 void config_public_json(const config* c, char* out, size_t cap);
 bool config_ready(const config* c);
-/* Copies every file of the folder earlier versions used (/data/ps5-homeassistant) into CONFIG_DIRECTORY, once:
-   only while CONFIG_DIRECTORY has no config.json. The old folder stays as it is. True when something was copied. */
-bool config_migrate(const char* old_directory);
+/* Copies every file of the folder earlier versions used into CONFIG_DIRECTORY, once: only while CONFIG_DIRECTORY
+   has no config.json. old_directory (/data/ps5-ha) when it exists, else older_directory
+   (/data/ps5-homeassistant).
+   The old folder stays as it is. True when something was copied. */
+bool config_migrate(const char* old_directory, const char* older_directory);
 
 #endif

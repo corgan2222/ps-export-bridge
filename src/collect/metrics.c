@@ -438,7 +438,7 @@ static void info(Buf* b)
 
 void metrics_system(Buf* b)
 {
-	/* ps5-ha: every collector can be switched off (measure.h). */
+	/* PS Export Bridge: every collector can be switched off (measure.h). */
 	if (measure_on(M_INFO)) info(b);
 	if (measure_on(M_TEMPERATURES)) temperatures(b);
 	if (measure_on(M_CPU_FREQUENCY)) cpu_frequency(b);

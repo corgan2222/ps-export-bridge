@@ -95,7 +95,7 @@ static void* sample(void* unused)
 	memset(have_last, 0, sizeof(have_last));
 	double last_at = 0.0;
 	for (;; sleep(2)) {
-		/* ps5-ha: switched off, no thread list is read. */
+		/* PS Export Bridge: switched off, no thread list is read. */
 		if (!measure_on(M_CPU_LOAD)) {
 			last_at = 0.0;
 			pthread_mutex_lock(&g_lock);
@@ -184,7 +184,7 @@ void metrics_cpuload(Buf* b)
 	char reason[96];
 	snprintf(reason, sizeof(reason), "%s", g_why);
 	pthread_mutex_unlock(&g_lock);
-	if (reason[0]) buf_addf(b, "# ps5-ha cpu_usage: %s\n", reason);
+	if (reason[0]) buf_addf(b, "# PS Export Bridge cpu_usage: %s\n", reason);
 	if (at == 0.0 || now_seconds() - at > 10.0) {
 		metrics_note_collector("cpu_usage", 0);
 		return;

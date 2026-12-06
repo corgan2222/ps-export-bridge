@@ -1,4 +1,4 @@
-// A static copy of ps5-ha's web page that runs without a console, for GitHub Pages: the page itself, what a console
+// A static copy of PS Export Bridge's web page that runs without a console, for GitHub Pages: the page itself, what a console
 // answered once, and a small script that serves those answers and walks through a few games.
 // node tools/make-demo.mjs http://<console-ip>:9161 docs/demo ["Name of a game" ...]   (needs ffmpeg)
 // Addresses, the console's ID and the broker's login are replaced before anything is written; the run fails if one

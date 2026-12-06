@@ -56,9 +56,9 @@ tr.game{cursor:pointer}tr.game:hover td{background:rgba(255,255,255,.03)}
 <body>
 <div class="wrap">
   <h1>PSN and console, side by side</h1>
-  <p class="lead">What the PlayStation Network knows about the account (through psn-api) next to what ps5-ha reads on the console. Both name a game by its trophy set, <span class="mono">NPWR…_00</span>, so the rows join by themselves.</p>
+  <p class="lead">What the PlayStation Network knows about the account (through psn-api) next to what PS Export Bridge reads on the console. Both name a game by its trophy set, <span class="mono">NPWR…_00</span>, so the rows join by themselves.</p>
   <div class="src">
-    <div class="card"><h2><span class="dot" id="cDot"></span>Console · ps5-ha</h2><div id="cBox">Loading…</div></div>
+    <div class="card"><h2><span class="dot" id="cDot"></span>Console · PS Export Bridge</h2><div id="cBox">Loading…</div></div>
     <div class="card"><h2><span class="dot" id="pDot"></span>PlayStation Network · psn-api</h2><div id="pBox">Loading…</div></div>
   </div>
   <div class="card">
@@ -87,7 +87,7 @@ function sources() {
   var c = data.console, p = data.psn, s = p.summary;
   $("cDot").className = "dot" + (c.ok ? " ok" : ""); $("pDot").className = "dot" + (p.ok ? " ok" : "");
   var withC = data.games.filter(function (g) { return g.console; });
-  $("cBox").innerHTML = c.ok ? '<div class="big">' + esc(c.model || "PS5") + ' <span style="font-size:13px;color:var(--muted);font-weight:500">ps5-ha ' + esc(c.version || "") + '</span></div><div class="kv"><span><b class="num">' + withC.length + '</b> games with trophy data</span><span><b class="num">' +
+  $("cBox").innerHTML = c.ok ? '<div class="big">' + esc(c.model || "PS5") + ' <span style="font-size:13px;color:var(--muted);font-weight:500">PS Export Bridge ' + esc(c.version || "") + '</span></div><div class="kv"><span><b class="num">' + withC.length + '</b> games with trophy data</span><span><b class="num">' +
     withC.reduce(function (n, g) { return n + g.console.earned; }, 0) + '</b> trophies earned</span><span class="mono">' + esc(data.ps5) + "</span></div>" : '<div class="err">' + esc(c.error) + "</div>";
   if (s) {
     var e = s.earnedTrophies || {};

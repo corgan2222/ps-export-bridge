@@ -1,12 +1,12 @@
-# ps5-ha: the PS5 in Home Assistant over MQTT, with the measurements built in and a web interface on port 9161.
+# PS Export Bridge: the PS5 in Home Assistant over MQTT, with the measurements built in and a web interface on port 9161.
 # Build with the ps5-payload-dev SDK (PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk).
-#   make           ps5-ha.elf      the local API on 127.0.0.1 only, the web interface on the network
-#   make dev       ps5-ha-dev.elf  the API also on the network, for testing from a PC; never release it
+#   make           ps5-export-bridge.elf      the local API on 127.0.0.1 only, the web interface on the network
+#   make dev       ps5-export-bridge-dev.elf  the API also on the network, for testing from a PC; never release it
 #   make test      host tests with AddressSanitizer and UBSan (gcc, no SDK)
 
 .DEFAULT_GOAL := all
-TITLE   := ps5-ha
-VERSION := 0.47.4
+TITLE   := ps5-export-bridge
+VERSION := 0.48.0
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk

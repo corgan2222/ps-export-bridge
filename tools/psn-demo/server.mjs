@@ -1,4 +1,4 @@
-// Test server: reads the PlayStation Network through psn-api and the console through ps5-ha's local API, and
+// Test server: reads the PlayStation Network through psn-api and the console through PS Export Bridge's local API, and
 // serves both side by side. Listens on this computer only, because it holds the account's tokens.
 //   node server.mjs            (settings in config.json, see config.example.json)
 import http from "node:http";
@@ -8,7 +8,7 @@ import * as psn from "psn-api";
 const here = (name) => new URL(name, import.meta.url);
 const readJson = async (name) => { try { return JSON.parse(await readFile(here(name), "utf8")); } catch { return null; } };
 const config = (await readJson("config.json")) || {};
-const PS5 = String(config.ps5 || process.env.PS5_HA || "").replace(/\/$/, "");
+const PS5 = String(config.ps5 || process.env.PS_EXPORT_BRIDGE || "").replace(/\/$/, "");
 const PORT = Number(config.port || process.env.PORT || 9170);
 const TOKENS = ".tokens.json";
 

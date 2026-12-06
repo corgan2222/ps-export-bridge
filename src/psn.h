@@ -1,6 +1,6 @@
 /* Experimental: the PlayStation Network from the console, over HTTPS with curl and mbedTLS (the console's build
  * only). The requests themselves come from psn_proto.c, which cannot see the console; this file sends them as
- * they are. While an NPSSO is kept, ps5-ha reads the account's lists once an hour by itself; everything else runs
+ * they are. While an NPSSO is kept, PS Export Bridge reads the account's lists once an hour by itself; everything else runs
  * when the web page asks, and holds the web server's thread for as long as Sony takes to answer. */
 #ifndef PSN_H
 #define PSN_H
@@ -14,7 +14,7 @@
 
 /* Whether the servers are reachable, without signing in: per request curl's result, the HTTP status, the address
    used and the time taken, as JSON. The trophy server is asked twice: with the console's own name lookup and
-   with ps5-ha's (DNS over HTTPS), because consoles often block the first. address_given (an IPv4 address, or
+   with PS Export Bridge's (DNS over HTTPS), because consoles often block the first. address_given (an IPv4 address, or
    "" or NULL) adds a request to the trophy server at that address. */
 void psn_probe(Buf* out, const char* address_given);
 

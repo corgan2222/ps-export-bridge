@@ -1,9 +1,9 @@
 {
  "title": "PS5",
- "uid": "ps5-ha",
+ "uid": "ps-export-bridge",
  "tags": [
   "ps5",
-  "ps5-ha"
+  "ps-export-bridge"
  ],
  "timezone": "browser",
  "schemaVersion": 39,
@@ -896,14 +896,14 @@
   },
   {
    "type": "timeseries",
-   "title": "ps5-ha itself",
+   "title": "PS Export Bridge itself",
    "targets": [
     {
      "datasource": {
       "type": "prometheus",
       "uid": "${datasource}"
      },
-     "expr": "rate(ps5_process_cpu_seconds_total{name=\"ps5-hass.elf\"}[5m])",
+     "expr": "rate(ps5_process_cpu_seconds_total{name=\"ps5-export-bridge.e\"}[5m])",
      "legendFormat": "CPU (share of one core)",
      "refId": "A"
     },

@@ -1,7 +1,7 @@
 /* The console's screenshots and videos for Home Assistant's media browser, read only.
  *
  * A server of its own on MEDIA_PORT, apart from the web page: a video takes minutes to go out, and the web page's
- * server answers one request after the other. Every request needs the token (header X-PS5-HA-Token). Files are
+ * server answers one request after the other. Every request needs the token (header X-PS-Export-Bridge-Token). Files are
  * served from below the captures folder only, with Range, so a player can jump in a video.
  *
  *   GET /media/list               {"items":[{"type","title_id","path","size","time"}]}, newest first

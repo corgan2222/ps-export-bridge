@@ -8,7 +8,7 @@ scrape_configs:
     # The console's address lives in targets.json (not in the repository); copy it from targets.example.json.
     file_sd_configs:
       - files: [/etc/prometheus/targets.json]
-    # With a web page password on ps5-ha, add it here (any user name):
+    # With a web page password on PS Export Bridge, add it here (any user name):
     # basic_auth:
     #   username: prometheus
     #   password: <the web page password>
