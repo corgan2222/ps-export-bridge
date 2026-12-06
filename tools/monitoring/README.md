@@ -4,10 +4,11 @@ A local stack that scrapes ps5-ha's `/metrics` and shows it on a Grafana dashboa
 
 1. Copy `prometheus/targets.example.json` to `prometheus/targets.json` and put the console's address in it. `targets.json` is git-ignored.
 2. With a web page password set on ps5-ha, uncomment `basic_auth` in `prometheus/prometheus.yml` and enter it.
-3. `docker compose up -d`
-4. Open http://localhost:3000. The dashboard "PS5" is the home page; anonymous visitors can view it, `admin` / `admin` edits it.
+3. Set the Grafana admin password before the first start: `export GRAFANA_ADMIN_PASSWORD=<a password of your own>` (PowerShell: `$env:GRAFANA_ADMIN_PASSWORD = "..."`). Unset, it is `admin`, fine for a first look only. Grafana reads it when it creates its data the first time; change it later in Grafana under the user profile.
+4. `docker compose up -d`
+5. Open http://localhost:3000. The dashboard "PS5" is the home page; anonymous visitors can view it, `admin` edits it.
 
-Prometheus keeps 90 days (http://localhost:9090).
+Both ports are bound to `127.0.0.1`: only this computer reaches them. Prometheus keeps 90 days (http://localhost:9090).
 
 The dashboard has two rows:
 
