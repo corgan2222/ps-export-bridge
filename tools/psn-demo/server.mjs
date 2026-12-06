@@ -2,7 +2,7 @@
 // serves both side by side. Listens on this computer only, because it holds the account's tokens.
 //   node server.mjs            (settings in config.json, see config.example.json)
 import http from "node:http";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, rm } from "node:fs/promises";
 import * as psn from "psn-api";
 
 const here = (name) => new URL(name, import.meta.url);
@@ -19,10 +19,13 @@ async function authorization() {
   const now = Date.now();
   if (tokens && tokens.expires > now + 60000) return tokens;
   const saved = tokens || (await readJson(TOKENS));
-  let fresh;
+  let fresh = null;
   if (saved && saved.refreshToken && saved.refreshExpires > now + 60000) {
-    fresh = await psn.exchangeRefreshTokenForAuthTokens(saved.refreshToken);
-  } else {
+    try { fresh = await psn.exchangeRefreshTokenForAuthTokens(saved.refreshToken); } catch {}
+    /* A refresh token the network rejects is of no use: forget it and sign in with the NPSSO. */
+    if (!fresh || !fresh.accessToken) { fresh = null; tokens = null; await rm(here(TOKENS), { force: true }); }
+  }
+  if (!fresh) {
     const npsso = config.npsso || process.env.PSN_NPSSO;
     if (!npsso) throw new Error("No NPSSO in config.json. See the hint on the page.");
     fresh = await psn.exchangeAccessCodeForAuthTokens(await psn.exchangeNpssoForAccessCode(npsso));
@@ -168,6 +171,8 @@ async function title(set, service) {
 const send = (res, code, body, type) => { res.writeHead(code, { "Content-Type": type || "application/json; charset=utf-8", "Cache-Control": "no-store" }); res.end(body); };
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop())) {
   http.createServer(async (req, res) => {
+    /* Only this computer, under its own name: a page elsewhere must not reach the account's data through a rebound name. */
+    if (req.headers.host !== `127.0.0.1:${PORT}` && req.headers.host !== `localhost:${PORT}`) return send(res, 403, '{"error":"wrong host"}');
     const url = new URL(req.url, "http://localhost");
     try {
       if (url.pathname === "/") return send(res, 200, await readFile(here("index.html")), "text/html; charset=utf-8");
