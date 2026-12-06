@@ -1407,6 +1407,16 @@ static void test_psn_lists(void)
 	psn_merge_json(console, 2, sets, set_count, played, played_count, "PS5", &b);
 	ok("psn merge: one platform only", strstr(text, "NPWR11111_00") && strstr(text, "NPWR33333_00") && !strstr(text, "NPWR22222_00") &&
 	                                       !strstr(text, "CUSA03333"));
+
+	psn_merge_game(&console[0], sets, set_count, played, played_count);
+	psn_merge_game(&console[1], sets, set_count, played, played_count);
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&console[0], false, &b);
+	ok("psn merge: a game's attributes for Home Assistant carry the account's side",
+	   strstr(text, "\"account_played_hours\":228.9,\"account_sessions\":24,\"psn_progress\":25,\"psn_earned\":15,\"psn_trophies\":46") != NULL);
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&console[1], false, &b);
+	ok("psn merge: a game the account does not know has none of them", !strstr(text, "psn_") && !strstr(text, "account_"));
 }
 
 static void test_nanodns(void)

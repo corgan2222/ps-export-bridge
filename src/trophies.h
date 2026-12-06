@@ -48,6 +48,13 @@ typedef struct {
 	long long changed;     /* when the progress file last changed, seconds since the epoch */
 	char file[192];        /* its TRPTITLE.DAT */
 	trophy_summary s;
+	/* What the account knows of the game, from the PlayStation Network: its trophies there (psn_trophies 0 when
+	   the account has no such set) and the play time on every console (both 0 when none). */
+	int psn_progress;
+	int psn_earned;
+	int psn_trophies;
+	double psn_played_s;
+	int psn_sessions;
 } trophy_game;
 
 /* A trophy of the history: one earned trophy with its game and names. */

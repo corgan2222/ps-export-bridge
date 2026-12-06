@@ -1759,6 +1759,7 @@ static int ha_games(const config* c, trophy_game* out, int cap)
 		out[at].sessions = p->sessions;
 		out[at].last_played = p->last;
 	}
+	psn_fill(out, n);
 	return n;
 }
 
@@ -2394,6 +2395,8 @@ int main(void)
 	pthread_create(&web, NULL, serve_web, NULL);
 	pthread_t counter;
 	pthread_create(&counter, NULL, count_playtime, NULL);
+	pthread_t psn;
+	pthread_create(&psn, NULL, psn_keep_fresh, NULL);
 	pthread_detach(counter);
 	int backoff = 1;
 	while (!g_quit) {

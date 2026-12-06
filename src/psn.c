@@ -2,6 +2,7 @@
 
 #include <curl/curl.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -145,7 +146,7 @@ static long send_request(const psn_request* r, answer* a, char* error, size_t ca
 	return status;
 }
 
-void psn_probe(Buf* b, const char* address_given)
+static void do_probe(Buf* b, const char* address_given)
 {
 	/* The first is where a sign-in starts, the second where trophies come from (400 and 401 without a token are
 	   the answers hoped for: the server was reached). The last is a control outside Sony. */
@@ -239,7 +240,7 @@ static void load(void)
 	g.refresh_until = until && until->type == JSON_NUMBER ? until->number : 0;
 }
 
-bool psn_set_npsso(const char* npsso, char* error, size_t cap)
+static bool do_set_npsso(const char* npsso, char* error, size_t cap)
 {
 	load();
 	if (!psn_npsso_valid(npsso)) {
@@ -258,7 +259,7 @@ bool psn_set_npsso(const char* npsso, char* error, size_t cap)
 	return true;
 }
 
-void psn_forget(void)
+static void do_forget(void)
 {
 	memset(&g, 0, sizeof(g));
 	g.loaded = true;
@@ -308,7 +309,7 @@ static bool take_tokens(const psn_request* r, const char* what)
 	return true;
 }
 
-bool psn_sign_in(char* error, size_t cap)
+static bool do_sign_in(char* error, size_t cap)
 {
 	static psn_request r;
 	load();
@@ -339,10 +340,10 @@ static bool signed_in(void)
 	if (g.tokens.access[0] && g.access_until > now + 60) return true;
 	if (g.tokens.refresh[0] && g.refresh_until > now + 60 && psn_request_refresh(&r, g.tokens.refresh) && take_tokens(&r, "renewing the token"))
 		return true;
-	return g.npsso[0] && psn_sign_in(why, sizeof(why));
+	return g.npsso[0] && do_sign_in(why, sizeof(why));
 }
 
-void psn_status(Buf* b)
+static void do_status(Buf* b)
 {
 	load();
 	const long long now = (long long)time(NULL);
@@ -370,7 +371,7 @@ static bool fetch(const char* path, char* body, size_t cap)
 	return false;
 }
 
-void psn_overview(Buf* b)
+static void do_overview(Buf* b)
 {
 	static char body[32 * 1024];
 	if (!fetch("/trophy/v1/users/me/trophySummary", body, sizeof(body))) {
@@ -392,11 +393,14 @@ void psn_overview(Buf* b)
 /* ---- the account's lists ---- */
 
 #define PSN_SETS_MAX 1024
+#define PSN_KEEP_FRESH_S 3600 /* how old the lists get before ps5-ha reads them by itself */
 #define PSN_LISTS_FRESH_S 600 /* asked again after this; a page of the lists is a request to Sony each */
 
 static psn_set g_sets[PSN_SETS_MAX];
 static psn_played g_played[PSN_SETS_MAX];
 static int g_set_count, g_played_count;
+/* Held while the lists change, and by psn_fill, which must not wait for Sony: it runs in the MQTT loop. */
+static pthread_mutex_t g_lists_lock = PTHREAD_MUTEX_INITIALIZER;
 static long long g_lists_at; /* unix seconds of the last full read, 0 for never */
 
 /* Reads both lists page by page; false with g.error set, and the lists as they were. */
@@ -426,15 +430,17 @@ static bool read_lists(void)
 		if (n == 0) break;
 		played_count += n;
 	}
+	pthread_mutex_lock(&g_lists_lock);
 	memcpy(g_sets, sets, sizeof(psn_set) * (size_t)set_count);
 	memcpy(g_played, played, sizeof(psn_played) * (size_t)played_count);
 	g_set_count = set_count;
 	g_played_count = played_count;
+	pthread_mutex_unlock(&g_lists_lock);
 	g_lists_at = (long long)time(NULL);
 	return true;
 }
 
-void psn_games(Buf* b, const trophy_game* console, int console_count, const char* platforms)
+static void do_games(Buf* b, const trophy_game* console, int console_count, const char* platforms)
 {
 	const long long now = (long long)time(NULL);
 	if ((!g_lists_at || now - g_lists_at > PSN_LISTS_FRESH_S) && !read_lists() && !g_lists_at) {
@@ -445,4 +451,69 @@ void psn_games(Buf* b, const trophy_game* console, int console_count, const char
 	         (long long)time(NULL) - g_lists_at, g_set_count, g_played_count, g.error);
 	psn_merge_json(console, console_count, g_sets, g_set_count, g_played, g_played_count, platforms, b);
 	buf_addf(b, "}");
+}
+
+/* ---- one caller at a time: the web server asks, and the lists are kept fresh from a thread of their own ---- */
+
+static pthread_mutex_t g_psn = PTHREAD_MUTEX_INITIALIZER;
+#define LOCKED(call) \
+	do { \
+		pthread_mutex_lock(&g_psn); \
+		call; \
+		pthread_mutex_unlock(&g_psn); \
+	} while (0)
+
+void psn_probe(Buf* out, const char* address_given) { LOCKED(do_probe(out, address_given)); }
+void psn_forget(void)
+{
+	pthread_mutex_lock(&g_psn);
+	do_forget();
+	pthread_mutex_lock(&g_lists_lock);
+	g_lists_at = 0;
+	g_set_count = g_played_count = 0;
+	pthread_mutex_unlock(&g_lists_lock);
+	pthread_mutex_unlock(&g_psn);
+}
+void psn_status(Buf* out) { LOCKED(do_status(out)); }
+void psn_overview(Buf* out) { LOCKED(do_overview(out)); }
+void psn_games(Buf* out, const trophy_game* console, int count, const char* platforms) { LOCKED(do_games(out, console, count, platforms)); }
+
+bool psn_set_npsso(const char* npsso, char* error, size_t cap)
+{
+	bool fine;
+	LOCKED(fine = do_set_npsso(npsso, error, cap));
+	return fine;
+}
+
+bool psn_sign_in(char* error, size_t cap)
+{
+	bool fine;
+	LOCKED(fine = do_sign_in(error, cap));
+	return fine;
+}
+
+void psn_fill(trophy_game* games, int count)
+{
+	pthread_mutex_lock(&g_lists_lock);
+	for (int i = 0; i < count; i++) psn_merge_game(&games[i], g_sets, g_set_count, g_played, g_played_count);
+	pthread_mutex_unlock(&g_lists_lock);
+}
+
+void* psn_keep_fresh(void* unused)
+{
+	(void)unused;
+	for (int minute = 0;; minute++) {
+		sleep(minute ? 60 : 30); /* the first read soon after the start, once the network is up */
+		pthread_mutex_lock(&g_psn);
+		load();
+		const long long now = (long long)time(NULL);
+		/* A failed read is tried again after an hour as well: Sony is not asked every minute for a spent NPSSO. */
+		static long long tried;
+		if (g.npsso[0] && now - g_lists_at > PSN_KEEP_FRESH_S && now - tried > PSN_KEEP_FRESH_S) {
+			tried = now;
+			read_lists();
+		}
+		pthread_mutex_unlock(&g_psn);
+	}
+	return NULL;
 }
