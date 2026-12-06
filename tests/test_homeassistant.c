@@ -1418,6 +1418,18 @@ static void test_psn(void)
 	ok("psn: a path that leaves the server or carries a space is refused", !psn_request_data(&r, "@example.invalid/x", "t") &&
 	       !psn_request_data(&r, "/x y", "t") && !psn_request_data(&r, "/x\r\nHost: example.invalid", "t") && !psn_request_data(&r, "/x", "bad token"));
 	ok("psn: no request names the console, its address or this payload", private);
+	{
+		/* The presence of 20 accounts in one request, as read_social asks for it: 19-digit account numbers. */
+		char path[480];
+		int len = snprintf(path, sizeof(path), "/userProfile/v1/internal/users/basicPresences?type=primary&accountIds=");
+		for (int i = 0; i < 20; i++) len += snprintf(path + len, sizeof(path) - (size_t)len, "%s%lld", i ? "," : "", 1234567890123456789LL + i);
+		ok("psn: a presence request for 20 accounts fits", (size_t)len < sizeof(path) && psn_request_data(&r, path, "eyJ.abc.def") &&
+		                                                      strlen(r.url) == 32 + (size_t)len && strstr(r.url, ",1234567890123456808") != NULL);
+		char longer[600];
+		memset(longer, 'a', sizeof(longer) - 1);
+		longer[0] = '/', longer[sizeof(longer) - 1] = 0;
+		ok("psn: a path the address has no room for is refused", !psn_request_data(&r, longer, "eyJ.abc.def"));
+	}
 
 	static psn_tokens t;
 	const char answer[] = "{\"access_token\":\"eyJ.abc.def\",\"token_type\":\"bearer\",\"expires_in\":3599,\"scope\":\"psn:mobile.v2.core psn:clientapp\","
