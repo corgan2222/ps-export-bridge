@@ -3114,6 +3114,7 @@ int main(void)
 	}
 	measure_set(g_config.measure);
 	collect_start();
+	media_token_load(); /* before the web thread, which hands the token out */
 	pthread_t api, web;
 	pthread_create(&api, NULL, serve_api, NULL);
 	pthread_create(&web, NULL, serve_web, NULL);
@@ -3124,7 +3125,6 @@ int main(void)
 	pthread_t watcher;
 	pthread_create(&watcher, NULL, watch_events, NULL);
 	pthread_detach(watcher);
-	media_token_load();
 	mediasrv_start(CAPTURES_ROOT, g_media_token);
 	announce();
 	pthread_detach(counter);
