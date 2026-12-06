@@ -1408,6 +1408,39 @@ static void test_psn_lists(void)
 	ok("psn merge: one platform only", strstr(text, "NPWR11111_00") && strstr(text, "NPWR33333_00") && !strstr(text, "NPWR22222_00") &&
 	                                       !strstr(text, "CUSA03333"));
 
+	/* Sony names a title's set: a played game whose name and title match nothing joins its set all the same. */
+	const char named[] = "{\"titles\":[{\"npTitleId\":\"CUSA03333_00\",\"trophyTitles\":[{\"npServiceName\":\"trophy2\","
+	                     "\"npCommunicationId\":\"NPWR33333_00\",\"rarestTrophies\":[{\"trophyId\":3}]}]},"
+	                     "{\"npTitleId\":\"PPSA01111_00\",\"trophyTitles\":[]}]}";
+	ok("psn: the trophy set of a title, and a title without one", psn_title_sets_from_json(named, played, played_count) == 2 &&
+	       strcmp(played[1].set, "NPWR33333_00") == 0 && played[1].asked && played[0].set[0] == 0 && played[0].asked);
+	buf_init(&b, text, sizeof(text));
+	psn_merge_json(console, 2, sets, set_count, played, played_count, "", &b);
+	ok("psn merge: play time joins by the set Sony names for the title",
+	   strstr(text, "\"name\":\"Offline Only\",\"icon\":\"\",\"console\":{\"progress\":0,\"earned\":0,\"trophies\":0,\"last_earned\":0,\"seconds\":0,\"sessions\":0},"
+	                "\"psn_play\":{\"seconds\":2700") && strstr(text, "\"played_without_trophies\":[]"));
+
+	static psn_trophy trophies[8];
+	const char defined[] = "{\"trophySetVersion\":\"01.00\",\"trophies\":[{\"trophyId\":0,\"trophyHidden\":false,\"trophyType\":\"platinum\","
+	                       "\"trophyName\":\"All of them\",\"trophyDetail\":\"Earn every other trophy\",\"trophyIconUrl\":\"https://example.invalid/0.png\"},"
+	                       "{\"trophyId\":1,\"trophyHidden\":true,\"trophyType\":\"bronze\",\"trophyName\":\"First step\",\"trophyDetail\":\"Start\"}]}";
+	const char mine[] = "{\"trophies\":[{\"trophyId\":0,\"trophyHidden\":false,\"earned\":false,\"trophyType\":\"platinum\",\"trophyEarnedRate\":\"1.9\"},"
+	                    "{\"trophyId\":1,\"trophyHidden\":true,\"earned\":true,\"earnedDateTime\":\"2023-11-18T13:18:46Z\",\"trophyType\":\"bronze\","
+	                    "\"trophyEarnedRate\":\"80.6\"}]}";
+	ok("psn: a set's trophies from what it defines and what the account earned",
+	   psn_trophies_from_json(defined, mine, trophies, 8) == 2 && strcmp(trophies[0].name, "All of them") == 0 && !trophies[0].earned &&
+	       strcmp(trophies[0].rate, "1.9") == 0 && trophies[1].hidden && trophies[1].earned &&
+	       strcmp(trophies[1].earned_at, "2023-11-18T13:18:46Z") == 0 && strcmp(trophies[1].grade, "bronze") == 0);
+	ok("psn: the account's side alone still says what is earned", psn_trophies_from_json(NULL, mine, trophies, 8) == 2 && trophies[1].earned &&
+	                                                                  trophies[1].name[0] == 0 && psn_trophies_from_json(NULL, NULL, trophies, 8) == 0);
+	psn_trophies_from_json(defined, mine, trophies, 8);
+	buf_init(&b, text, sizeof(text));
+	psn_trophies_json("NPWR11111_00", trophies, 2, &b);
+	ok("psn: the trophies as JSON", strstr(text, "{\"ok\":true,\"set\":\"NPWR11111_00\",\"trophies\":[{\"id\":0,\"hidden\":false,\"earned\":false,\"grade\":\"platinum\"") &&
+	                                    strstr(text, "{\"id\":1,\"hidden\":true,\"earned\":true,\"grade\":\"bronze\",\"name\":\"First step\",\"detail\":\"Start\",\"icon\":\"\","
+	                                                 "\"earned_at\":\"2023-11-18T13:18:46Z\",\"rate\":\"80.6\"}]}"));
+	memset(played[1].set, 0, sizeof(played[1].set));
+
 	psn_merge_game(&console[0], sets, set_count, played, played_count);
 	psn_merge_game(&console[1], sets, set_count, played, played_count);
 	buf_init(&b, text, sizeof(text));

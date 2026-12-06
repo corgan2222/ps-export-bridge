@@ -34,6 +34,9 @@ void psn_overview(Buf* out);
    Sony is asked at most every ten minutes; in between the last answer is joined again. platforms as in
    psn_merge_json. */
 void psn_games(Buf* out, const trophy_game* console, int console_count, const char* platforms);
+/* A set's trophies as the network has them, with what the account earned and how rare each is:
+   {"ok":true,"set","trophies":[...]} (psn_merge.h), or {"ok":false,"error"}. Two requests to Sony each time. */
+void psn_trophies(Buf* out, const char* set);
 /* The psn_ fields of each game from the lists read last (psn_merge_game); asks nobody. */
 void psn_fill(trophy_game* games, int count);
 /* A thread's body: reads the account's lists soon after the start and then once an hour, while an NPSSO is kept. */

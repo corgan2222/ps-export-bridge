@@ -725,6 +725,9 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			psn_status(&b);
 		} else if (get && strcmp(what, "overview") == 0) {
 			psn_overview(&b);
+		} else if (get && strncmp(what, "trophies/NPWR", 13) == 0 && strlen(what + 9) == 12 && what[18] == '_' &&
+		           strspn(what + 13, "0123456789") == 5 && strspn(what + 19, "0123456789") == 2) {
+			psn_trophies(&b, what + 9);
 		} else if (get && strncmp(what, "games", 5) == 0 && (what[5] == 0 || what[5] == '/')) {
 			/* /api/psn/games, or /api/psn/games/PS5 for one platform (several with commas). */
 			static trophy_game console[128];

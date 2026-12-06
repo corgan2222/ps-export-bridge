@@ -430,6 +430,28 @@ static bool read_lists(void)
 		if (n == 0) break;
 		played_count += n;
 	}
+	/* Which trophy set belongs to each played title: Sony answers five titles at a time. What an earlier read
+	   learned is kept, so a later read asks for new titles only. */
+	for (int i = 0; i < played_count; i++)
+		for (int k = 0; k < g_played_count && !played[i].asked; k++)
+			if (g_played[k].asked && strcmp(g_played[k].title_id, played[i].title_id) == 0) {
+				snprintf(played[i].set, sizeof(played[i].set), "%s", g_played[k].set);
+				played[i].asked = true;
+			}
+	for (int from = 0; from < played_count;) {
+		int taken = 0;
+		size_t len = (size_t)snprintf(path, sizeof(path), "/trophy/v1/users/me/titles/trophyTitles?npTitleIds=");
+		for (; from < played_count && taken < 5; from++) {
+			if (played[from].asked || !played[from].title_id[0]) continue;
+			len += (size_t)snprintf(path + len, sizeof(path) - len, "%s%s_00", taken ? "," : "", played[from].title_id);
+			taken++;
+		}
+		if (!taken) break;
+		/* Without an answer the names still join most rows; the next read asks again. */
+		if (!fetch(path, body, sizeof(body))) break;
+		psn_title_sets_from_json(body, played, played_count);
+	}
+	g.error[0] = 0;
 	pthread_mutex_lock(&g_lists_lock);
 	memcpy(g_sets, sets, sizeof(psn_set) * (size_t)set_count);
 	memcpy(g_played, played, sizeof(psn_played) * (size_t)played_count);
@@ -438,6 +460,26 @@ static bool read_lists(void)
 	pthread_mutex_unlock(&g_lists_lock);
 	g_lists_at = (long long)time(NULL);
 	return true;
+}
+
+static void do_trophies(Buf* b, const char* set)
+{
+	static char defined[192 * 1024], earned[96 * 1024];
+	static psn_trophy trophies[1024];
+	char path[160];
+	const char* service = "trophy2"; /* PS5 sets; older ones are "trophy", which the list of sets says */
+	for (int i = 0; i < g_set_count; i++)
+		if (strcmp(g_sets[i].set, set) == 0 && g_sets[i].service[0]) service = g_sets[i].service;
+	snprintf(path, sizeof(path), "/trophy/v1/npCommunicationIds/%s/trophyGroups/all/trophies?npServiceName=%s", set, service);
+	const bool have_defined = fetch(path, defined, sizeof(defined));
+	snprintf(path, sizeof(path), "/trophy/v1/users/me/npCommunicationIds/%s/trophyGroups/all/trophies?npServiceName=%s", set, service);
+	const bool have_earned = fetch(path, earned, sizeof(earned));
+	if (!have_defined && !have_earned) {
+		buf_addf(b, "{\"ok\":false,\"error\":\"%s\"}", g.error);
+		return;
+	}
+	const int n = psn_trophies_from_json(have_defined ? defined : NULL, have_earned ? earned : NULL, trophies, 1024);
+	psn_trophies_json(set, trophies, n, b);
 }
 
 static void do_games(Buf* b, const trophy_game* console, int console_count, const char* platforms)
@@ -476,6 +518,7 @@ void psn_forget(void)
 }
 void psn_status(Buf* out) { LOCKED(do_status(out)); }
 void psn_overview(Buf* out) { LOCKED(do_overview(out)); }
+void psn_trophies(Buf* out, const char* set) { LOCKED(do_trophies(out, set)); }
 void psn_games(Buf* out, const trophy_game* console, int count, const char* platforms) { LOCKED(do_games(out, console, count, platforms)); }
 
 bool psn_set_npsso(const char* npsso, char* error, size_t cap)

@@ -347,3 +347,66 @@ int psn_played_from_json(const char* json, psn_played* out, int cap)
 	}
 	return n;
 }
+
+int psn_title_sets_from_json(const char* json, psn_played* played, int count)
+{
+	static span each[16];
+	const int n = items(json, "titles", each, 16);
+	for (int i = 0; i < n; i++) {
+		char title_id[16], set[16] = "";
+		span sets, first = { NULL, 0 };
+		text_of(each[i], "npTitleId", title_id, sizeof(title_id));
+		char* tail = strchr(title_id, '_');
+		if (tail) *tail = 0;
+		if (member(each[i], "trophyTitles", &sets) && next_item(sets, &first)) text_of(first, "npCommunicationId", set, sizeof(set));
+		for (int k = 0; k < count; k++)
+			if (title_id[0] && strcmp(played[k].title_id, title_id) == 0) {
+				snprintf(played[k].set, sizeof(played[k].set), "%s", set);
+				played[k].asked = true;
+			}
+	}
+	return n;
+}
+
+static bool flag_of(span object, const char* key)
+{
+	span v;
+	return member(object, key, &v) && v.len == 4 && memcmp(v.at, "true", 4) == 0;
+}
+
+int psn_trophies_from_json(const char* defined, const char* earned, psn_trophy* out, int cap)
+{
+	static span each[PSN_PAGE * 4];
+	const int limit = cap < PSN_PAGE * 4 ? cap : PSN_PAGE * 4;
+	int n = items(defined, "trophies", each, limit);
+	for (int i = 0; i < n; i++) {
+		psn_trophy* t = &out[i];
+		memset(t, 0, sizeof(*t));
+		t->id = (int)number_of(each[i], "trophyId");
+		text_of(each[i], "trophyType", t->grade, sizeof(t->grade));
+		text_of(each[i], "trophyName", t->name, sizeof(t->name));
+		text_of(each[i], "trophyDetail", t->detail, sizeof(t->detail));
+		text_of(each[i], "trophyIconUrl", t->icon, sizeof(t->icon));
+		t->hidden = flag_of(each[i], "trophyHidden");
+	}
+	const int mine = items(earned, "trophies", each, PSN_PAGE * 4);
+	for (int i = 0; i < mine; i++) {
+		const int id = (int)number_of(each[i], "trophyId");
+		psn_trophy* t = NULL;
+		for (int k = 0; k < n && !t; k++)
+			if (out[k].id == id) t = &out[k];
+		if (!t) {
+			/* The definitions did not come: the account's side alone still says what is earned. */
+			if (n >= limit) continue;
+			t = &out[n++];
+			memset(t, 0, sizeof(*t));
+			t->id = id;
+			text_of(each[i], "trophyType", t->grade, sizeof(t->grade));
+			t->hidden = flag_of(each[i], "trophyHidden");
+		}
+		t->earned = flag_of(each[i], "earned");
+		text_of(each[i], "earnedDateTime", t->earned_at, sizeof(t->earned_at));
+		text_of(each[i], "trophyEarnedRate", t->rate, sizeof(t->rate));
+	}
+	return n;
+}

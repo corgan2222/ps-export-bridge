@@ -18,5 +18,7 @@ void psn_merge_json(const trophy_game* console, int console_count, const psn_set
 /* Fills a game's psn_ fields from the account's lists, as the rows above join them; leaves them 0 when the
    account does not know the game. */
 void psn_merge_game(trophy_game* game, const psn_set* sets, int set_count, const psn_played* played, int played_count);
+/* {"set":"...","trophies":[{"id","grade","name","detail","icon","hidden","earned","earned_at","rate"}]}. */
+void psn_trophies_json(const char* set, const psn_trophy* trophies, int count, Buf* out);
 
 #endif
