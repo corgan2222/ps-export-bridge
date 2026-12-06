@@ -60,14 +60,19 @@ export function merge(consoleTrophies, consolePlay, psnTitles, psnPlayed) {
     const p = bySet.get(r.set) || byTitle.get(r.title_id);
     if (p) { r.title_id = r.title_id || p.id; r.console_play = { seconds: p.seconds, sessions: p.sessions, last: p.last ? new Date(p.last * 1000).toISOString() : null }; }
   }
+  /* The network writes a title ID as "PPSA01603_00", the console as "PPSA01603". A game that is no longer
+     installed has no title ID on the console's side: its play time joins by the name, letters and digits only. */
+  const plain = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const titleRow = new Map([...rows.values()].filter((r) => r.title_id).map((r) => [r.title_id, r]));
+  const nameRow = new Map([...rows.values()].map((r) => [plain(r.name), r]));
   const unmatched = [];
   for (const g of psnPlayed) {
+    const id = String(g.titleId || "").replace(/_\d\d$/, "");
     const play = { seconds: seconds(g.playDuration), sessions: g.playCount, first: g.firstPlayedDateTime, last: g.lastPlayedDateTime };
-    const r = titleRow.get(g.titleId);
-    if (r) r.psn_play = play;
-    else unmatched.push({ title_id: g.titleId, name: g.name, icon: g.imageUrl, category: g.category, psn_play: play,
-      console_play: byTitle.has(g.titleId) ? { seconds: byTitle.get(g.titleId).seconds, sessions: byTitle.get(g.titleId).sessions } : null });
+    const r = titleRow.get(id) || nameRow.get(plain(g.name));
+    if (r && !r.psn_play) { r.psn_play = play; r.title_id = r.title_id || id; }
+    else unmatched.push({ title_id: id, name: g.name, icon: g.imageUrl, category: g.category, psn_play: play,
+      console_play: byTitle.has(id) ? { seconds: byTitle.get(id).seconds, sessions: byTitle.get(id).sessions } : null });
   }
   for (const r of rows.values()) {
     const c = r.console, p = r.psn;
