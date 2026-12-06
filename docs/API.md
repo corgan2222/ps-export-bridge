@@ -61,6 +61,8 @@ or a token. Each call asks Sony when it is made and holds the web server until S
 
 `GET /api/psn/reach` asks Sony's sign-in server and the trophy server (each with the console's name lookup and with ps5-ha's own, `lookup`) and GitHub once over HTTPS and answers per
 request `curl` (curl's result, 0 for none), `error`, the HTTP `status`, the `ip` the name resolved to and the
-`seconds` taken. `GET /api/psn/reach/<IPv4>` adds a request to the trophy server at that address. A status of 400
+`seconds` taken. `GET /api/psn/reach/<IPv4>` adds a request to the trophy server at that address. `rule` is the line of nanoDNS'
+configuration that catches the name, when one does; `nanodns` and `lookup` at the top say whether that configuration
+was found and where ps5-ha looks names up itself. A status of 400
 or 401 means the server was reached: nothing signs in here. The call holds the web server until the requests are
 through, up to about half a minute.

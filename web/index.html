@@ -302,7 +302,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary<br><span>trophy level and counts</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=1<br><span>how many trophy sets</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=1&amp;offset=0<br><span>how many played games</span></div>
-          <div class="mono">GET https://1.1.1.1/dns-query<br><span>ps5-ha's own name lookup for the two servers above</span></div>
+          <div class="mono"><span id="psnLookup" style="color:var(--text);font-family:inherit">GET https://1.1.1.1/dns-query</span><br><span>ps5-ha's own name lookup for the two servers above; the first server of nanoDNS' upstream list that answers DNS over HTTPS, else 1.1.1.1</span></div>
         </details>
       </div>
     </div>
@@ -807,8 +807,11 @@ $("psnReach").addEventListener("click", function () {
     $("psnReachMsg").textContent = psnState.reach ? "Both servers answer" : "Not reachable";
     $("psnReachOut").innerHTML = d.probes.map(function (p) {
       return "<div><b class='mono'>" + esc(p.url) + "</b><br>" + (p.lookup === "own" ? "ps5-ha's name lookup" : "the console's name lookup") + ": " +
-        (p.status > 0 ? '<span class="y">reached</span> (HTTP ' + p.status + ")" : '<span class="n">' + esc(p.error || "no answer") + "</span>") + "</div>"; }).join("") +
-      (psnState.reach && blocked ? "<div>The console blocks a name; ps5-ha's own lookup gets through and is used for every request.</div>" : "");
+        (p.status > 0 ? '<span class="y">reached</span> (HTTP ' + p.status + ")" : '<span class="n">' + esc(p.error || "no answer") + "</span>") +
+        (p.rule ? ' · nanoDNS rule <span class="mono">' + esc(p.rule) + "</span>" : "") + "</div>"; }).join("") +
+      (psnState.reach && blocked ? "<div>" + (d.nanodns ? "nanoDNS on this console blocks a name. The block stays as it is for the console: " : "The console blocks a name: ") +
+        "ps5-ha looks the names up itself at <span class='mono'>" + esc(d.lookup || "") + "</span> and uses that for every request.</div>" : "");
+    if (d.lookup) $("psnLookup").textContent = "GET " + d.lookup;
   }).catch(function (e) { psnState.reach = false; $("psnReachMsg").textContent = "The test failed: " + e.message; })
     .then(function () { $("psnReach").disabled = false; psnRender(); });
 });

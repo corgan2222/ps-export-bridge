@@ -11,6 +11,7 @@
 #include "cacert_pem.h"
 #include "config.h"
 #include "json.h"
+#include "nanodns.h"
 #include "psn_proto.h"
 
 #define PSN_PATH CONFIG_DIRECTORY "/psn.json"
@@ -18,6 +19,25 @@
    playstation.com to nothing; measured on firmware 12.20, 2026-12-06: the sign-in server resolves, the trophy
    server does not, and both answer once the name is resolved elsewhere. */
 #define PSN_DOH "https://1.1.1.1/dns-query"
+/* nanoDNS' configuration as it is on the console now, "" when there is none. */
+static const char* nanodns_ini(void)
+{
+	static char text[16 * 1024];
+	FILE* f = fopen(NANODNS_PATH, "rb");
+	const size_t len = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
+	if (f) fclose(f);
+	text[len] = 0;
+	return text;
+}
+
+/* Where ps5-ha looks names up: a resolver the owner already lists for nanoDNS, when one of them answers DNS
+   over HTTPS; else the default above. */
+static const char* doh_url(void)
+{
+	const char* listed = nanodns_doh(nanodns_ini());
+	return listed ? listed : PSN_DOH;
+}
+
 /* Says nothing about what asks: no payload name, no console. */
 #define PSN_AGENT "Mozilla/5.0"
 
@@ -95,7 +115,7 @@ static CURL* handle(const char* url, bool own_lookup, answer* a)
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, a);
 	curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, on_header);
 	curl_easy_setopt(curl, CURLOPT_HEADERDATA, a);
-	if (own_lookup) curl_easy_setopt(curl, CURLOPT_DOH_URL, PSN_DOH);
+	if (own_lookup) curl_easy_setopt(curl, CURLOPT_DOH_URL, doh_url());
 	return curl;
 }
 
@@ -143,7 +163,9 @@ void psn_probe(Buf* b, const char* address_given)
 		snprintf(pinned, sizeof(pinned), "m.np.playstation.com:443:%s", address_given);
 		pin = curl_slist_append(NULL, pinned);
 	}
-	buf_addf(b, "{\"curl\":\"%s\",\"probes\":[", ready() ? curl_version() : "");
+	const char* ini = nanodns_ini();
+	buf_addf(b, "{\"curl\":\"%s\",\"nanodns\":%s,\"lookup\":\"%s\",\"probes\":[", ready() ? curl_version() : "",
+	         ini[0] ? "true" : "false", doh_url());
 	const size_t count = sizeof(PROBES) / sizeof(PROBES[0]) - (pin ? 0 : 1);
 	for (size_t i = 0; i < count; i++) {
 		answer none = { NULL, 0, 0, "" };
@@ -161,9 +183,16 @@ void psn_probe(Buf* b, const char* address_given)
 			curl_easy_getinfo(curl, CURLINFO_PRIMARY_IP, &address);
 			curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &seconds);
 		}
-		buf_addf(b, "%s{\"url\":\"%s\",\"lookup\":\"%s\",\"curl\":%d,\"error\":\"%s\",\"status\":%ld,\"ip\":\"%s\",\"seconds\":%.2f}",
+		/* The rule of nanoDNS that catches this server's name, for the console's own lookup: why it fails. */
+		char host[128] = "", rule[160] = "";
+		sscanf(PROBES[i].url, "https://%127[^/]", host);
+		if (strcmp(PROBES[i].lookup, "console") == 0) nanodns_override(ini, host, rule, sizeof(rule));
+		buf_addf(b, "%s{\"url\":\"%s\",\"lookup\":\"%s\",\"curl\":%d,\"error\":\"%s\",\"status\":%ld,\"ip\":\"%s\",\"seconds\":%.2f,\"rule\":\"",
 		         i ? "," : "", PROBES[i].url, PROBES[i].lookup, (int)result, result == CURLE_OK ? "" : curl_easy_strerror(result),
 		         status, address ? address : "", seconds);
+		for (const char* c = rule; *c; c++)
+			if (*c != '"' && *c != '\\' && (unsigned char)*c >= 32) buf_addf(b, "%c", *c);
+		buf_addf(b, "\"}");
 		if (curl) curl_easy_cleanup(curl);
 	}
 	curl_slist_free_all(pin);

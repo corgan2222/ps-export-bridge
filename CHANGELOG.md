@@ -1,3 +1,9 @@
+## ps5-ha 0.33.0
+
+- ps5-ha reads nanoDNS' configuration (`/data/nanodns/nanodns.ini`), read only. The reachability test names the
+  rule that blocks a server's name, and ps5-ha's own name lookup uses the first of nanoDNS' upstream servers that
+  answers DNS over HTTPS (1.1.1.1 when there is none). nanoDNS' block stays as it is for the console.
+
 ## ps5-ha 0.32.1
 
 - The PlayStation Network box has two steps instead of four: the reachability test, and one button that keeps the
