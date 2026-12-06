@@ -1,3 +1,12 @@
+## ps5-ha 0.24.0
+
+- Homebrew is left out of the play time (web page, `/metrics`, Home Assistant): a title counts as a game when it
+  has a trophy set or PSN binding on the console.
+- Played games get their Home Assistant entity when ticked in the "Play time" table, as trophy games do in the
+  "Trophies" table; games sent with their trophies show a fixed tick there.
+- Game entities are named "PS5 <game>", so they stand together in Home Assistant's lists.
+- A game's name from its app metadata is German or English, no longer the first language listed.
+
 ## ps5-ha 0.23.0
 
 - Play time per game, all time: ps5-ha counts it while a game runs, and its first start takes the sessions the

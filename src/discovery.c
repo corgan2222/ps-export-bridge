@@ -419,8 +419,10 @@ bool discovery_game_entity(const trophy_game* g, const char* id, const readings*
 	char base[96], key[16], unique[32];
 	discovery_game_key(g->title_id, g->set, key, sizeof(key));
 	discovery_game_topics(key, id, topic, topic_cap, base, sizeof(base));
+	char name[112];
 	snprintf(unique, sizeof(unique), "game_%s", key);
-	add_image_entity(b, g->name, unique, base, id, r, version);
+	snprintf(name, sizeof(name), "PS5 %s", g->name); /* the games stand together in Home Assistant's lists */
+	add_image_entity(b, name, unique, base, id, r, version);
 	return !b->truncated;
 }
 

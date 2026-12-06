@@ -150,11 +150,11 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 		c.extended = n->length == 8;
 	}
 	if ((n = json_member(&doc, root, "trophy_games")) != NULL) {
-		/* Trophy set names (NPWR12345_00) and commas only: the list goes into the file as it is. */
+		/* Trophy set names (NPWR12345_00), title IDs (PPSA12345) and commas only: the list goes into the file as it is. */
 		bool valid = n->type == JSON_STRING && copy_string(n, c.trophy_games, sizeof(c.trophy_games));
 		for (const char* p = c.trophy_games; valid && *p; p++)
 			valid = (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == ',';
-		if (!valid) return fail(error, error_size, "trophy_games: trophy set names, comma-separated");
+		if (!valid) return fail(error, error_size, "trophy_games: trophy set names or title IDs, comma-separated");
 	}
 	if ((n = json_member(&doc, root, "measure")) != NULL) {
 		if (n->type != JSON_STRING || !measure_parse(n->text, n->length, &c.measure))

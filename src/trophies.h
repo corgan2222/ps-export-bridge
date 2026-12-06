@@ -71,6 +71,9 @@ bool trophies_meta_title(const char* json, size_t len, char* out, size_t cap);
 /* detail (may be NULL) gets the trophy's description, "" when it has none. */
 bool trophies_meta_trophy(const char* json, size_t len, int id, char* out, size_t cap, char* detail, size_t detail_cap);
 /* The first NPWRnnnnn_nn in an npbind.dat into out. False when there is none. */
+/* An app's name from its param.json text (localizedParameters): German first, else English, else the first
+   titleName. False when there is none. */
+bool trophies_app_title(const char* text, char* out, size_t cap);
 bool trophies_set_from_npbind(const unsigned char* data, size_t len, char* out, size_t cap);
 
 #endif
