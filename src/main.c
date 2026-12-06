@@ -685,9 +685,9 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			char name[sizeof(games[i].name)];
 			discovery_clean_title(games[i].name, name, sizeof(name));
 			buf_addf(&b, "%s{\"id\":\"", shown++ ? "," : "");
-			prom_label(&b, games[i].title_id);
+			add_json_text(&b, games[i].title_id);
 			buf_addf(&b, "\",\"name\":\"");
-			prom_label(&b, name);
+			add_json_text(&b, name);
 			buf_addf(&b, "\"}");
 		}
 		buf_addf(&b, "]}");
@@ -1989,11 +1989,11 @@ static void playtime_json(const char* chosen, const char* off, bool trophies, Bu
 	buf_addf(b, "{\"games\":[");
 	for (int i = 0; i < n; i++) {
 		buf_addf(b, "%s{\"id\":\"", i ? "," : "");
-		prom_label(b, list[i].t.id);
+		add_json_text(b, list[i].t.id);
 		buf_addf(b, "\",\"name\":\"");
 		char name[sizeof(list[i].name)];
 		discovery_clean_title(list[i].name, name, sizeof(name)); /* as Home Assistant shows it */
-		prom_label(b, name);
+		add_json_text(b, name);
 		bool via = false;
 		for (int k = 0; k < s && !via; k++) via = strcmp(selected[k].title_id, list[i].t.id) == 0;
 		/* Its trophy set, so the web page can tick it again whichever of the two was unticked. */
