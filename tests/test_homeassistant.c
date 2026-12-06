@@ -478,6 +478,12 @@ static void test_config(void)
 	const char* idle = "{\"interval_idle\":120}";
 	ok("config: the rate without a game", config_parse(idle, strlen(idle), &c, error, sizeof(error)) &&
 	                                          c.interval_idle == 120 && c.interval == 15);
+	const char* off = "{\"games_off\":\"NPWR21085_00,PPSA38500\"}";
+	ok("config: unticked games", config_parse(off, strlen(off), &c, error, sizeof(error)) &&
+	                                 strcmp(c.games_off, "NPWR21085_00,PPSA38500") == 0);
+	const char* off_bad = "{\"games_off\":\"../x\"}";
+	ok("config: unticked games are IDs only", !config_parse(off_bad, strlen(off_bad), &c, error, sizeof(error)) &&
+	                                              strcmp(c.games_off, "NPWR21085_00,PPSA38500") == 0);
 	const char* web = "{\"web_password\":\"geheim 1\"}";
 	ok("config: a web page password", config_parse(web, strlen(web), &c, error, sizeof(error)) && strcmp(c.web_password, "geheim 1") == 0);
 	const char* no_trophies = "{\"trophies\":false}";

@@ -337,9 +337,9 @@ static void* count_playtime(void* unused)
 }
 
 static bool game_trophies(const char* title_id, trophy_game* out);
-static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b);
+static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
-static void playtime_json(const char* chosen, bool trophies, Buf* b);
+static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
 
 static void web_state(char* out, size_t cap)
 {
@@ -583,11 +583,12 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		Buf b;
 		buf_init(&b, scratch, cap);
 		pthread_mutex_lock(&g_lock);
-		char chosen[sizeof(g_config.trophy_games)];
+		char chosen[sizeof(g_config.trophy_games)], off[sizeof(g_config.games_off)];
 		snprintf(chosen, sizeof(chosen), "%s", g_config.trophy_games);
+		snprintf(off, sizeof(off), "%s", g_config.games_off);
 		const bool trophies = g_config.trophies;
 		pthread_mutex_unlock(&g_lock);
-		playtime_json(chosen, trophies, &b);
+		playtime_json(chosen, off, trophies, &b);
 		return;
 	}
 	if (strcmp(path, "/api/trophy-games") == 0 && strcmp(method, "GET") == 0) {
@@ -595,10 +596,11 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		Buf b;
 		buf_init(&b, scratch, cap);
 		pthread_mutex_lock(&g_lock);
-		char chosen[sizeof(g_config.trophy_games)];
+		char chosen[sizeof(g_config.trophy_games)], off[sizeof(g_config.games_off)];
 		snprintf(chosen, sizeof(chosen), "%s", g_config.trophy_games);
+		snprintf(off, sizeof(off), "%s", g_config.games_off);
 		pthread_mutex_unlock(&g_lock);
-		trophy_games_json(true, false, chosen, &b);
+		trophy_games_json(true, false, chosen, off, &b);
 		return;
 	}
 	if (strncmp(path, "/api/trophy-icon/", 17) == 0 && strcmp(method, "GET") == 0) {
@@ -1413,15 +1415,15 @@ static int played_games(played_game* out)
 static void prom_label(Buf* b, const char* text);
 
 static bool chosen_set(const char* list, const char* set);
-static int selected_trophy_games(const char* chosen, trophy_game* out, int cap);
+static int selected_trophy_games(const char* chosen, const char* off, trophy_game* out, int cap);
 
 /* "chosen": ticked on the web page; "via_trophies": Home Assistant gets it anyway, as a chosen trophy game. */
-static void playtime_json(const char* chosen, bool trophies, Buf* b)
+static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b)
 {
 	static played_game list[PLAYTOTAL_TITLES];
 	static trophy_game selected[128];
 	int n = played_games(list);
-	int s = trophies ? selected_trophy_games(chosen, selected, 128) : 0;
+	int s = trophies ? selected_trophy_games(chosen, off, selected, 128) : 0;
 	buf_addf(b, "{\"games\":[");
 	for (int i = 0; i < n; i++) {
 		buf_addf(b, "%s{\"id\":\"", i ? "," : "");
@@ -1430,6 +1432,11 @@ static void playtime_json(const char* chosen, bool trophies, Buf* b)
 		prom_label(b, list[i].name);
 		bool via = false;
 		for (int k = 0; k < s && !via; k++) via = strcmp(selected[k].title_id, list[i].t.id) == 0;
+		/* Its trophy set, so the web page can tick it again whichever of the two was unticked. */
+		pthread_mutex_lock(&g_tgames_lock);
+		for (int k = 0; k < g_tgames_count; k++)
+			if (strcmp(g_tgames[k].title_id, list[i].t.id) == 0) buf_addf(b, "\",\"set\":\"%s", g_tgames[k].set);
+		pthread_mutex_unlock(&g_tgames_lock);
 		buf_addf(b, "\",\"seconds\":%.0f,\"sessions\":%d,\"last\":%lld,\"chosen\":%s,\"via_trophies\":%s}", list[i].t.s,
 		         list[i].t.sessions, list[i].t.last, chosen_set(chosen, list[i].t.id) ? "true" : "false", via ? "true" : "false");
 	}
@@ -1474,9 +1481,17 @@ static void append_ps5ha_metrics(Buf* out)
 	}
 }
 
-/* The list as JSON: every game (full, for the web page, with "recent" and "chosen") or the games Home Assistant
-   gets: changed in the last six months, or chosen on the web page (config trophy_games). */
-static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b)
+/* A trophy game Home Assistant gets: changed in the last six months or ticked (config trophy_games), and not
+   unticked (config games_off, by set or title ID). */
+static bool trophy_game_sent(const trophy_game* g, const char* chosen, const char* off, long long since)
+{
+	if (chosen_set(off, g->set) || (g->title_id[0] && chosen_set(off, g->title_id))) return false;
+	return g->changed >= since || chosen_set(chosen, g->set);
+}
+
+/* The list as JSON: every game (full, for the web page, with "recent", "chosen" and "off") or the games Home
+   Assistant gets (trophy_game_sent). */
+static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b)
 {
 	refresh_trophy_games(stale);
 	const long long since = (long long)time(NULL) - TROPHY_RECENT_S;
@@ -1484,13 +1499,15 @@ static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b)
 	pthread_mutex_lock(&g_tgames_lock);
 	int n = 0;
 	for (int i = 0; i < g_tgames_count; i++) {
-		const bool recent = g_tgames[i].changed >= since, picked = chosen_set(chosen, g_tgames[i].set);
-		if (!full && !recent && !picked) continue;
+		const bool recent = g_tgames[i].changed >= since, picked = chosen_set(chosen, g_tgames[i].set),
+		           sent = trophy_game_sent(&g_tgames[i], chosen, off, since);
+		if (!full && !sent) continue;
 		if (n++) buf_addf(b, ",");
 		discovery_trophy_game(&g_tgames[i], full, b);
 		if (full) {
 			if (!b->truncated) buf_rewind(b, buf_mark(b) - 1); /* reopen the object for the flags */
-			buf_addf(b, ",\"recent\":%s,\"chosen\":%s}", recent ? "true" : "false", picked ? "true" : "false");
+			buf_addf(b, ",\"recent\":%s,\"chosen\":%s,\"sent\":%s}", recent ? "true" : "false", picked ? "true" : "false",
+			         sent ? "true" : "false");
 		}
 	}
 	pthread_mutex_unlock(&g_tgames_lock);
@@ -1498,13 +1515,13 @@ static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b)
 }
 
 /* A copy of the games Home Assistant gets, newest change first; the count. */
-static int selected_trophy_games(const char* chosen, trophy_game* out, int cap)
+static int selected_trophy_games(const char* chosen, const char* off, trophy_game* out, int cap)
 {
 	const long long since = (long long)time(NULL) - TROPHY_RECENT_S;
 	int n = 0;
 	pthread_mutex_lock(&g_tgames_lock);
 	for (int i = 0; i < g_tgames_count && n < cap; i++)
-		if (g_tgames[i].changed >= since || chosen_set(chosen, g_tgames[i].set)) out[n++] = g_tgames[i];
+		if (trophy_game_sent(&g_tgames[i], chosen, off, since)) out[n++] = g_tgames[i];
 	pthread_mutex_unlock(&g_tgames_lock);
 	return n;
 }
@@ -1525,7 +1542,7 @@ static unsigned text_hash(const char* s)
    played games ticked on the web page, each with its play time; without trophies, the ticked ones only. */
 static int ha_games(const config* c, trophy_game* out, int cap)
 {
-	int n = c->trophies ? selected_trophy_games(c->trophy_games, out, cap) : 0;
+	int n = c->trophies ? selected_trophy_games(c->trophy_games, c->games_off, out, cap) : 0;
 	static playtotals totals;
 	pthread_mutex_lock(&g_playtime_lock);
 	totals = g_totals;
@@ -1589,7 +1606,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	if (force) sent_count = 0, last[0] = 0;
 	Buf b;
 	buf_init(&b, storage, sizeof(storage));
-	trophy_games_json(false, g_tgames_stale_due, c->trophy_games, &b);
+	trophy_games_json(false, g_tgames_stale_due, c->trophy_games, c->games_off, &b);
 	g_tgames_stale_due = false;
 	if (!c->trophies) snprintf(storage, sizeof(storage), "%s", ""); /* the retained list goes too */
 	if (!b.truncated && strcmp(storage, last) != 0) {
@@ -1666,7 +1683,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 static int trophy_history(const config* c, trophy_history_item* out, int cap)
 {
 	static trophy_game games[TROPHY_GAMES_MAX];
-	int n = selected_trophy_games(c->trophy_games, games, TROPHY_GAMES_MAX);
+	int n = selected_trophy_games(c->trophy_games, c->games_off, games, TROPHY_GAMES_MAX);
 	int count = 0;
 	static unsigned char data[1 << 20];
 	for (int i = 0; i < n; i++) {
@@ -1713,9 +1730,9 @@ static int publish_trophy_history(mqtt* m, const readings* r, const config* c, b
 	static unsigned shown[TROPHY_HISTORY_SLOTS + 1];
 	static long long seen_at = -1;
 	static unsigned seen_choice;
-	if (!force && seen_at == g_tgames_at && seen_choice == text_hash(c->trophy_games)) return 0;
+	if (!force && seen_at == g_tgames_at && seen_choice == text_hash(c->trophy_games) + text_hash(c->games_off)) return 0;
 	seen_at = g_tgames_at;
-	seen_choice = text_hash(c->trophy_games);
+	seen_choice = text_hash(c->trophy_games) + text_hash(c->games_off);
 	char t[192];
 	if (!c->trophies) {
 		/* Off: the slots and their retained messages go, once a session. */
