@@ -1,3 +1,9 @@
+## ps5-ha 0.14.0
+
+- Trophy progress of the running game: percent by trophy points, earned and total per grade, the newest earned,
+  read from the console's TRPTITLE.DAT (read only; layout after github.com/kauansilvalopes/trophy).
+  `GET /api/game-trophies/<TITLE ID>` on port 9161 shows any game's.
+
 ## ps5-ha 0.13.0
 
 - "Playing for" starts when the game's process did, also when ps5-ha started later; today's total is at least that.

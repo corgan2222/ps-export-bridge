@@ -33,6 +33,9 @@ static const entity ENTITIES[] = {
 	{ "image", "game_art", "Game art", "\"content_type\":\"image/jpeg\"", false, false },
 	/* The newest trophy, from the notification database (main.c): on ps5/<id>/last_trophy and its icon on
 	   ps5/<id>/trophy_icon. Both keep their value while the console sleeps. */
+	/* The running game's trophy progress (trophies.c), on ps5/<id>/game_trophies. */
+	{ "sensor", "trophy_progress", "Trophy progress",
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:trophy-outline\"," VALUE("progress"), false, false },
 	{ "sensor", "last_trophy", "Last trophy", "\"icon\":\"mdi:trophy-award\"," VALUE("trophy"), false, true },
 	{ "image", "trophy_icon", "Last trophy icon", "\"content_type\":\"image/jpeg\"", false, true },
 	{ "sensor", "power", "Power",
@@ -141,8 +144,9 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"%s.ps5_%s\",", e->name, id, e->object,
 	         e->component, e->object);
 	const bool image = strcmp(e->component, "image") == 0;
-	if (strcmp(e->object, "last_trophy") == 0)
-		buf_addf(b, "\"state_topic\":\"ps5/%s/last_trophy\",\"json_attributes_topic\":\"ps5/%s/last_trophy\",", id, id);
+	const char* own = strcmp(e->object, "last_trophy") == 0 ? "last_trophy" : strcmp(e->object, "trophy_progress") == 0 ? "game_trophies" : NULL;
+	if (own)
+		buf_addf(b, "\"state_topic\":\"ps5/%s/%s\",\"json_attributes_topic\":\"ps5/%s/%s\",", id, own, id, own);
 	else if (strcmp(e->component, "sensor") == 0 || strcmp(e->component, "binary_sensor") == 0)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/state\",", id);
 	else if (strcmp(e->component, "event") == 0)
@@ -271,6 +275,28 @@ void discovery_last_trophy(const notification_row* t, int total, Buf* b)
 	}
 	if (known) buf_addf(b, ",\"earned_total\":%d", earned);
 	if (total > 0) buf_addf(b, ",\"trophies\":%d", total);
+	buf_addf(b, "}");
+}
+
+void discovery_game_trophies(const char* set, const trophy_summary* t, Buf* b)
+{
+	if (!t) {
+		buf_addf(b, "{\"progress\":null}");
+		return;
+	}
+	static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
+	buf_addf(b, "{\"progress\":%d,\"earned\":%d,\"trophies\":%d", t->progress, t->earned, t->total);
+	for (int g = 1; g <= 4; g++) buf_addf(b, ",\"earned_%s\":%d,\"%s\":%d", GRADES[g], t->earned_grade[g], GRADES[g], t->grade[g]);
+	buf_addf(b, ",\"trophy_set\":\"");
+	add_text(b, set, false);
+	buf_addf(b, "\"");
+	if (t->last_unix > 0) {
+		time_t seconds = (time_t)t->last_unix;
+		struct tm utc;
+		char when[32];
+		if (gmtime_r(&seconds, &utc) && strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &utc))
+			buf_addf(b, ",\"last_earned\":\"%s\",\"last_trophy_id\":%d", when, t->last_id);
+	}
 	buf_addf(b, "}");
 }
 
