@@ -236,6 +236,10 @@ static void test_discovery(void)
 	char clean[96];
 	discovery_clean_title("EA SPORTS\xe2\x84\xa2 UFC\xe2\x84\xa2 6", clean, sizeof(clean));
 	ok("titles: marks dropped, short capitals stay", strcmp(clean, "EA Sports UFC 6") == 0);
+	discovery_clean_title("DEATH STRANDING DIRECTOR'S CUT", clean, sizeof(clean));
+	ok("titles: listed short words change", strcmp(clean, "Death Stranding Director's Cut") == 0);
+	discovery_clean_title("GOD OF WAR III", clean, sizeof(clean));
+	ok("titles: listed words and roman numerals", strcmp(clean, "God Of War III") == 0);
 	discovery_clean_title("Grand Theft Auto VI", clean, sizeof(clean));
 	ok("titles: roman numerals stay", strcmp(clean, "Grand Theft Auto VI") == 0);
 	discovery_clean_title("DAYS GONE REMASTERED\xc2\xae", clean, sizeof(clean));
