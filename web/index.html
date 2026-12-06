@@ -187,6 +187,9 @@ button.primary:hover{filter:brightness(1.1)}button.primary:active{transform:scal
 .lbl b{color:#fff;font-weight:600}
 .empty{color:var(--faint);text-align:center;padding:30px}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mgrid.one{grid-template-columns:1fr}
+.msub{margin:24px 0 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.msub small{letter-spacing:0;text-transform:none;font-weight:500;color:var(--faint)}
 @media (max-width:1100px){.mgrid{grid-template-columns:1fr}}
 .mgroup h3{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
 .mgroup.safe h3{color:var(--green)}
@@ -252,6 +255,9 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <div class="actions"><button class="primary" id="save" type="submit">Save &amp; connect</button><span class="msg" id="saveMsg"></span></div>
         <div class="status-box" id="statusBox"></div>
       </form>
+      <div class="msub">Measurements <small>what the payload reads on the console</small></div>
+      <div class="mgrid one" id="measure"></div>
+      <div class="actions" style="margin-top:14px"><button class="primary" id="saveMeasure" type="button">Apply measurements</button><span class="msg" id="measureMsg"></span></div>
     </div>
   </div>
 
@@ -263,12 +269,6 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
   <div class="card section fade">
     <h2>Trophies <small id="tgSub"></small></h2>
     <div style="max-height:480px;overflow:auto"><table><thead><tr><th data-table="tgames" data-sort="ha">HA</th><th data-table="tgames" data-sort="name">Game</th><th data-table="tgames" data-sort="progress">Progress</th><th class="r" data-table="tgames" data-sort="earned">Earned</th><th class="r">P / G / S / B</th><th data-table="tgames" data-sort="last_earned">Last trophy</th><th class="r" data-table="tgames" data-sort="changed">Changed</th></tr></thead><tbody id="tgames"></tbody></table></div>
-  </div>
-
-  <div class="card section fade">
-    <h2>Measurements <small>what the payload reads on the console</small></h2>
-    <div class="mgrid" id="measure"></div>
-    <div class="actions" style="margin-top:14px"><button class="primary" id="saveMeasure" type="button">Apply measurements</button><span class="msg" id="measureMsg"></span></div>
   </div>
 
   <div class="card section fade">
