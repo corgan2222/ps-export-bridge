@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.7.1";
+const PS5_VERSION = "0.7.2";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -614,6 +614,7 @@ tr[data-e]:hover td,tr[data-g]:hover td{background:rgba(255,255,255,.025)}
 tr[data-g],th[data-s]{cursor:pointer}th[data-s]:hover{color:#e7ecff}
 .fr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.fs{width:12px}
 .fc{border:1px solid rgba(148,163,255,.12);background:rgba(255,255,255,.04);color:#8e9bc4;padding:5px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:12px}
+.fc.ic{padding:4px 10px;display:inline-flex;align-items:center}.fc.ic svg{stroke-dasharray:2.6 2.2}
 .fc.on{color:#06101f;background:linear-gradient(135deg,#38e1ff,#8b5cf6);border-color:transparent;font-weight:700}
 .bar.full .tk i{background:linear-gradient(90deg,#a5d8ff,#e0f2ff);box-shadow:0 0 8px #a5d8ff}
 .bar.pl .tk i{background:linear-gradient(90deg,#f5c542,#f472b6)}
@@ -939,7 +940,7 @@ class Ps5DashboardCard extends Ps5Card {
       this._set("#games .bd", `<div class="fr">${chip("plat", "all", t.fall, all.length)}${Object.keys(plats).sort().reverse().map((p) => chip("plat", p, esc(p), plats[p])).join("")}` +
         `<span class="fs"></span>${["all", "done", "open", "none", "played"].map((k) => chip("state", k, t.fstate[k], k === "all" ? null : all.filter((r) => onPlat(r) && STATES[k](r)).length)).join("")}` +
         /* Last in the row: the opened lists show only the trophies that are still to earn. */
-        `<span class="fs"></span><button type="button" class="fc${gf.missing === "yes" ? " on" : ""}" data-f="missing:${gf.missing === "yes" ? "no" : "yes"}">${t.fmissing}</button></div>` +
+        `<span class="fs"></span><button type="button" class="fc ic${gf.missing === "yes" ? " on" : ""}" data-f="missing:${gf.missing === "yes" ? "no" : "yes"}" title="${t.fmissing}" aria-label="${t.fmissing}">${svg(I.trophies, 16)}</button></div>` +
         `<div class="scroll"><table><tr>${th("name", t.game)}${has("platform") ? th("platform", t.platform) : ""}${has("trophies") ? th("progress", t.trophies) : ""}${has("grades") ? `<th>P · G · S · B</th>` : ""}` +
         `${has("last") ? th("last", t.lasttr) : ""}${has("played") ? th("played", t.playedH) : ""}${has("sessions") ? th("sessions", t.sessions, 1) : ""}${has("lastp") ? th("lastp", t.lastp, 1) : ""}</tr>` +
         rows.map((r) => { const a = r.a, lt = r.lastTrophy, id = esc(r.s.entity_id);

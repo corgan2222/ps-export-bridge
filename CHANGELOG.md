@@ -1,3 +1,7 @@
+## cards 0.7.2
+
+- The filter for the trophies still to earn is an icon, a dashed trophy, with its meaning as the tooltip.
+
 ## cards 0.7.1
 
 - The games table has one more filter at the end of its row, "Only trophies still to earn": a game opened then
