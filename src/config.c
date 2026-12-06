@@ -122,6 +122,9 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 	if ((n = json_member(&doc, root, "password")) != NULL) {
 		if (!copy_string(n, c.password, sizeof(c.password)) || !printable(c.password, strlen(c.password)))
 			return fail(error, error_size, "password: text without quotes or backslashes, up to 128 bytes");
+	} else if (strcmp(c.host, out->host) != 0) {
+		/* Another broker without a password: the stored one is not handed to it. */
+		c.password[0] = 0;
 	}
 	if ((n = json_member(&doc, root, "web_password")) != NULL) {
 		if (!copy_string(n, c.web_password, sizeof(c.web_password)) || !printable(c.web_password, strlen(c.web_password)))

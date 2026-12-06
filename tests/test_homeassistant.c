@@ -507,10 +507,16 @@ static void test_config(void)
 	const char* good = "{\"host\":\"192.168.1.10\",\"username\":\"ps5\",\"password\":\"s3cret!\",\"interval\":15}";
 	ok("config: a valid config", config_parse(good, strlen(good), &c, error, sizeof(error)) && config_ready(&c) &&
 	                                 c.interval == 15 && strcmp(c.password, "s3cret!") == 0);
-	const char* no_password = "{\"host\":\"homeassistant.local\"}";
+	const char* same_host = "{\"host\":\"192.168.1.10\",\"interval\":15}";
 	ok("config: a field left out keeps its value",
-	   config_parse(no_password, strlen(no_password), &c, error, sizeof(error)) && strcmp(c.password, "s3cret!") == 0 &&
-	       strcmp(c.host, "homeassistant.local") == 0);
+	   config_parse(same_host, strlen(same_host), &c, error, sizeof(error)) && strcmp(c.password, "s3cret!") == 0);
+	const char* new_host = "{\"host\":\"homeassistant.local\"}";
+	ok("config: another broker without a password drops the stored one, not the user",
+	   config_parse(new_host, strlen(new_host), &c, error, sizeof(error)) && c.password[0] == 0 &&
+	       strcmp(c.username, "ps5") == 0 && strcmp(c.host, "homeassistant.local") == 0);
+	const char* with_password = "{\"host\":\"homeassistant.local\",\"password\":\"s3cret!\"}";
+	ok("config: the password given with the broker", config_parse(with_password, strlen(with_password), &c, error, sizeof(error)) &&
+	                                                   strcmp(c.password, "s3cret!") == 0);
 	const char* bad[] = {
 		"{\"host\":\"evil host\"}", "{\"host\":\"\"}", "{\"port\":0}", "{\"port\":70000}", "{\"interval\":1}", "{\"interval_idle\":601}", "{\"device_name\":\"\"}", "{\"device_name\":\"a\\\"b\"}", "{\"interval_idle\":\"60\"}",
 		"{\"password\":\"with \\\"quote\"}", "{\"username\":5}", "[]", "not json",
