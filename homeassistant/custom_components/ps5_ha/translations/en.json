@@ -7,7 +7,11 @@
         "data": {
           "host": "Console address",
           "port": "Port",
-          "token": "Token"
+          "token": "Token",
+          "direct": "Talk to ps5-ha directly (no MQTT needed)"
+        },
+        "data_description": {
+          "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities."
         }
       }
     },
@@ -17,6 +21,19 @@
     },
     "abort": {
       "already_configured": "This console is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "PS5 (ps5-ha)",
+        "data": {
+          "direct": "Talk to ps5-ha directly (no MQTT needed)"
+        },
+        "data_description": {
+          "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities."
+        }
+      }
     }
   }
 }

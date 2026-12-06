@@ -6,17 +6,24 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
 from homeassistant.const import CONF_HOST, CONF_PORT
 
 from .console import Console, ConsoleAuthError, ConsoleError
-from .const import CONF_TOKEN, DEFAULT_PORT, DOMAIN
+from .const import CONF_DIRECT, CONF_TOKEN, DEFAULT_PORT, DOMAIN
 
 
 class Ps5ConfigFlow(ConfigFlow, domain=DOMAIN):
     """Ask for the console and check it answers."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(entry: ConfigEntry) -> Ps5OptionsFlow:
+        """The settings that can change later."""
+        return Ps5OptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The one step."""
@@ -35,7 +42,8 @@ class Ps5ConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 return self.async_create_entry(
                     title=f"PS5 {host}",
-                    data={CONF_HOST: host, CONF_PORT: user_input[CONF_PORT], CONF_TOKEN: user_input[CONF_TOKEN].strip()},
+                    data={CONF_HOST: host, CONF_PORT: user_input[CONF_PORT], CONF_TOKEN: user_input[CONF_TOKEN].strip(),
+                          CONF_DIRECT: user_input.get(CONF_DIRECT, False)},
                     description_placeholders={"count": str(len(items))},
                 )
         schema = vol.Schema(
@@ -43,6 +51,18 @@ class Ps5ConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_HOST, default=(user_input or {}).get(CONF_HOST, "")): str,
                 vol.Required(CONF_PORT, default=DEFAULT_PORT): int,
                 vol.Required(CONF_TOKEN): str,
+                vol.Optional(CONF_DIRECT, default=False): bool,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+
+class Ps5OptionsFlow(OptionsFlow):
+    """Switch the direct way on or off."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The one step."""
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+        current = self.config_entry.options.get(CONF_DIRECT, self.config_entry.data.get(CONF_DIRECT, False))
+        return self.async_show_form(step_id="init", data_schema=vol.Schema({vol.Optional(CONF_DIRECT, default=current): bool}))

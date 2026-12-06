@@ -7,7 +7,11 @@
         "data": {
           "host": "Adresse der Konsole",
           "port": "Port",
-          "token": "Token"
+          "token": "Token",
+          "direct": "Direkt mit ps5-ha reden (ohne MQTT)"
+        },
+        "data_description": {
+          "direct": "Die Integration fragt ps5-ha selbst und legt die Entitäten der Konsole an. Den Broker in ps5-ha dann leer lassen, sonst entstehen dieselben Entitäten doppelt."
         }
       }
     },
@@ -17,6 +21,19 @@
     },
     "abort": {
       "already_configured": "Diese Konsole ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "PS5 (ps5-ha)",
+        "data": {
+          "direct": "Direkt mit ps5-ha reden (ohne MQTT)"
+        },
+        "data_description": {
+          "direct": "Die Integration fragt ps5-ha selbst und legt die Entitäten der Konsole an. Den Broker in ps5-ha dann leer lassen, sonst entstehen dieselben Entitäten doppelt."
+        }
+      }
     }
   }
 }

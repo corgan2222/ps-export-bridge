@@ -51,7 +51,7 @@ class Ps5MediaSource(MediaSource):
             raise BrowseError("unknown console")
         return entry
 
-    def _game(self, title_id: str) -> tuple[str, str | None]:
+    def _game(self, title_id: str, names: dict | None = None) -> tuple[str, str | None]:
         """A game's name and picture from its entity image.<prefix>_game_<title id>, sent by ps5-ha over MQTT."""
         # A game's entity is named after its title ID or, when ps5-ha knows it by its trophy set only, after the
         # set; its attribute title_id says which title it is either way.
@@ -59,6 +59,9 @@ class Ps5MediaSource(MediaSource):
         for state in self.hass.states.async_all("image"):
             if state.entity_id.endswith(wanted) or (title_id and state.attributes.get("title_id") == title_id):
                 return state.attributes.get("name") or title_id, state.attributes.get("entity_picture")
+        # Not sent to Home Assistant: ps5-ha's list of the account's games still knows its name.
+        if names and title_id in names:
+            return names[title_id]
         return title_id or "Other", None
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
@@ -99,7 +102,7 @@ class Ps5MediaSource(MediaSource):
         )
 
     async def _items(self, entry_id: str) -> list[dict]:
-        console = self._entry(entry_id).runtime_data
+        console = self._entry(entry_id).runtime_data.console
         try:
             return await console.items()
         except ConsoleAuthError as err:
@@ -127,9 +130,10 @@ class Ps5MediaSource(MediaSource):
             tid = i.get("title_id") or ""
             newest[tid] = max(newest.get(tid, 0), int(i.get("time", 0)))
             count[tid] = count.get(tid, 0) + 1
+        names = await self._entry(entry_id).runtime_data.console.names()
         children = []
         for tid in sorted(newest, key=lambda t: newest[t], reverse=True):
-            name, picture = self._game(tid)
+            name, picture = self._game(tid, names)
             children.append(self._folder(f"{entry_id}|{kind}|{tid}", f"{name} ({count[tid]})", KINDS[kind][1], picture))
         title, media_class = KINDS[kind]
         return BrowseMediaSource(
@@ -139,7 +143,7 @@ class Ps5MediaSource(MediaSource):
 
     async def _files(self, entry_id: str, kind: str, title_id: str) -> BrowseMediaSource:
         items = [i for i in await self._items(entry_id) if i.get("type") == kind and (i.get("title_id") or "") == title_id]
-        name, picture = self._game(title_id)
+        name, picture = self._game(title_id, await self._entry(entry_id).runtime_data.console.names())
         media_class = KINDS[kind][1]
         children = []
         for i in items:

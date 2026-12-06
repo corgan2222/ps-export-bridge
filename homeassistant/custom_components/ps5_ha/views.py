@@ -36,7 +36,7 @@ class MediaProxyView(HomeAssistantView):
         entry = self.hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.domain != DOMAIN or kind not in ("file", "thumb") or ".." in path:
             raise web.HTTPNotFound
-        console = entry.runtime_data
+        console = entry.runtime_data.console
         headers = dict(console.headers)
         if kind == "file" and (wanted := request.headers.get("Range")):
             headers["Range"] = wanted
