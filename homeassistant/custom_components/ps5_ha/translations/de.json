@@ -33,9 +33,9 @@
         },
         "data_description": {
           "direct": "Die Integration fragt ps5-ha selbst und legt die Entitäten der Konsole an. Den Broker in ps5-ha dann leer lassen, sonst entstehen dieselben Entitäten doppelt.",
-          "npsso": "Leer lassen, wenn ps5-ha oder die PlayStation-Network-Integration das Konto hat."
+          "npsso": "Leer lassen, wenn ps5-ha das Konto hat oder die PlayStation-Network-Integration läuft."
         },
-        "description": "Das PlayStation-Network-Konto kommt von ps5-ha, wenn dort der Konto-Kasten verbunden ist, sonst aus der PlayStation-Network-Integration von Home Assistant, sonst über das NPSSO unten. So bekommst du es: im Browser bei https://www.playstation.com anmelden, dann https://ca.account.sony.com/api/v1/ssocookie öffnen und die 64 Zeichen nach \"npsso\" kopieren. Es wirkt wie ein Passwort für das Konto und bleibt in den Einstellungen dieser Integration."
+        "description": "Das PlayStation-Network-Konto kommt von ps5-ha, wenn dort der Konto-Kasten verbunden ist, sonst aus der PlayStation-Network-Integration von Home Assistant, solange sie läuft (ihr NPSSO wird übernommen und an ps5-ha weitergegeben, hier ist nichts einzutragen), sonst über das NPSSO unten. So bekommst du es: im Browser bei https://www.playstation.com anmelden, dann https://ca.account.sony.com/api/v1/ssocookie öffnen und die 64 Zeichen nach \"npsso\" kopieren. Es wirkt wie ein Passwort für das Konto und bleibt in den Einstellungen dieser Integration."
       }
     },
     "error": {

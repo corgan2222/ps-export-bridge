@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.7.2";
+const PS5_VERSION = "0.8.0";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -148,10 +148,9 @@ class Ps5Card extends HTMLElement {
      platform comes from ps5-ha 0.30.0 as an attribute, else from the title ID; a game with neither is left out
      once a wish is set. */
   _onPlatform(s) {
-    const want = this._config.platforms || [];
-    if (!want.length) return true;
+    if (!(this._config.platforms || []).length) return true;
     const a = s.attributes, id = a.title_id || "";
-    return String(a.platform || (id.startsWith("PPSA") ? "PS5" : id.startsWith("CUSA") ? "PS4" : "")).split(",").some((x) => want.includes(x.trim()));
+    return String(a.platform || (id.startsWith("PPSA") ? "PS5" : id.startsWith("CUSA") ? "PS4" : "")).split(",").some((x) => listed(this._config, "platforms", x.trim()));
   }
   _after() {}
   _moreInfo(entityId) {
@@ -428,6 +427,13 @@ class Ps5GamesCard extends Ps5Card {
 
 /* The start of a console's entity IDs, from the device picked in the editor: what stands between
    "binary_sensor." and "_game_running" on that device. Without a device: `prefix`, else "ps5". */
+/* A card's list (sections, columns, games, platforms) with its <list>_mode: "only" shows the ticked ones, "except"
+   all but them. An empty list lets everything pass; `empty` says otherwise where a card needs it. */
+function listed(cfg, list, value, empty) {
+  const l = cfg[list] || [];
+  if (!l.length) return empty === undefined ? true : empty;
+  return cfg[list + "_mode"] === "except" ? !l.includes(value) : l.includes(value);
+}
 function devicePrefix(hass, cfg) {
   const ents = hass.entities || {};
   const hit = cfg.device && Object.keys(ents).find((id) => ents[id].device_id === cfg.device &&
@@ -482,7 +488,9 @@ Object.assign(TEXT.en, {
   disk: { free_space: "Internal", free_ext: "Extended storage", free_usb: "USB" },
   col: { platform: "Platform", trophies: "Trophies", grades: "Trophies by grade", last: "Latest trophy", played: "Play time", sessions: "Sessions", lastp: "Last played" },
   offopt: { keep: "Show the last values", hide: "Hide", shrink: "Shrink to one line" },
+  mode: { only: "Show only the ticked ones", except: "Show all except the ticked ones" },
   form: { device: "PS5 (ps5-ha)", off: "While the PS5 is off", columns: "Columns of the games table (none ticked: all)", account: "Account in the header from", psn_device: "Device of the PlayStation Network integration", sections: "Boxes (none ticked: all but the trophy history)", games: "Games (empty: all)", platforms: "Platforms (none ticked: all)",
+    sections_mode: "Boxes", columns_mode: "Columns", games_mode: "Games", platforms_mode: "Platforms",
     trophy_sort: "Sort trophies by", idle: "While no game runs", fps_minutes: "Frame rate curve", count: "Number", sort: "Sort by", title: "Title" },
   help: { account: "ps5-ha sends the account itself once \"Use the account\" is on at its web page.", psn_device: "Only for \"PlayStation Network integration\" above.", games: "The game entities, image.…_game_…" },
   opt: { games: "Games (play time and trophies)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation Network integration", none: "Do not show", now: "Now playing", live: "Live", temps: "Temperatures", cpu: "CPU and power rails (extended values)", storage: "Storage", playtime: "Play time", trophies: "Trophies",
@@ -499,7 +507,9 @@ Object.assign(TEXT.de, {
   disk: { free_space: "Intern", free_ext: "Erweiterter Speicher", free_usb: "USB" },
   col: { platform: "Plattform", trophies: "Trophäen", grades: "Trophäen nach Stufe", last: "Neueste Trophäe", played: "Spielzeit", sessions: "Starts", lastp: "Zuletzt gespielt" },
   offopt: { keep: "Letzte Werte zeigen", hide: "Ausblenden", shrink: "Auf eine Zeile verkleinern" },
+  mode: { only: "Nur die angehakten zeigen", except: "Alle außer den angehakten zeigen" },
   form: { device: "PS5 (ps5-ha)", off: "Wenn die PS5 aus ist", columns: "Spalten der Spiele-Tabelle (keine angehakt: alle)", account: "Konto in der Kopfzeile aus", psn_device: "Gerät der PlayStation-Network-Integration", sections: "Kästen (keiner angehakt: alle außer Trophäen-Verlauf)", games: "Spiele (leer: alle)", platforms: "Plattformen (keine angehakt: alle)",
+    sections_mode: "Kästen", columns_mode: "Spalten", games_mode: "Spiele", platforms_mode: "Plattformen",
     trophy_sort: "Trophäen sortieren nach", idle: "Ohne laufendes Spiel", fps_minutes: "FPS-Kurve", count: "Anzahl", sort: "Sortieren nach", title: "Titel" },
   help: { account: "ps5-ha sendet das Konto selbst, sobald auf seiner Webseite \"Use the account\" an ist.", psn_device: "Nur für \"PlayStation-Network-Integration\" oben.", games: "Die Spiel-Entitäten, image.…_game_…" },
   opt: { games: "Spiele (Spielzeit und Trophäen)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation-Network-Integration", none: "Nicht anzeigen", now: "Läuft gerade", live: "Live", temps: "Temperaturen", cpu: "CPU und Stromschienen (erweiterte Werte)", storage: "Speicher", playtime: "Spielzeit", trophies: "Trophäen",
@@ -509,17 +519,21 @@ Object.assign(TEXT.de, {
 
 /* The editors: Home Assistant draws them from these forms, in the language of its interface. */
 const uiText = () => { const h = document.querySelector("home-assistant"); return TEXT[lang(h && h.hass)]; };
-const F_DEVICE = { name: "device", selector: { device: { filter: [{ integration: "mqtt", manufacturer: "Sony Interactive Entertainment" }] } } };
-const F_GAMES = { name: "games", selector: { entity: { multiple: true, filter: [{ domain: "image", integration: "mqtt" }] } } };
+const F_DEVICE = { name: "device", selector: { device: { filter: [{ integration: "mqtt", manufacturer: "Sony Interactive Entertainment" }, { integration: "ps5_ha" }] } } };
+const F_GAMES_LIST = { name: "games", selector: { entity: { multiple: true, filter: [{ domain: "image", integration: "mqtt" }, { domain: "image", integration: "ps5_ha" }] } } };
 /* labels: the name of another set of labels in TEXT than "opt", where a value means something else there. */
 const pick = (name, values, more, labels) => ({ name, selector: { select: Object.assign({ mode: "dropdown",
   options: values.map((v) => ({ value: String(v), label: uiText()[labels || "opt"][v] || String(v) })) }, more) } });
-const form = (fields) => () => ({ schema: fields(), computeLabel: (s) => uiText().form[s.name] || s.name,
+const form = (fields) => () => ({ schema: fields().flat(), computeLabel: (s) => uiText().form[s.name] || s.name,
   computeHelper: (s) => uiText().help[s.name] });
 const F_IDLE = () => pick("idle", ["last", "hide"]);
 const F_FPS = () => pick("fps_minutes", [10, 30, 60, 180]);
-const F_PLATFORMS = () => pick("platforms", ["PS5", "PS4", "PS3"], { multiple: true, mode: "list" });
-const F_COLUMNS = () => pick("columns", GAME_COLUMNS, { multiple: true, mode: "list" }, "col");
+/* Every list comes with its mode, right above it: only the ticked ones, or all but them. */
+const F_MODE = (list) => pick(list + "_mode", ["only", "except"], null, "mode");
+const F_PLATFORMS = () => [F_MODE("platforms"), pick("platforms", ["PS5", "PS4", "PS3"], { multiple: true, mode: "list" })];
+const F_COLUMNS = () => [F_MODE("columns"), pick("columns", GAME_COLUMNS, { multiple: true, mode: "list" }, "col")];
+const F_GAMES = [F_MODE("games"), F_GAMES_LIST];
+const F_SECTIONS = () => [F_MODE("sections"), pick("sections", SECTIONS, { multiple: true, mode: "list" })];
 /* What a card does while the console is off; only the boxes of the whole page can shrink to a line. */
 const F_OFF = (shrink) => pick("off", shrink ? ["keep", "hide", "shrink"] : ["keep", "hide"], null, "offopt");
 Ps5NowPlayingCard.getConfigForm = form(() => [F_DEVICE, F_OFF(), F_IDLE(), F_FPS()]);
@@ -709,9 +723,8 @@ class Ps5DashboardCard extends Ps5Card {
   }
   /* "games" is the one table that took over from "playtime" and "trophies": a config naming those still shows it. */
   _has(s) {
-    const l = this._config.sections;
-    if (!l || !l.length) return s !== "history";
-    return l.includes(s) || (s === "games" && (l.includes("playtime") || l.includes("trophies")));
+    const c = this._config, here = (x) => listed(c, "sections", x, x !== "history");
+    return here(s) || (s === "games" && c.sections_mode !== "except" && (here("playtime") || here("trophies")));
   }
   set hass(hass) {
     this._hass = hass;
@@ -776,7 +789,7 @@ class Ps5DashboardCard extends Ps5Card {
       row(hero, "hero") + row(mid, "mid") + (cpu && disks ? row([disks], "low") : "") + box("games", "playtime", t.games) +
       (this._has("history") ? `<div id="history"></div>` : "") + `</div></ha-card>`;
     this._kids = [];
-    const base = { device: c.device, prefix: c.prefix, platforms: c.platforms };
+    const base = { device: c.device, prefix: c.prefix, platforms: c.platforms, platforms_mode: c.platforms_mode };
     if (this._has("now")) this._kid("ps5-now-playing-card", Object.assign({ idle: c.idle, fps_minutes: c.fps_minutes }, base), "now");
     if (this._has("history")) this._kid("ps5-trophy-history-card", Object.assign({ count: 10 }, base), "history");
     this._built = true; this._L = L; this._sig = null; this._html = {};
@@ -818,8 +831,7 @@ class Ps5DashboardCard extends Ps5Card {
     return out;
   }
   _games() {
-    const only = this._config.games || [];
-    return this._gameIds().filter((id) => !only.length || only.includes(id)).map((id) => this._st(id)).filter((s) => s && s.attributes.name && this._onPlatform(s));
+    return this._gameIds().filter((id) => listed(this._config, "games", id)).map((id) => this._st(id)).filter((s) => s && s.attributes.name && this._onPlatform(s));
   }
   _spark(key, color) {
     const h = (this._h || {})["sensor." + this._e(key)] || [];
@@ -932,7 +944,7 @@ class Ps5DashboardCard extends Ps5Card {
       const rows = all.filter((r) => onPlat(r) && (STATES[gf.state] || STATES.all)(r));
       rows.sort((x, y) => (typeof x[gs.key] === "string" ? x[gs.key].localeCompare(y[gs.key]) : (x[gs.key] || 0) - (y[gs.key] || 0)) * gs.dir);
       const sum = rows.reduce((n, r) => n + r.played, 0), top = Math.max(...rows.map((r) => r.played), 0.1), en = L === "en";
-      const cols = c.columns && c.columns.length ? c.columns : GAME_COLUMNS, has = (k) => cols.includes(k), count = 1 + GAME_COLUMNS.filter(has).length;
+      const has = (k) => listed(c, "columns", k), count = 1 + GAME_COLUMNS.filter(has).length;
       const th = (key, label, right) => `<th data-s="${key}"${right ? ' class="r"' : ""}>${label}${gs.key === key ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
       const chip = (kind, value, label, n) => `<button type="button" class="fc${gf[kind] === value ? " on" : ""}" data-f="${kind}:${esc(value)}">${label}${n == null ? "" : " " + n}</button>`;
       const open = this._open || (this._open = {});
@@ -966,12 +978,12 @@ class Ps5DashboardCard extends Ps5Card {
    web page) or from Home Assistant's PlayStation Network integration; psn_device only counts for the latter. */
 Ps5DashboardCard.getConfigForm = form(() => [F_DEVICE, F_OFF(true), pick("account", ["mqtt", "integration", "none"]),
   { name: "psn_device", selector: { device: { filter: [{ integration: "playstation_network" }] } } },
-  pick("sections", SECTIONS, { multiple: true, mode: "list" }), F_COLUMNS(), F_GAMES, F_PLATFORMS(),
+  F_SECTIONS(), F_COLUMNS(), F_GAMES, F_PLATFORMS(),
   pick("trophy_sort", ["progress", "recent", "name"]), F_IDLE(), F_FPS()]);
 
 /* One box of the page as a card of its own. */
 const part = (section, size) => class extends Ps5DashboardCard {
-  setConfig(config) { super.setConfig(Object.assign({}, config, { sections: [section], bare: true })); }
+  setConfig(config) { super.setConfig(Object.assign({}, config, { sections: [section], sections_mode: "only", bare: true })); }
   getCardSize() { return size; }
   getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
 };
