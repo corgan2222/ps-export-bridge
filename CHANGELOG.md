@@ -1,3 +1,24 @@
+## ps5-ha 0.46.1 · integration ha_ps5 0.4.1
+
+- The integration is called `ha_ps5` now (folder `custom_components/ha_ps5`, domain `ha_ps5`); an entry of the old
+  `ps5_ha` is removed and added again. Its entities keep their names (`sensor.ha_ps5_…`).
+- Home Assistant finds the console by itself: ps5-ha announces `_ha-ps5._tcp` over mDNS, and the PS5 shows up as
+  discovered once ha_ps5 is installed.
+- Pairing with a code instead of copying the token: ps5-ha's web page shows a six-digit code (five minutes, once,
+  closed after three wrong guesses), Home Assistant trades it for the token (`POST /api/pair`). The token also
+  serves as login when the web page has a password.
+- When the console cannot reach Sony, ha_ps5 relays its PlayStation Network requests (`/api/ha_ps5/relay/…`, Sony's
+  servers only, the console's token required). Signing in, reading and combining the trophies stay in ps5-ha, so
+  MQTT and ha_ps5 get the same result.
+- Download and storage events reach ha_ps5 as well (`event.ha_ps5_download`, `event.ha_ps5_storage`): ps5-ha keeps
+  the last 32 events whether or not a broker is connected (`/api/ha/events`).
+- ha_ps5 brings the dashboard cards along and loads them on every page; no resource to add by hand.
+- The web page: "Connect to Home Assistant" with a choice between MQTT and ha_ps5 (config `link`: `mqtt`,
+  `integration` or `both`; with `integration` ps5-ha leaves the broker alone and keeps its settings), the setup
+  steps with the HACS and "Add integration" buttons and the pairing code, "What Home Assistant gets" with the
+  measurements in three columns, and the trophy box saying which side asks Sony. The box with the token is gone.
+- Power actions are on by default.
+
 ## ps5-ha 0.45.2 · integration 0.3.2 · cards 0.8.0
 
 - Cards: every list in a card's editor (boxes, columns, games, platforms) has a mode, "show only the ticked ones" or

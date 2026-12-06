@@ -103,10 +103,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry) -> bool:
         hass.http.register_view(RelayView(hass))
         await _serve_cards(hass)
         hass.data[f"{DOMAIN}_view"] = True
-    # Tell ps5-ha where the relay is, now and every ten minutes: ps5-ha forgets it when it starts again.
+    # Tell ps5-ha where the relay is, now and every two minutes: ps5-ha forgets it when it starts again, and its web
+    # page shows Home Assistant as connected while it knows the relay.
     await _offer_relay(hass, entry)
     entry.async_on_unload(async_track_time_interval(hass, lambda _: hass.async_create_task(_offer_relay(hass, entry)),
-                                                    timedelta(minutes=10)))
+                                                    timedelta(minutes=2)))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True
@@ -137,7 +138,7 @@ async def _offer_relay(hass: HomeAssistant, entry: Ps5ConfigEntry) -> None:
             if answer.status != 200:
                 _LOGGER.debug("ps5-ha at %s did not take the relay: %s", host, answer.status)
     except (aiohttp.ClientError, TimeoutError):
-        pass  # the console is off; the next try comes in ten minutes
+        pass  # the console is off; the next try comes in two minutes
 
 
 async def _serve_cards(hass: HomeAssistant) -> None:
