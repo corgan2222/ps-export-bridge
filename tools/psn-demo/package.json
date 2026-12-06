@@ -1,0 +1,12 @@
+{
+  "name": "psn-demo",
+  "private": true,
+  "type": "module",
+  "description": "Test page: what the PlayStation Network knows next to what the console knows",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "psn-api": "^2.11.2"
+  }
+}
