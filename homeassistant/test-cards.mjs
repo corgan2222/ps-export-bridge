@@ -26,4 +26,13 @@ assert.equal(ago(before(-3600), en, "en"), "");
 assert.match(ago(before(368 * 86400), en, "en"), /\d/);
 assert.ok(!ago(before(368 * 86400), en, "en").includes("ago"));
 assert.equal(ago(undefined, en, "en"), "");
+// Dates in the order chosen in the Home Assistant profile, in the server's time zone when that is set.
+const day = "2026-12-06T23:30:00Z", hass = (date_format, time_zone) => ({ locale: { language: "en", date_format, time_zone }, config: { time_zone: "Europe/Berlin" } });
+ctx.setLocale(hass("DMY", "server"));
+assert.equal(ctx.fmtDate(day), "7/12/2026");
+ctx.setLocale(hass("YMD", "server"));
+assert.equal(ctx.fmtDate(day), "2026/12/7");
+ctx.setLocale(hass("language", "server"));
+assert.equal(ctx.fmtDate(day), "12/7/2026");
+assert.equal(ctx.fmtDate(""), "");
 console.log("ps5-cards: all checks passed");
