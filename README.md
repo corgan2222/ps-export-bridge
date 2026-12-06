@@ -132,7 +132,7 @@ automations; they appear under Settings, Automations, Blueprints.
 | Blueprint | Does |
 | --- | --- |
 | PS5 - notification on the TV | Shows a notification on the TV, with a camera picture if you like, when an entity changes to a state: a doorbell, a person sensor, the washing machine. |
-| PS5 - flash lights on a new trophy | Flashes lights in the trophy's colour and puts them back as they were. |
+| PS5 - light up in the trophy's colour | Turns lights the trophy's colour for a few seconds and puts each back as it was, lights that were off included. Tested with Philips Hue. |
 | PS5 - daily play time limit | Says on the TV when a game was played longer than the limit today; optionally rest mode after a grace period. |
 | PS5 - start payloads when ps5-ha comes up | Presses the chosen "Start <payload>" buttons once the console reports in. |
 
