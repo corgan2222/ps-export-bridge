@@ -326,6 +326,12 @@ void discovery_game_trophies(const trophy_game* g, bool running, Buf* b)
 		add_text(b, g->last_trophy, false);
 		buf_addf(b, "\",\"last_description\":\"");
 		add_text(b, g->last_detail, false);
+		if (g->last_trophy_en[0]) {
+			buf_addf(b, "\",\"last_trophy_en\":\"");
+			add_text(b, g->last_trophy_en, false);
+			buf_addf(b, "\",\"last_description_en\":\"");
+			add_text(b, g->last_detail_en, false);
+		}
 		buf_addf(b, "\",\"last_grade\":\"%s\"", t->last_grade >= 1 && t->last_grade <= 4 ? GRADES[t->last_grade] : "");
 		time_t seconds = (time_t)t->last_unix;
 		struct tm utc;
@@ -443,6 +449,13 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 	}
 	buf_addf(b, ",\"set\":\"%s\"", g->set);
 	if (full) {
+		/* For the web page: the English name and the newest trophy's id (its icon is /api/trophy-icon/<set>/<id>). */
+		if (g->last_trophy_en[0]) {
+			buf_addf(b, ",\"last_trophy_en\":\"");
+			add_text(b, g->last_trophy_en, false);
+			buf_addf(b, "\"");
+		}
+		if (g->s.last_id >= 0 && g->s.earned > 0) buf_addf(b, ",\"last_id\":%d", g->s.last_id);
 		static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
 		for (int k = 1; k <= 4; k++)
 			buf_addf(b, ",\"earned_%s\":%d,\"%s\":%d", GRADES[k], g->s.earned_grade[k], GRADES[k], g->s.grade[k]);

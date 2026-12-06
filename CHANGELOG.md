@@ -1,3 +1,10 @@
+## ps5-ha 0.27.0
+
+- Game icons in the "Play time" and "Trophies" tables (`/api/game-icon/<title ID or trophy set>`), an icon for the
+  "Play time" box, and the newest trophy's icon next to its name.
+- Trophy names follow the page's language: German on a German page, English otherwise.
+- The trophy table is sorted by progress at first, the play time table by time played.
+
 ## ps5-ha 0.26.1
 
 - The measurement groups are called "More values" and "Hardware controller and drivers"; all of them have run on

@@ -84,6 +84,9 @@ th[data-sort].desc::after{content:" \25BC";font-size:9px}
 .np-trophy{display:flex;gap:14px;align-items:center;margin:12px 0 6px;padding:12px;border-radius:18px;position:relative;
   background:linear-gradient(135deg,rgba(245,197,66,.14),rgba(139,92,246,.10) 60%,rgba(6,9,20,.5));border:1px solid rgba(245,197,66,.28);
   animation:npIn .6s cubic-bezier(.2,.8,.2,1)}
+.gcell,.tcell{display:flex;align-items:center;gap:10px}
+.gicon{width:40px;height:40px;border-radius:9px;object-fit:cover;flex-shrink:0;background:rgba(255,255,255,.04)}
+.ticon{width:30px;height:30px;border-radius:6px;object-fit:cover;flex-shrink:0}
 .np-trophy img{width:64px;height:64px;border-radius:14px;object-fit:cover;flex-shrink:0;box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}
 .np-trophy .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#f5c542}
 .np-trophy .nm{font-size:17px;font-weight:800;margin:2px 0}
@@ -537,6 +540,13 @@ function fillForm(force) {
 
 /* Every game with trophy progress (api/trophy-games); those marked HA changed in the last six months and go to
    Home Assistant as attributes of the game art. */
+/* A game's name with its icon (api/game-icon: the installed app's icon, else the trophy set's). */
+function gameCell(key, name, sub) {
+  return '<div class="gcell"><img class="gicon" loading="lazy" alt="" src="api/game-icon/' + encodeURIComponent(key) + '" onerror="this.style.visibility=\'hidden\'">' +
+    "<div><b>" + esc(name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(sub) + "</div></div></div>";
+}
+/* The trophy's name in the page's language: German from the German metadata, every other language English. */
+function trophyName(de, en) { return (LANG === "de" ? de : en || de) || ""; }
 function renderTrophyGames(list) {
   lastTrophyList = list;
   var games = (list.games || []).map(function (g) { g.ha = g.sent ? 1 : 0; return g; });
@@ -546,11 +556,12 @@ function renderTrophyGames(list) {
   $("tgames").innerHTML = games.map(function (g) {
     var when = g.last_earned ? new Date(g.last_earned).toLocaleDateString() : "";
     return '<tr><td><input type="checkbox" data-set="' + esc(g.set) + '" data-also="' + esc(g.title_id || "") + '"' + (g.ha ? " checked" : "") + (g.recent ? ' data-pre="1" title="Changed in the last 6 months: sent unless unticked"' : ' title="Send to Home Assistant"') + "></td>" +
-      "<td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.set) + "</div></td>" +
+      "<td>" + gameCell(g.title_id || g.set, g.name, g.set) + "</td>" +
       '<td style="min-width:150px;white-space:nowrap"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + g.progress + '%"></div></div><span class="v num">' + g.progress + " %</span></div></td>" +
       '<td class="r num" style="white-space:nowrap">' + g.earned + " / " + g.trophies + "</td>" +
       '<td class="r num" style="white-space:nowrap">' + [g.earned_platinum + "/" + g.platinum, g.earned_gold + "/" + g.gold, g.earned_silver + "/" + g.silver, g.earned_bronze + "/" + g.bronze].join(" · ") + "</td>" +
-      "<td>" + esc(g.last_trophy || "") + (when ? '<div style="color:var(--faint);font-size:12px">' + esc(when) + "</div>" : "") + "</td>" +
+      "<td>" + (g.last_id != null ? '<div class="tcell"><img class="ticon" loading="lazy" alt="" src="api/trophy-icon/' + encodeURIComponent(g.set) + "/" + g.last_id + '" onerror="this.remove()"><div>' : "<div><div>") +
+      esc(trophyName(g.last_trophy, g.last_trophy_en)) + (when ? '<div style="color:var(--faint);font-size:12px">' + esc(when) + "</div>" : "") + "</div></div></td>" +
       '<td class="r num" style="white-space:nowrap">' + (g.changed ? esc(new Date(g.changed).toLocaleDateString()) : "") + "</td></tr>";
   }).join("") || '<tr><td colspan="7" class="empty">No trophy progress on this console</td></tr>';
   Array.prototype.forEach.call(document.querySelectorAll("#tgames input[data-set]"), function (i) {
@@ -568,7 +579,7 @@ function renderPlaytime(list) {
   $("ptSub").textContent = games.length + " games · " + fmtDur(total) + " in total";
   $("ptime").innerHTML = sortBy(games, sorts.ptime).map(function (g) {
     return '<tr><td><input type="checkbox" data-tid="' + esc(g.id) + '" data-also="' + esc(g.set || "") + '"' + (g.ha ? " checked" : "") + (g.via_trophies ? ' data-pre="1" title="Sent with its trophies unless unticked"' : ' title="Send to Home Assistant"') + "></td>" +
-      "<td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.id) + "</div></td>" +
+      "<td>" + gameCell(g.id, g.name, g.id) + "</td>" +
       '<td style="min-width:180px;white-space:nowrap"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + (100 * g.seconds / max).toFixed(1) + '%"></div></div><span class="v num">' + fmtDur(g.seconds) + "</span></div></td>" +
       '<td class="r num">' + g.sessions + "</td>" +
       '<td class="r num" style="white-space:nowrap">' + (g.sessions ? fmtDur(g.avg) : "") + "</td>" +
@@ -615,8 +626,8 @@ function renderNowPlaying(r, tr) {
   if (tr && r.game_running && tr.last_trophy) {
     var col = GRADE_COLOR[tr.last_grade] || "#f5c542";
     t = '<div class="np-trophy"><img src="api/trophy-icon/' + encodeURIComponent(tr.trophy_set) + "/" + tr.last_trophy_id + '" alt="">' +
-      '<div style="min-width:0"><div class="lbl">Latest trophy · ' + esc(ago(tr.last_earned)) + '</div><div class="nm">' + esc(tr.last_trophy) + "</div>" +
-      '<div class="ds">' + esc(tr.last_description || "") + "</div></div>" +
+      '<div style="min-width:0"><div class="lbl">Latest trophy · ' + esc(ago(tr.last_earned)) + '</div><div class="nm">' + esc(trophyName(tr.last_trophy, tr.last_trophy_en)) + "</div>" +
+      '<div class="ds">' + esc(trophyName(tr.last_description, tr.last_description_en)) + "</div></div>" +
       '<span class="gr" style="background:' + col + ';box-shadow:0 0 14px ' + col + '">' + esc(tr.last_grade || "") + "</span></div>";
   }
   /* Only redrawn when the trophy changed, so the entrance animation runs once. */
@@ -699,6 +710,7 @@ var ICONS = {
   "Network": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   "Memory": '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M11 7v10M15 7v10M19 17v3M5 17v3"/>',
   "MQTT broker": '<path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="2"/><path d="M12 18v3"/>',
+  "Play time": '<path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"/>',
   "Trophies": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/>',
   "Measurements": '<path d="M4 21V14M4 10V3M12 21V12M12 8V3M20 21V16M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   "Processes": '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -722,7 +734,7 @@ function foldMqtt(s) {
 }
 
 /* Sortable columns: a click on a heading sorts by it, a second click turns the order around. */
-var sorts = { tgames: { key: "changed", dir: -1 }, procs: { key: "mem", dir: -1 }, ptime: { key: "seconds", dir: -1 } };
+var sorts = { tgames: { key: "progress", dir: -1 }, procs: { key: "mem", dir: -1 }, ptime: { key: "seconds", dir: -1 } };
 function sortBy(list, s) {
   return list.slice().sort(function (a, b) {
     var x = a[s.key], y = b[s.key];
@@ -838,6 +850,7 @@ function translateNode(n) {
 }
 function setLang(l) {
   LANG = l; localStorage.setItem("ps5ha.lang", l); applyDir();
+  renderTrophyGames(lastTrophyList); /* trophy names come in German or English */
   translateNode(document.body);
 }
 new MutationObserver(function (list) {

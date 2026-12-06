@@ -985,6 +985,15 @@ static void test_trophies(void)
 	                                                 !strstr(text, "\"changed\""));
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, true, &b);
+	snprintf(g.last_trophy_en, sizeof(g.last_trophy_en), "Hall of Fame EN");
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&g, true, &b);
+	ok("trophy games: the web page's list has the English name and the trophy id",
+	   strstr(text, "\"last_trophy_en\":\"Hall of Fame EN\"") && strstr(text, "\"last_id\":"));
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&g, false, &b);
+	ok("trophy games: Home Assistant's list stays short", !strstr(text, "last_trophy_en") && !strstr(text, "last_id"));
+	g.last_trophy_en[0] = 0;
 	trophy_earned earned[4];
 	ok("trophies: earned ones, newest first", trophies_earned(file, sizeof(file), earned, 4) == 2 && earned[0].id == 1 &&
 	                                              earned[0].when == 1800000060LL && earned[1].id == 2 && earned[1].grade == 4);
