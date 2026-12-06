@@ -175,6 +175,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
       <div class="title" id="gameName">—</div>
       <div class="sub mono" id="gameId">No game running</div>
       <div class="sub" id="playTime"></div>
+      <div class="sub" id="gameTrophies"></div>
       <div class="fps"><div class="big num" id="fpsBig">–</div><span>frames per second</span></div>
       <svg class="fpschart" id="fpsChart" viewBox="0 0 400 70" preserveAspectRatio="none"></svg>
       <div class="fpsstats" id="fpsStats"></div>
@@ -212,6 +213,11 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <div class="status-box" id="statusBox"></div>
       </form>
     </div>
+  </div>
+
+  <div class="card section fade">
+    <h2>Trophies <small id="tgSub"></small></h2>
+    <div style="max-height:480px;overflow:auto"><table><thead><tr><th>Game</th><th>Progress</th><th class="r">Earned</th><th class="r">P / G / S / B</th><th>Last trophy</th><th class="r">HA</th></tr></thead><tbody id="tgames"></tbody></table></div>
   </div>
 
   <div class="card section fade">
@@ -342,6 +348,8 @@ function renderHeader() {
   $("mqttText").textContent = "MQTT " + st;
   $("gameName").textContent = r.game || "Nothing running";
   $("gameId").textContent = r.game_id ? r.game_id : "Start a game to see it here";
+  var tr = s.trophies || {};
+  $("gameTrophies").textContent = tr.progress != null ? "trophies " + tr.progress + " % · " + tr.earned + " of " + tr.trophies + (tr.earned_platinum ? " · platinum" : "") : "";
   $("playTime").textContent = r.play_run != null ? "playing for " + fmtDur(r.play_run * 60) + " · today " + fmtDur((r.play_today || 0) * 60) : "";
   $("gameBadge").innerHTML = r.game_running ? '<span class="badge"><span class="dot" style="background:var(--green)"></span>In game</span>' : '<span class="badge idle">Idle</span>';
   $("fpsBig").textContent = r.fps != null ? Math.round(r.fps) : "–";
@@ -477,6 +485,23 @@ function fillForm(force) {
   $("extended").checked = c.detail === "extended";
 }
 
+/* Every game with trophy progress (api/trophy-games); those marked HA changed in the last six months and go to
+   Home Assistant as attributes of the game art. */
+function renderTrophyGames(list) {
+  var games = list.games || [], sent = games.filter(function (g) { return g.recent; }).length;
+  $("tgSub").textContent = games.length + " games · " + sent + " sent to Home Assistant (changed in the last 6 months)";
+  $("tgames").innerHTML = games.map(function (g) {
+    var when = g.last_earned ? new Date(g.last_earned).toLocaleDateString() : "";
+    return "<tr><td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.set) + "</div></td>" +
+      '<td style="min-width:140px"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + g.progress + '%"></div></div><span class="v num">' + g.progress + " %</span></div></td>" +
+      '<td class="r num">' + g.earned + " / " + g.trophies + "</td>" +
+      '<td class="r num">' + [g.earned_platinum + "/" + g.platinum, g.earned_gold + "/" + g.gold, g.earned_silver + "/" + g.silver, g.earned_bronze + "/" + g.bronze].join(" · ") + "</td>" +
+      "<td>" + esc(g.last_trophy || "") + (when ? '<div style="color:var(--faint);font-size:12px">' + esc(when) + "</div>" : "") + "</td>" +
+      '<td class="r">' + (g.recent ? "✓" : "") + "</td></tr>";
+  }).join("") || '<tr><td colspan="6" class="empty">No trophy progress on this console</td></tr>';
+}
+var trophyTick = 0;
+
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
 var firstState = true;
 function tick() {
@@ -487,6 +512,7 @@ function tick() {
     if (firstState) { fillForm(true); renderMeasures(true); firstState = false; }
   }).catch(function () { var p = $("mqttPill"); p.className = "pill bad"; $("mqttText").textContent = "console not reachable"; });
   fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
+  if (trophyTick++ % 20 === 0) getJSON("api/trophy-games").then(renderTrophyGames).catch(function () {});
 }
 
 ["host", "devname", "port", "user", "pass", "interval", "intervalIdle", "power", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });

@@ -155,6 +155,8 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 		buf_addf(b, "\"image_topic\":\"ps5/%s/%s\",", id, e->object);
 	else
 		buf_addf(b, "\"command_topic\":\"ps5/%s/command/%s\",", id, e->object);
+	/* The game art carries the trophy games of the last months as attributes (main.c). */
+	if (strcmp(e->object, "game_art") == 0) buf_addf(b, "\"json_attributes_topic\":\"ps5/%s/trophy_games\",", id);
 	if (e->keeps_value) {
 		buf_addf(b, "%s,", e->members);
 	} else {
@@ -296,6 +298,39 @@ void discovery_game_trophies(const char* set, const trophy_summary* t, Buf* b)
 		char when[32];
 		if (gmtime_r(&seconds, &utc) && strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &utc))
 			buf_addf(b, ",\"last_earned\":\"%s\",\"last_trophy_id\":%d", when, t->last_id);
+	}
+	buf_addf(b, "}");
+}
+
+static void add_utc(Buf* b, const char* key, long long unix)
+{
+	time_t seconds = (time_t)unix;
+	struct tm utc;
+	char when[32];
+	if (unix > 0 && gmtime_r(&seconds, &utc) && strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &utc))
+		buf_addf(b, ",\"%s\":\"%s\"", key, when);
+}
+
+void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
+{
+	buf_addf(b, "{\"name\":\"");
+	add_text(b, g->name, false);
+	buf_addf(b, "\",\"progress\":%d,\"earned\":%d,\"trophies\":%d,\"platinum\":%s", g->s.progress, g->s.earned,
+	         g->s.total, g->s.earned_grade[1] > 0 ? "true" : "false");
+	add_utc(b, "last_earned", g->s.last_unix);
+	if (g->last_trophy[0]) {
+		buf_addf(b, ",\"last_trophy\":\"");
+		add_text(b, g->last_trophy, false);
+		buf_addf(b, "\"");
+	}
+	if (full) {
+		static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
+		buf_addf(b, ",\"set\":\"");
+		add_text(b, g->set, false);
+		buf_addf(b, "\"");
+		for (int k = 1; k <= 4; k++)
+			buf_addf(b, ",\"earned_%s\":%d,\"%s\":%d", GRADES[k], g->s.earned_grade[k], GRADES[k], g->s.grade[k]);
+		add_utc(b, "changed", g->changed);
 	}
 	buf_addf(b, "}");
 }

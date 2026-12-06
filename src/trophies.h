@@ -24,8 +24,22 @@ typedef struct {
 	int last_id;          /* its id, -1 when none */
 } trophy_summary;
 
+/* A game in the list of trophy sets on the console (main.c fills it, discovery.c writes it). */
+typedef struct {
+	char set[16];          /* NPWRnnnnn_nn */
+	char name[96];         /* the game's name from the set's metadata, else the set */
+	char last_trophy[96];  /* the newest earned trophy's name, "" when none */
+	long long changed;     /* when the progress file last changed, seconds since the epoch */
+	trophy_summary s;
+} trophy_game;
+
 /* False when it is not a T2PD file or holds no trophies. */
 bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out);
+/* From a trophy set's tropmeta_<language>.json (inside its TROPHY.UCP): the game's name
+   (metadata.titleMetadata.name) and a trophy's name by id. JSON escapes are decoded, \uXXXX to UTF-8. False when
+   it is not there. */
+bool trophies_meta_title(const char* json, size_t len, char* out, size_t cap);
+bool trophies_meta_trophy(const char* json, size_t len, int id, char* out, size_t cap);
 /* The first NPWRnnnnn_nn in an npbind.dat into out. False when there is none. */
 bool trophies_set_from_npbind(const unsigned char* data, size_t len, char* out, size_t cap);
 
