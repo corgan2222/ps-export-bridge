@@ -1414,7 +1414,10 @@ function pickLang(l) {
   var base = low.split("-")[0];
   return I18N[base] ? base : "en";
 }
-var LANG = pickLang(localStorage.getItem("ps5ha.lang") || (navigator.languages && navigator.languages[0]) || navigator.language);
+/* Blocked storage (private mode, a policy) throws; the page works without it. */
+function lsGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function lsSet(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+var LANG = pickLang(lsGet("ps5ha.lang") ||(navigator.languages && navigator.languages[0]) || navigator.language);
 function tr(text) {
   var t = I18N[LANG];
   if (!t) return text;
@@ -1437,7 +1440,7 @@ function translateNode(n) {
     if (n.__en === undefined || (n.textContent !== n.__shown)) n.__en = n.textContent;
     var raw = n.__en, core = raw.trim();
     if (!core) return;
-    var out = raw.replace(core, tr(core));
+    var out = raw.replace(core, function () { return tr(core); });
     n.__shown = out;
     if (n.textContent !== out) n.textContent = out;
   } else if (n.nodeType === 1) {
@@ -1453,7 +1456,7 @@ function translateNode(n) {
   }
 }
 function setLang(l) {
-  LANG = l; localStorage.setItem("ps5ha.lang", l); applyDir();
+  LANG = l; lsSet("ps5ha.lang", l); applyDir();
   renderTrophyGames(lastTrophyList); /* trophy names come in German or English */
   translateNode(document.body);
 }
