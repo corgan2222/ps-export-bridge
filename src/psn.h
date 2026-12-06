@@ -42,7 +42,7 @@ void psn_trophies(Buf* out, const char* set);
 void psn_fill(trophy_game* games, int count);
 /* A set's trophies as the network had them at the last read, at most cap; the count, 0 while there is none yet,
    with read_at the time of that read (unix seconds, 0 for none). Asks nobody: a set asked for here is read by
-   psn_keep_fresh from then on, once an hour, for up to twelve sets. */
+   psn_keep_fresh from then on, once an hour, for up to 32 sets. */
 int psn_kept_trophies(const char* set, psn_trophy* out, int cap, long long* read_at);
 /* A thread's body: reads the account's lists soon after the start and then once an hour, while an NPSSO is kept. */
 void* psn_keep_fresh(void* unused);

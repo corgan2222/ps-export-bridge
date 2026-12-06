@@ -1,3 +1,21 @@
+## ps5-ha 0.38.0
+
+- Experimental: each game sent to Home Assistant gets a second entity, `sensor.ps5_game_<id>_trophies`. Its state
+  is the number of earned trophies; its attributes carry every trophy of the set: id, grade, name, description,
+  whether and when it was earned, and, once the account's side is read, how many players have it (`rate`) and its
+  icon (`icon_base` plus `icon`, an address Home Assistant can load). A trophy counts as earned when the console
+  or the account has it.
+- The sensors are off at every start. `POST /api/psn/trophy-lists/on` (from the page itself) switches them on
+  until ps5-ha ends, `.../off` switches them off. The network's side of up to 32 sets is read in the background,
+  one set every twenty seconds, each once an hour.
+
+## ps5-ha 0.37.0
+
+- The PlayStation Network box has one table for every game: one column for the trophies and one for the play
+  time, where the console and the account differ the one that is ahead counts. Played games without a trophy set
+  are rows of the same table. The marks for trophies that are not synced are gone.
+- A played game joins its row by name only while Sony has not said which trophy set its title has.
+
 ## ps5-ha 0.36.0
 
 - The PlayStation Network box shows every game of the console and the account: a bar for each side, which one is

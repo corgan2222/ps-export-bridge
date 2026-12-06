@@ -489,7 +489,7 @@ static void do_trophies(Buf* b, const char* set)
 }
 
 /* The sets whose trophies Home Assistant gets, kept fresh by psn_keep_fresh; under g_lists_lock. */
-#define PSN_KEPT_SETS 12
+#define PSN_KEPT_SETS 32
 #define PSN_KEPT_TROPHIES 256
 static struct {
 	char set[16];
