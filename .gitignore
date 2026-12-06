@@ -4,3 +4,4 @@
 build/
 /tools/monitoring/prometheus/targets.json
 /src/cacert_pem.h
+__pycache__/
