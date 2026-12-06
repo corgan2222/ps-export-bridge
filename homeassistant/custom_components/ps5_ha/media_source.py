@@ -156,8 +156,8 @@ class Ps5MediaSource(MediaSource):
                     domain=DOMAIN, identifier=f"{entry_id}|f|{path}", media_class=media_class,
                     media_content_type=MediaType.IMAGE if kind == "photo" else MediaType.VIDEO, title=label,
                     can_play=True, can_expand=False,
-                    # A screenshot has a small picture on the console; a video's is in a format no browser shows.
-                    thumbnail=_url(entry_id, "thumb", path) if kind == "photo" else picture,
+                    # A screenshot has a small picture on the console; a video's comes from the video itself (views.py).
+                    thumbnail=_url(entry_id, "thumb", path),
                 )
             )
         return BrowseMediaSource(

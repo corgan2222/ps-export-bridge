@@ -1,3 +1,18 @@
+## ps5-ha 0.45.1 · integration 0.2.0
+
+- The integration makes its own device "PS5" and names every entity with the prefix `ha_ps5` (`sensor.ha_ps5_temperature`
+  where MQTT has `sensor.ps5_temperature`), so the direct way runs side by side with MQTT. With "direct" on it makes
+  everything MQTT makes except the download and storage events: live values, game running, games with their trophy
+  lists, game art, newest trophy and its icon, trophy progress (the last game while none runs), trophy history,
+  trophy games, the account, the newest screenshot, buttons for rest mode, power off and start game, the game to
+  start, notifications, and the game and trophy events. Names in attributes follow the prefix.
+- A sensor `ha_ps5_captures` counts screenshots and videos, in both ways.
+- Videos in the media browser get a picture of their own, taken from a few seconds into the video by Home
+  Assistant's ffmpeg and kept in memory.
+- The integration has its own icon (`brand/`).
+- ps5-ha: `POST /api/command/<action>` carries the MQTT commands (notify, rest, power_off, select_game, start_game),
+  `/api/ha/extras` the newest trophy, the running or last game's trophies, the trophy history and the chosen game.
+
 ## ps5-ha 0.44.1 · integration 0.1.0
 
 - A Home Assistant integration, `homeassistant/custom_components/ps5_ha` (copy it to `custom_components`, restart,

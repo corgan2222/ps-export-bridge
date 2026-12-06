@@ -393,6 +393,8 @@ static bool game_trophies(const char* title_id, trophy_game* out);
 static bool trophy_game_by_set(const char* set, trophy_game* out);
 static int trophy_games_copy(trophy_game* out, int cap);
 static void ha_games_json(Buf* b);
+static void ha_extras_json(Buf* b);
+static void web_command(const char* action, const char* body, char* scratch, size_t cap, http_response* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -749,6 +751,29 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			out->header = "Cache-Control: max-age=86400\r\n";
 		} else {
 			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
+		}
+		return;
+	}
+	if (strncmp(path, "/api/command/", 13) == 0 && strcmp(method, "POST") == 0) {
+		/* The commands MQTT carries on ps5/<id>/command/<action>, for an integration that talks to ps5-ha directly:
+		   notify, rest, power_off, select_game, start_game. From the page itself or a client that says so. */
+		if (!same_site(head)) {
+			out->code = 403;
+			snprintf(scratch, cap, "{\"error\":\"only with the header X-PS5-HA: 1\"}");
+			return;
+		}
+		web_command(path + 13, body ? body : "", scratch, cap, out);
+		return;
+	}
+	if (strcmp(path, "/api/ha/extras") == 0 && strcmp(method, "GET") == 0) {
+		/* What MQTT sends besides the readings and the games, with the same payloads: the newest trophy, the
+		   running game's trophies, the trophy history, the chosen game. For the integration's direct way. */
+		Buf b;
+		buf_init(&b, scratch, cap);
+		ha_extras_json(&b);
+		if (b.truncated) {
+			out->code = 507;
+			snprintf(scratch, cap, "{\"error\":\"too large\"}");
 		}
 		return;
 	}
@@ -2285,7 +2310,19 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 }
 
 /* The newest earned trophies of the chosen games, newest first, with names and the game's: the count. */
+static int trophy_history_locked(const config* c, trophy_history_item* out, int cap);
+
+/* The MQTT loop and the web API's /api/ha/extras both ask: the reading buffers are shared. */
 static int trophy_history(const config* c, trophy_history_item* out, int cap)
+{
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+	pthread_mutex_lock(&lock);
+	const int n = trophy_history_locked(c, out, cap);
+	pthread_mutex_unlock(&lock);
+	return n;
+}
+
+static int trophy_history_locked(const config* c, trophy_history_item* out, int cap)
 {
 	static trophy_game games[TROPHY_GAMES_MAX];
 	int n = selected_trophy_games(c->trophy_games, c->games_off, games, TROPHY_GAMES_MAX);
@@ -2407,6 +2444,54 @@ static int clear_trophy_topics(mqtt* m)
 		if (publish_text(m, topic(TOPICS[i]), "", 1) != 0) return -1;
 	g_trophies_cleared = true;
 	return 0;
+}
+
+static void ha_extras_json(Buf* b)
+{
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+	static config c;
+	static readings r;
+	static notification_row t;
+	static trophy_game tg;
+	static trophy_history_item items[TROPHY_HISTORY_SLOTS];
+	pthread_mutex_lock(&lock);
+	pthread_mutex_lock(&g_lock);
+	c = g_config;
+	pthread_mutex_unlock(&g_lock);
+	sources_read(&r);
+	buf_addf(b, "{\"last_trophy\":");
+	int total = 0;
+	if (c.trophies && notifications_last_trophy(NOTIFICATIONS_PATH, &t)) {
+		static unsigned char jpeg[1];
+		trophy_icon_jpeg(&t, &total, jpeg, 0); /* only the count of the set's trophies */
+		discovery_last_trophy(&t, total, b);
+	} else {
+		buf_addf(b, "null");
+	}
+	buf_addf(b, ",\"game_trophies\":");
+	/* No game running: the last one played, with "running": false, as MQTT keeps it. */
+	char last_id[16] = "";
+	if (!r.game_running) {
+		long long newest = 0;
+		pthread_mutex_lock(&g_playtime_lock);
+		for (int i = 0; i < g_totals.count; i++)
+			if (g_totals.t[i].last > newest && is_game(g_totals.t[i].id)) {
+				newest = g_totals.t[i].last;
+				snprintf(last_id, sizeof(last_id), "%s", g_totals.t[i].id);
+			}
+		pthread_mutex_unlock(&g_playtime_lock);
+	}
+	const char* shown = r.game_running ? r.game_id : last_id;
+	if (c.trophies && shown[0] && game_trophies(shown, &tg)) discovery_game_trophies(&tg, r.game_running, b);
+	else buf_addf(b, "null");
+	buf_addf(b, ",\"history\":[");
+	const int n = c.trophies ? trophy_history(&c, items, TROPHY_HISTORY_SLOTS) : 0;
+	for (int i = 0; i < TROPHY_HISTORY_SLOTS; i++) {
+		if (i) buf_addf(b, ",");
+		discovery_history_item(i < n ? &items[i] : NULL, b);
+	}
+	buf_addf(b, "],\"selected\":\"%s\"}", g_selected);
+	pthread_mutex_unlock(&lock);
 }
 
 static int publish_game_trophies(mqtt* m, const readings* r, bool force)
@@ -2540,12 +2625,13 @@ static void power_action(const command* c, mqtt* m, const config* conf)
 	notify_rich("Home Assistant", rest ? "Rest mode" : "Turning off", access(ICON_PATH, R_OK) == 0 ? ICON_URL : NULL);
 	char will[64];
 	snprintf(will, sizeof(will), "ps5/%s/availability", g_id);
-	publish_text(m, will, "offline", 1);
+	/* Over MQTT the console says it goes; asked over the web API there is no connection to say it on. */
+	if (m) publish_text(m, will, "offline", 1);
 	sleep(2); /* the notification shows, and the message leaves */
 	int rc = rest ? power_rest() : power_off();
 	if (rc != 0) {
 		printf("ps5-ha: %s failed: 0x%08x\n", rest ? "rest mode" : "power off", (unsigned)rc);
-		publish_text(m, will, "online", 1);
+		if (m) publish_text(m, will, "online", 1);
 		notify(rest ? "ps5-ha: rest mode did not start" : "ps5-ha: the console did not turn off");
 	}
 }
@@ -2638,6 +2724,27 @@ static void run(const command* c, const session_context* s)
 	default:
 		break;
 	}
+}
+
+/* A command from the web API, as if it had come over MQTT: the same checks (discovery_command) and the same
+   actions (run), without a connection to the broker. */
+static void web_command(const char* action, const char* body, char* scratch, size_t cap, http_response* out)
+{
+	char topic[96];
+	static config conf;
+	snprintf(topic, sizeof(topic), "ps5/%s/command/%.40s", g_id, action);
+	const command c = discovery_command(g_id, topic, strlen(topic), (const unsigned char*)body, strlen(body));
+	if (c.kind == COMMAND_NONE) {
+		out->code = 400;
+		snprintf(scratch, cap, "{\"error\":\"unknown command or not valid\"}");
+		return;
+	}
+	pthread_mutex_lock(&g_lock);
+	conf = g_config;
+	pthread_mutex_unlock(&g_lock);
+	const session_context s = { NULL, &conf };
+	run(&c, &s);
+	snprintf(scratch, cap, "{\"ok\":true}");
 }
 
 static volatile int g_rediscover; /* Home Assistant came back: send discovery again */
