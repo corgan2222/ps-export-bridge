@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.4.0";
+const PS5_VERSION = "0.5.0";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -80,6 +80,33 @@ const PAD = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentCol
 const CUP = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>`;
 const CLOCK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
 const CAL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`;
+
+/* What a row of the games table shows beyond the plain attributes. A game of the console carries its grades
+   and latest trophy itself; one that only the account has carries the list of its trophies (trophy_list, from
+   ps5-ha 0.40), and both come out of that list. Play time is the longer of the console's and the account's. */
+function gameRow(a) {
+  const tl = a.trophy_list || {}, list = tl.trophies || [], base = tl.icon_base || "", grades = {};
+  /* A game from the account alone carries zeros for its grades: then the list counts. */
+  const own = GRADES.some((g) => a[g] > 0);
+  GRADES.forEach((g) => {
+    grades[g] = own ? [a["earned_" + g] || 0, a[g] || 0] : [list.filter((x) => x.grade === g && x.earned).length, list.filter((x) => x.grade === g).length];
+  });
+  const icon = (x) => (x && x.icon ? base + x.icon : "");
+  let lastTrophy = null;
+  if (a.last_trophy) {
+    const mine = list.find((x) => String(x.id) === String(a.last_id));
+    lastTrophy = { name: a.last_trophy, at: a.last_earned, grade: a.last_grade || (mine && mine.grade) || "", icon: icon(mine), own: true };
+  } else {
+    let newest = null;
+    list.forEach((x) => { if (x.earned && x.earned_at && (!newest || Date.parse(x.earned_at) > Date.parse(newest.earned_at))) newest = x; });
+    if (newest) lastTrophy = { name: newest.name, at: newest.earned_at, grade: newest.grade, icon: icon(newest), own: false };
+  }
+  const id = a.title_id || "";
+  return { grades, lastTrophy, list, base, last: lastTrophy && lastTrophy.at ? Date.parse(lastTrophy.at) || 0 : 0,
+    played: Math.max(a.played_hours || 0, a.account_played_hours || 0), sessions: a.account_sessions || a.sessions || 0,
+    lastp: Date.parse(a.last_played || a.account_last_played || 0) || 0,
+    platform: a.platform || (id.startsWith("PPSA") ? "PS5" : id.startsWith("CUSA") ? "PS4" : "") };
+}
 
 class Ps5Card extends HTMLElement {
   setConfig(config) {
@@ -433,32 +460,32 @@ function fmtDate(iso) {
 }
 
 Object.assign(TEXT.en, {
-  live: "Live", temps: "Temperatures", storage: "Storage", playtime: "Play time", free: "free", absent: "not connected",
+  live: "Live", temps: "Temperatures", storage: "Storage", playtime: "Play time", games: "Games", ofplayers: "of players", nolist: "The trophy list comes with \"Use the account\" on ps5-ha’s web page.", free: "free", absent: "not connected",
   game: "Game", playedH: "Played", sessions: "Sessions", per: "Per session", lastp: "Last played", progress: "Progress",
   earned: "Earned", lasttr: "Last trophy", changed: "Changed", up: "up", firmware: "firmware", page: "Console page",
   level: "Level", total: "in total", ngames: "games", offline: "offline", last3h: "last 3 hours", rails: "Power rails", cores: "logical cores", of: "of",
   tile: { temperature: "Temperature", power: "Power", cpu_load: "CPU load", fan: "Fan", gpu_clock: "GPU clock", gpu_power: "GPU power" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC hottest", temp_soc_avg: "SoC average" },
   disk: { free_space: "Internal", free_ext: "Extended storage", free_usb: "USB" },
-  form: { device: "PS5 (ps5-ha)", psn_device: "PlayStation Network account (optional)", sections: "Boxes (none ticked: all but the trophy history)", games: "Games (empty: all)", platforms: "Platforms (none ticked: all)",
+  form: { device: "PS5 (ps5-ha)", account: "Account in the header from", psn_device: "Device of the PlayStation Network integration", sections: "Boxes (none ticked: all but the trophy history)", games: "Games (empty: all)", platforms: "Platforms (none ticked: all)",
     trophy_sort: "Sort trophies by", idle: "While no game runs", fps_minutes: "Frame rate curve", count: "Number", sort: "Sort by", title: "Title" },
-  help: { psn_device: "Adds the avatar, trophy level and trophy totals to the header.", games: "The game entities, image.…_game_…" },
-  opt: { now: "Now playing", live: "Live", temps: "Temperatures", cpu: "CPU and power rails (extended values)", storage: "Storage", playtime: "Play time", trophies: "Trophies",
+  help: { account: "ps5-ha sends the account itself once \"Use the account\" is on at its web page.", psn_device: "Only for \"PlayStation Network integration\" above.", games: "The game entities, image.…_game_…" },
+  opt: { games: "Games (play time and trophies)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation Network integration", none: "Do not show", now: "Now playing", live: "Live", temps: "Temperatures", cpu: "CPU and power rails (extended values)", storage: "Storage", playtime: "Play time", trophies: "Trophies",
     history: "Trophy history", progress: "Progress", recent: "Most recent", name: "Name", played: "Play time",
     last: "Show the last game", hide: "Hide the box", 10: "10 minutes", 30: "30 minutes", 60: "1 hour", 180: "3 hours" },
 });
 Object.assign(TEXT.de, {
-  live: "Live", temps: "Temperaturen", storage: "Speicher", playtime: "Spielzeit", free: "frei", absent: "nicht angesteckt",
+  live: "Live", temps: "Temperaturen", storage: "Speicher", playtime: "Spielzeit", games: "Spiele", ofplayers: "der Spieler", nolist: "Die Trophäen-Liste kommt mit \"Use the account\" auf der Webseite von ps5-ha.", free: "frei", absent: "nicht angesteckt",
   game: "Spiel", playedH: "Gespielt", sessions: "Sitzungen", per: "Je Sitzung", lastp: "Zuletzt gespielt", progress: "Fortschritt",
   earned: "Erhalten", lasttr: "Letzte Trophäe", changed: "Geändert", up: "läuft seit", firmware: "Firmware", page: "Seite der Konsole",
   level: "Level", total: "insgesamt", ngames: "Spiele", offline: "aus", last3h: "letzte 3 Stunden", rails: "Stromschienen", cores: "logische Kerne", of: "von",
   tile: { temperature: "Temperatur", power: "Leistung", cpu_load: "CPU-Last", fan: "Lüfter", gpu_clock: "GPU-Takt", gpu_power: "GPU-Leistung" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC heißester", temp_soc_avg: "SoC Mittel" },
   disk: { free_space: "Intern", free_ext: "Erweiterter Speicher", free_usb: "USB" },
-  form: { device: "PS5 (ps5-ha)", psn_device: "PlayStation-Network-Konto (optional)", sections: "Kästen (keiner angehakt: alle außer Trophäen-Verlauf)", games: "Spiele (leer: alle)", platforms: "Plattformen (keine angehakt: alle)",
+  form: { device: "PS5 (ps5-ha)", account: "Konto in der Kopfzeile aus", psn_device: "Gerät der PlayStation-Network-Integration", sections: "Kästen (keiner angehakt: alle außer Trophäen-Verlauf)", games: "Spiele (leer: alle)", platforms: "Plattformen (keine angehakt: alle)",
     trophy_sort: "Trophäen sortieren nach", idle: "Ohne laufendes Spiel", fps_minutes: "FPS-Kurve", count: "Anzahl", sort: "Sortieren nach", title: "Titel" },
-  help: { psn_device: "Zeigt Avatar, Trophäen-Level und Gesamtzahlen in der Kopfzeile.", games: "Die Spiel-Entitäten, image.…_game_…" },
-  opt: { now: "Läuft gerade", live: "Live", temps: "Temperaturen", cpu: "CPU und Stromschienen (erweiterte Werte)", storage: "Speicher", playtime: "Spielzeit", trophies: "Trophäen",
+  help: { account: "ps5-ha sendet das Konto selbst, sobald auf seiner Webseite \"Use the account\" an ist.", psn_device: "Nur für \"PlayStation-Network-Integration\" oben.", games: "Die Spiel-Entitäten, image.…_game_…" },
+  opt: { games: "Spiele (Spielzeit und Trophäen)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation-Network-Integration", none: "Nicht anzeigen", now: "Läuft gerade", live: "Live", temps: "Temperaturen", cpu: "CPU und Stromschienen (erweiterte Werte)", storage: "Speicher", playtime: "Spielzeit", trophies: "Trophäen",
     history: "Trophäen-Verlauf", progress: "Fortschritt", recent: "Zuletzt", name: "Name", played: "Spielzeit",
     last: "Letztes Spiel zeigen", hide: "Kasten ausblenden", 10: "10 Minuten", 30: "30 Minuten", 60: "1 Stunde", 180: "3 Stunden" },
 });
@@ -480,7 +507,7 @@ Ps5TrophyHistoryCard.getConfigForm = form(() => [F_DEVICE, F_PLATFORMS(), { name
 Ps5GamesCard.getConfigForm = form(() => [F_DEVICE, F_PLATFORMS(), pick("sort", ["recent", "progress", "played"]),
   { name: "count", selector: { number: { min: 1, max: 50, mode: "box" } } }, { name: "title", selector: { text: {} } }]);
 
-const SECTIONS = ["now", "live", "temps", "cpu", "storage", "playtime", "trophies", "history"];
+const SECTIONS = ["now", "live", "temps", "cpu", "storage", "games", "history"];
 const svg = (p, s) => `<svg viewBox="0 0 24 24" width="${s || 16}" height="${s || 16}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const I = {
   ps5: '<path d="M7 3c-1.5 3-2 9-1.5 14.5L6 21h3l.5-4M17 3c1.500 3 2 9 1.500 14.500L18 21h-3l-.5-4"/><path d="M9.500 6h5v11h-5z"/>',
@@ -553,7 +580,16 @@ th{color:#5c6890;font-weight:600;text-align:left;font-size:11px;letter-spacing:.
 td{padding:8px;border-top:1px solid rgba(148,163,255,.12);white-space:nowrap}
 td.r,th.r{text-align:right}
 tr[data-e]{cursor:pointer}
-tr[data-e]:hover td{background:rgba(255,255,255,.025)}
+tr[data-e]:hover td,tr[data-g]:hover td{background:rgba(255,255,255,.025)}
+tr[data-g],th[data-s]{cursor:pointer}th[data-s]:hover{color:#e7ecff}
+.pf{font-size:10px;font-weight:900;letter-spacing:.04em;padding:3px 7px;border-radius:6px;font-style:italic;margin-right:4px}
+.pf.PS5{background:#fff;color:#0b1020}.pf.PS4{background:#1d4ed8;color:#fff}.pf.PS3{background:#111;color:#e5e7eb;border:1px solid #444}.pf.o{background:rgba(142,155,196,.2);color:#8e9bc4}
+.tc{display:flex;align-items:center;gap:8px;white-space:normal;max-width:260px}.tc img{width:28px;height:28px;border-radius:6px;flex-shrink:0}
+tr.tl td{white-space:normal;border-top:0;padding-top:0}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;padding:2px 0 12px}
+.tt{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;background:rgba(6,9,20,.45);border:1px solid rgba(148,163,255,.12)}
+.tt.no{opacity:.45}.tt img{width:44px;height:44px;border-radius:9px;flex-shrink:0}
+.tt .n{font-weight:700}.tt .d{color:#8e9bc4;font-size:12px}.tt .m,.tg>.m{color:#5c6890;font-size:11px;margin-top:2px}
 .gc{display:flex;align-items:center;gap:10px;white-space:normal;min-width:180px}
 .gc img{width:40px;height:40px;border-radius:9px;object-fit:cover;flex-shrink:0;background:rgba(255,255,255,.04)}
 .gc small,.tc small{display:block;color:#5c6890;font-size:12px;font-family:ui-monospace,Consolas,monospace}
@@ -627,7 +663,12 @@ class Ps5DashboardCard extends Ps5Card {
     this._built = false;
     if (this._hass) this.hass = this._hass;
   }
-  _has(s) { const l = this._config.sections; return !l || !l.length ? s !== "history" : l.includes(s); }
+  /* "games" is the one table that took over from "playtime" and "trophies": a config naming those still shows it. */
+  _has(s) {
+    const l = this._config.sections;
+    if (!l || !l.length) return s !== "history";
+    return l.includes(s) || (s === "games" && (l.includes("playtime") || l.includes("trophies")));
+  }
   set hass(hass) {
     this._hass = hass;
     if (!this._config) return;
@@ -664,8 +705,18 @@ class Ps5DashboardCard extends Ps5Card {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (e) => {
-        const el = e.target.closest && e.target.closest("[data-e]");
-        if (el) this._moreInfo(el.dataset.e);
+        const at = (sel) => e.target.closest && e.target.closest(sel);
+        const head = at("th[data-s]"), game = at("tr[data-g]"), el = at("[data-e]");
+        if (head && this._gs) {
+          /* A click on a heading of the games table sorts by it, a second one turns the order around. */
+          const key = head.dataset.s;
+          this._gs = { key, dir: this._gs.key === key ? -this._gs.dir : key === "name" || key === "platform" ? 1 : -1 };
+          this._fill();
+        } else if (game) {
+          /* A click on a game opens its trophies below it. */
+          this._open[game.dataset.g] = !this._open[game.dataset.g];
+          this._fill();
+        } else if (el) this._moreInfo(el.dataset.e);
       });
     }
     const hero = [this._has("now") ? `<div id="now"></div>` : "", box("live", "live", t.live)].filter(Boolean);
@@ -673,7 +724,7 @@ class Ps5DashboardCard extends Ps5Card {
     const mid = [box("temps", "temperature", t.temps), cpu || disks].filter(Boolean);
     const row = (cells, id) => cells.length ? `<div class="g2${cells.length < 2 ? " solo" : ""}" id="${id}">${cells.join("")}</div>` : "";
     this.shadowRoot.innerHTML = `<style>${BASE_CSS}${DASH_CSS}</style><ha-card><div class="wrap${c.bare ? " bare" : ""}">${c.bare ? "" : "<header></header>"}` +
-      row(hero, "hero") + row(mid, "mid") + (cpu && disks ? row([disks], "low") : "") + box("playtime", "playtime", t.playtime) + box("trophies", "trophies", t.trophies) +
+      row(hero, "hero") + row(mid, "mid") + (cpu && disks ? row([disks], "low") : "") + box("games", "playtime", t.games) +
       (this._has("history") ? `<div id="history"></div>` : "") + `</div></ha-card>`;
     this._kids = [];
     const base = { device: c.device, prefix: c.prefix, platforms: c.platforms };
@@ -729,7 +780,13 @@ class Ps5DashboardCard extends Ps5Card {
     if (ok(ip)) hd += `<span class="chip">IP <b>${esc(ip.state)}</b></span>`;
     if (dev.configuration_url) hd += `<a class="chip" href="${esc(dev.configuration_url)}" target="_blank" rel="noopener">${t.page} ↗</a>`;
     const p = this._psnIds(), ps = (k) => this._st(p[k]) || { state: "", attributes: {} };
-    if (p.trophy_level) {
+    const mode = c.account || (c.psn_device ? "integration" : "mqtt"), own = this._st("sensor." + this._e("psn_account"));
+    if (mode === "mqtt" && ok(own)) {
+      const o = own.attributes;
+      hd += `<span class="pill" data-e="${esc(own.entity_id)}">${o.avatar ? `<img src="${esc(o.avatar)}" alt="">` : ""}<span><span class="nm">${esc(o.online_id || "PSN")}</span> · ${t.level} ${esc(own.state)}` +
+        `<span class="lv"><i style="width:${num(o.progress) || 0}%"></i></span></span>` +
+        `<span class="num">${GRADES.map((g) => `<i class="gdot" style="background:${GRADE[g]};margin-left:8px"></i>${esc(o[g])}`).join("")}</span></span>`;
+    } else if (mode === "integration" && p.trophy_level) {
       const av = ps("avatar").attributes.entity_picture, online = ps("online_status").state;
       hd += `<span class="pill" data-e="${esc(p.trophy_level)}">${av ? `<img src="${esc(av)}" alt="">` : ""}<span><span class="nm">${esc(ok(ps("online_id")) ? ps("online_id").state : "PSN")}</span> · ${t.level} ${esc(ps("trophy_level").state)}` +
         `<span class="lv"><i style="width:${num(ps("trophy_level_progress").state) || 0}%"></i></span></span>` +
@@ -777,33 +834,36 @@ class Ps5DashboardCard extends Ps5Card {
         (rails.length ? `<h2 style="margin-top:20px">${svg(I.power)}${t.rails}<small>${fix(this._num("power"), 1)} W</small></h2>` + rails.map(([name, v, id]) =>
           `<div class="rail" data-e="${id}"><span>${esc(name)}</span><div class="tk"><i style="width:${(100 * v / top).toFixed(1)}%"></i></div><b class="num">${v.toFixed(1)} W</b></div>`).join("") : ""));
     }
-    const games = (this._has("playtime") || this._has("trophies")) ? this._games() : [];
-    const cell = (s, sub) => `<div class="gc"><img loading="lazy" src="${esc(s.attributes.entity_picture)}" alt=""><div><b>${esc(s.attributes.name)}</b><small>${esc(sub || "")}</small></div></div>`;
-    if (this._has("playtime")) {
-      const list = games.filter((s) => s.attributes.played_hours != null).sort((x, y) => y.attributes.played_hours - x.attributes.played_hours);
-      const sum = list.reduce((n, s) => n + s.attributes.played_hours, 0), max = Math.max(...list.map((s) => s.attributes.played_hours), 0.1);
-      this._set("#playtime h2 small", `${list.length} ${t.ngames} · ${dur(sum * 60)} ${t.total}`);
-      this._set("#playtime .bd", `<div class="scroll"><table><tr><th>${t.game}</th><th>${t.playedH}</th><th class="r">${t.sessions}</th><th class="r">${t.per}</th><th class="r">${t.lastp}</th></tr>` +
-        list.map((s) => { const a = s.attributes;
-          return `<tr data-e="${esc(s.entity_id)}"><td>${cell(s, a.title_id)}</td><td><div class="bar"><div class="tk"><i style="width:${(100 * a.played_hours / max).toFixed(1)}%"></i></div><b class="num">${dur(a.played_hours * 60)}</b></div></td>` +
-            `<td class="r num" data-l="${t.sessions}">${a.sessions || ""}</td><td class="r num" data-l="${t.per}">${a.sessions ? dur(a.played_hours * 60 / a.sessions) : ""}</td><td class="r num" data-l="${t.lastp}">${esc(date(a.last_played))}</td></tr>`; }).join("") + `</table></div>`);
-    }
-    if (this._has("trophies")) {
-      const sorts = { progress: (x, y) => (y.attributes.progress || 0) - (x.attributes.progress || 0),
-        recent: (x, y) => Date.parse(y.attributes.last_earned || 0) - Date.parse(x.attributes.last_earned || 0),
-        name: (x, y) => x.attributes.name.localeCompare(y.attributes.name) };
-      const list = games.filter((s) => s.attributes.trophies).sort(sorts[c.trophy_sort] || sorts.progress);
-      const en = L === "en";
-      this._set("#trophies h2 small", `${list.length} ${t.ngames}`);
-      this._set("#trophies .bd", `<div class="scroll"><table><tr><th>${t.game}</th><th>${t.progress}</th><th class="r">${t.earned}</th><th class="r">P / G / S / B</th><th>${t.lasttr}</th><th class="r">${t.changed}</th></tr>` +
-        list.map((s) => { const a = s.attributes, pic = a.last_trophy && Ps5NowPlayingCard.prototype._trophyPic.call(this, a.set, a.last_id);
-          return `<tr data-e="${esc(s.entity_id)}"><td>${cell(s, a.set)}</td><td><div class="bar"><div class="tk"><i style="width:${Math.max(0, Math.min(100, a.progress || 0))}%"></i></div><b class="num">${a.progress || 0} %</b></div></td>` +
-            `<td class="r num" data-l="${t.earned}">${a.earned || 0} / ${a.trophies}</td><td class="r num" data-l="P/G/S/B">${GRADES.map((g) => (a["earned_" + g] || 0) + "/" + (a[g] || 0)).join(" · ")}</td>` +
-            `<td><div class="tc">${pic ? `<img loading="lazy" src="${esc(pic)}" alt="">` : ""}<div>${esc((en && a.last_trophy_en) || a.last_trophy || "")}<small>${esc(date(a.last_earned))}</small></div></div></td><td class="r num" data-l="${t.changed}">${esc(date(a.changed))}</td></tr>`; }).join("") + `</table></div>`);
+    if (this._has("games")) {
+      /* One table for play time and trophies. A game the console does not have comes from the account with its
+         list of trophies only: its grades and its latest trophy are worked out from that list (gameRow). */
+      const rows = this._games().map((s) => Object.assign({ s, a: s.attributes, name: s.attributes.name, progress: s.attributes.trophies ? s.attributes.progress || 0 : -1 }, gameRow(s.attributes)));
+      const gs = this._gs || (this._gs = { key: { progress: "progress", recent: "last", name: "name" }[c.trophy_sort] || "lastp", dir: c.trophy_sort === "name" ? 1 : -1 });
+      rows.sort((x, y) => (typeof x[gs.key] === "string" ? x[gs.key].localeCompare(y[gs.key]) : (x[gs.key] || 0) - (y[gs.key] || 0)) * gs.dir);
+      const sum = rows.reduce((n, r) => n + r.played, 0), en = L === "en";
+      const th = (key, label, right) => `<th data-s="${key}"${right ? ' class="r"' : ""}>${label}${gs.key === key ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
+      const open = this._open || (this._open = {});
+      this._set("#games h2 small", `${rows.length} ${t.ngames} · ${dur(sum * 60)} ${t.total}`);
+      this._set("#games .bd", `<div class="scroll"><table><tr>${th("name", t.game)}${th("platform", "")}${th("progress", t.trophies)}<th class="r">P / G / S / B</th>${th("last", t.lasttr)}` +
+        `${th("played", t.playedH, 1)}${th("sessions", t.sessions, 1)}${th("lastp", t.lastp, 1)}</tr>` +
+        rows.map((r) => { const a = r.a, lt = r.lastTrophy, id = esc(r.s.entity_id);
+          let h = `<tr data-g="${id}"><td><div class="gc"><img loading="lazy" src="${esc(a.entity_picture)}" alt=""><div><b>${esc(a.name)}</b><small>${esc(a.title_id || a.set || "")}</small></div></div></td>` +
+            `<td>${r.platform.split(",").filter(Boolean).map((p) => `<span class="pf ${/^PS[345]$/.test(p) ? p : "o"}">${esc(p)}</span>`).join("")}</td>` +
+            `<td data-l="${t.trophies}">${a.trophies ? `<div class="bar"><div class="tk"><i style="width:${Math.max(0, Math.min(100, a.progress || 0))}%"></i></div><b class="num">${a.earned || 0} / ${a.trophies} · ${a.progress || 0}%</b></div>` : ""}</td>` +
+            `<td class="r num" data-l="P/G/S/B">${a.trophies ? GRADES.map((g) => r.grades[g][0] + "/" + r.grades[g][1]).join(" · ") : ""}</td>` +
+            `<td data-l="${t.lasttr}">${lt ? `<div class="tc">${lt.icon ? `<img loading="lazy" src="${esc(lt.icon)}" alt="">` : ""}<div>${esc((en && a.last_trophy_en && lt.own) ? a.last_trophy_en : lt.name)}<small>${esc(date(lt.at))}${lt.grade ? " · " + esc(lt.grade) : ""}</small></div></div>` : ""}</td>` +
+            `<td class="r num" data-l="${t.playedH}">${r.played ? dur(r.played * 60) : ""}</td><td class="r num" data-l="${t.sessions}">${r.sessions || ""}</td><td class="r num" data-l="${t.lastp}">${esc(date(a.last_played || a.account_last_played))}</td></tr>`;
+          if (open[r.s.entity_id]) h += `<tr class="tl"><td colspan="8"><div class="tg">` + (r.list.length ? r.list.map((x) =>
+            `<div class="tt${x.earned ? "" : " no"}">${x.icon ? `<img loading="lazy" src="${esc(r.base + x.icon)}" alt="">` : ""}<div><div class="n"><i class="gdot" style="background:${GRADE[x.grade] || "#888"}"></i>${esc(x.name || "Trophy " + x.id)}</div>` +
+            `<div class="d">${esc(x.description || "")}</div><div class="m">${[x.earned ? "✓ " + esc(date(x.earned_at)) : "", x.rate != null ? x.rate + "% " + t.ofplayers : ""].filter(Boolean).join(" · ")}</div></div></div>`).join("") :
+            `<div class="m">${t.nolist}</div>`) + `</div></td></tr>`;
+          return h; }).join("") + `</table></div>`);
     }
   }
 }
-Ps5DashboardCard.getConfigForm = form(() => [F_DEVICE,
+/* The account in the header comes from ps5-ha itself (sensor.<prefix>_psn_account, with "Use the account" on its
+   web page) or from Home Assistant's PlayStation Network integration; psn_device only counts for the latter. */
+Ps5DashboardCard.getConfigForm = form(() => [F_DEVICE, pick("account", ["mqtt", "integration", "none"]),
   { name: "psn_device", selector: { device: { filter: [{ integration: "playstation_network" }] } } },
   pick("sections", SECTIONS, { multiple: true, mode: "list" }), F_GAMES, F_PLATFORMS(),
   pick("trophy_sort", ["progress", "recent", "name"]), F_IDLE(), F_FPS()]);

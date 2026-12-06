@@ -1,3 +1,12 @@
+## ps5-ha 0.41.2 · cards 0.5.0
+
+- Cards: one table "Games" in place of "Play time" and "Trophies": platform badges, columns that sort on a
+  click, the latest trophy with its icon also for games only the account has, and a click on a game opens all
+  its trophies. A config that names `playtime` or `trophies` shows the new table.
+- Cards: the account in the header comes from ps5-ha's own sensor (`account: mqtt`, the default) or from Home
+  Assistant's PlayStation Network integration (`account: integration` with `psn_device`), or not at all.
+- A game only the account has gets a square picture with the whole icon in it, and `account_last_played`.
+
 ## ps5-ha 0.41.1
 
 - The account's games stay in Home Assistant across a restart: nothing is removed while the account's lists are

@@ -162,7 +162,7 @@ void psn_merge_game(trophy_game* game, const psn_set* sets, int set_count, const
 {
 	game->psn_progress = game->psn_earned = game->psn_trophies = game->psn_sessions = 0;
 	game->psn_played_s = 0;
-	game->icon_url[0] = game->platform[0] = 0;
+	game->icon_url[0] = game->platform[0] = game->psn_last[0] = 0;
 	for (int k = 0; k < set_count && game->set[0]; k++)
 		if (strcmp(sets[k].set, game->set) == 0) {
 			game->psn_progress = sets[k].progress;
@@ -176,6 +176,7 @@ void psn_merge_game(trophy_game* game, const psn_set* sets, int set_count, const
 	if (p >= 0) {
 		game->psn_played_s = (double)played[p].seconds;
 		game->psn_sessions = played[p].sessions;
+		snprintf(game->psn_last, sizeof(game->psn_last), "%s", played[p].last);
 	}
 }
 
@@ -246,6 +247,7 @@ int psn_merge_account_games(const char* ticked, const psn_set* sets, int set_cou
 		g->s.last_id = -1;
 		g->psn_played_s = (double)played[p].seconds;
 		g->psn_sessions = played[p].sessions;
+		snprintf(g->psn_last, sizeof(g->psn_last), "%s", played[p].last);
 	}
 	return count;
 }

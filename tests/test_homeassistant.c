@@ -1504,7 +1504,7 @@ static void test_psn_lists(void)
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&console[0], false, &b);
 	ok("psn merge: a game's attributes for Home Assistant carry the account's side",
-	   strstr(text, "\"account_played_hours\":228.9,\"account_sessions\":24,\"icon_url\":\"https://example.invalid/a.png\",\"psn_progress\":25,\"psn_earned\":15,\"psn_trophies\":46") != NULL);
+	   strstr(text, "\"account_played_hours\":228.9,\"account_sessions\":24,\"account_last_played\":\"2025-12-04T19:20:00Z\",\"icon_url\":\"https://example.invalid/a.png\",\"psn_progress\":25,\"psn_earned\":15,\"psn_trophies\":46") != NULL);
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&console[1], false, &b);
 	ok("psn merge: a game the account does not know has none of them", !strstr(text, "psn_") && !strstr(text, "account_"));

@@ -1843,7 +1843,12 @@ static size_t account_icon(const char* key, const char* url, unsigned char* out,
 	const size_t room = 3u << 20;
 	unsigned char* image = malloc(room);
 	const size_t len = image ? psn_image(url, image, room) : 0;
-	const size_t size = len ? art_jpeg_width(image, len, TROPHY_ICON_WIDTH, out, cap) : 0;
+	/* Older games have a wide banner for an icon: made square with the whole picture in it, as Home Assistant
+	   shows a game's picture in a circle. */
+	int square_len = 0;
+	unsigned char* square = len ? art_png(image, len, TROPHY_ICON_WIDTH, false, &square_len) : NULL;
+	const size_t size = square ? art_jpeg_width(square, (size_t)square_len, TROPHY_ICON_WIDTH, out, cap) : 0;
+	free(square);
 	free(image);
 	if (kept_count < GAMES_HA_MAX) {
 		/* A failure is kept too, as size 0: no second try for every game at every connection. */
