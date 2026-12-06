@@ -42,6 +42,11 @@ int http_basic_password(const char* head, char* out, size_t cap);
 /* The value of header name (case-insensitive) in a request head into out; false when it is not there. */
 int http_header(const char* head, const char* name, char* out, size_t cap);
 
+/* False for a browser's request (it has an Origin or a Sec-Fetch-* header) whose Host is a name outside the home
+   network: an IPv4 or bracketed IPv6 address, localhost, a name without a dot, or one ending in .local, .lan, .home,
+   .internal, .home.arpa, .localdomain or .fritz.box passes. Requests without those headers pass. */
+int http_local_host(const char* head);
+
 /* Sends a request to http://127.0.0.1:port/path (body may be NULL) and stores the response body in out.
    Returns the HTTP status, or a negative value when the service does not answer. */
 int http_request(int port, const char* method, const char* path, const char* body, char* out, size_t out_cap,

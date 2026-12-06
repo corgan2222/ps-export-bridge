@@ -438,6 +438,21 @@ static void test_commands(void)
 	                       !http_parse_url("http://a b/x", host, sizeof(host), &port, path, sizeof(path)) &&
 	                       !http_parse_url("http://a:99999/x", host, sizeof(host), &port, path, sizeof(path)) &&
 	                       !http_parse_url("http://a/x y", host, sizeof(host), &port, path, sizeof(path)));
+	ok("host: no browser headers, any host", http_local_host("GET / HTTP/1.1\r\nHost: evil.example.com\r\n\r\n") &&
+	                                             http_local_host("GET / HTTP/1.1\r\n\r\n"));
+	ok("host: a browser on an address or a local name",
+	   http_local_host("GET / HTTP/1.1\r\nHost: 192.168.1.23:9161\r\nSec-Fetch-Mode: cors\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: [fe80::1]:9161\r\nOrigin: http://[fe80::1]:9161\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: localhost:9161\r\nsec-fetch-site: same-origin\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5\r\nOrigin: http://ps5\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5-ha-aabbcc.local.\r\nOrigin: x\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5.fritz.box:9161\r\nOrigin: x\r\n\r\n") &&
+	       http_local_host("GET / HTTP/1.1\r\nHost: ps5.Home.Arpa\r\nOrigin: x\r\n\r\n"));
+	ok("host: a browser on a public name, or none, is refused",
+	   !http_local_host("POST /api/command/power_off HTTP/1.1\r\nHost: evil.example.com:9161\r\nOrigin: http://evil.example.com:9161\r\n\r\n") &&
+	       !http_local_host("GET / HTTP/1.1\r\nHost: x.evillocal\r\nSec-Fetch-Dest: document\r\n\r\n") &&
+	       !http_local_host("GET / HTTP/1.1\r\nOrigin: x\r\n\r\n") && !http_local_host("GET / HTTP/1.1\r\nHost: [nope]\r\nOrigin: x\r\n\r\n") &&
+	       !http_local_host("GET / HTTP/1.1\r\nHost: a b.local\r\nOrigin: x\r\n\r\n"));
 	size_t want = 1;
 	ok("content length: a plain number", http_body_length("POST / HTTP/1.0\r\nContent-Length: 12\r\n\r\n", 8192, &want) == 0 && want == 12);
 	ok("content length: none is 0", http_body_length("GET / HTTP/1.0\r\nHost: x\r\n\r\n", 8192, &want) == 0 && want == 0);

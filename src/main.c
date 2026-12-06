@@ -543,6 +543,14 @@ static size_t trophy_icon_jpeg(const notification_row* t, int* total, unsigned c
 static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
                        size_t cap, http_response* out)
 {
+	/* A browser that reached the console under a public name (DNS rebinding) is refused before anything else. */
+	if (!http_local_host(head)) {
+		out->code = 403;
+		out->type = "application/json";
+		out->data = scratch;
+		snprintf(scratch, cap, "{\"error\":\"open the page by the console's address or a local name\"}");
+		return;
+	}
 	/* With a password set, every request needs it (HTTP Basic; the browser asks, the user name is ignored). */
 	char wanted[sizeof(g_config.web_password)], given[sizeof(g_config.web_password)];
 	pthread_mutex_lock(&g_lock);
