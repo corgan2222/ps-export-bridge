@@ -73,7 +73,9 @@ static const entity ENTITIES[] = {
 	{ "binary_sensor", "exporter", "Metrics",
 	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("exporter"), false, false },
 	{ "notify", "notify", "Notification",
-	  "\"icon\":\"mdi:message-text\",\"command_template\":\"{{ {'title': title, 'message': message} | tojson }}\"", false, false },
+	  /* The message as plain text: an MQTT notify template only gets the message (value), no title. A title comes
+	     with JSON on ps5/<id>/command/notify (discovery_command). */
+	  "\"icon\":\"mdi:message-text\"", false, false },
 	{ "button", "rest", "Rest mode", "\"icon\":\"mdi:power-sleep\",\"payload_press\":\"PRESS\"", true, false },
 	{ "button", "power_off", "Power off", "\"icon\":\"mdi:power\",\"payload_press\":\"PRESS\"", true, false },
 	{ "button", "start_game", "Start game", "\"icon\":\"mdi:play\",\"payload_press\":\"PRESS\"", false, false },
