@@ -582,7 +582,8 @@ command discovery_command(const char* id, const char* topic, size_t topic_len, c
 			    (!take_text(image, c.image, sizeof(c.image)) || strncmp(c.image, "http://", 7) != 0))
 				return c;
 			const json_node* fit = json_member(&doc, &doc.nodes[0], "image_fit");
-			c.image_cover = fit != NULL && fit->type == JSON_STRING && fit->length == 5 && memcmp(fit->text, "cover", 5) == 0;
+			/* The middle square fills the icon and looked better on the TV than a border; "contain" keeps all of it. */
+			c.image_cover = !(fit != NULL && fit->type == JSON_STRING && fit->length == 7 && memcmp(fit->text, "contain", 7) == 0);
 		} else {
 			if (payload_len == 0 || payload_len >= sizeof(c.text) || !valid_text(payload, payload_len)) return c;
 			memcpy(c.text, payload, payload_len);
