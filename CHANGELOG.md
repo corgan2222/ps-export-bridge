@@ -1,3 +1,8 @@
+## ps5-ha 0.29.0
+
+- The three free space sensors carry the drive's size in GB as the attribute `total` (`size_space`, `size_ext`,
+  `size_usb` in the state message); null while the drive is not there.
+
 ## homeassistant/ 0.2.0
 
 - `custom:ps5-dashboard-card`: the whole page in one card, laid out like the web page, for a panel view. Optional

@@ -175,8 +175,13 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	                                                              : NULL;
 	if (own)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/%s\",\"json_attributes_topic\":\"ps5/%s/%s\",", id, own, id, own);
-	else if (strcmp(e->component, "sensor") == 0 || strcmp(e->component, "binary_sensor") == 0)
+	else if (strcmp(e->component, "sensor") == 0 || strcmp(e->component, "binary_sensor") == 0) {
 		buf_addf(b, "\"state_topic\":\"ps5/%s/state\",", id);
+		/* A drive's free space carries the drive's size as the attribute "total", in GB; null without the drive. */
+		if (strncmp(e->object, "free_", 5) == 0)
+			buf_addf(b, "\"json_attributes_topic\":\"ps5/%s/state\","
+			            "\"json_attributes_template\":\"{{ {'total': value_json.size_%s} | tojson }}\",", id, e->object + 5);
+	}
 	else if (strcmp(e->component, "event") == 0)
 		buf_addf(b, "\"state_topic\":\"ps5/%s/event/%s\",", id, e->object);
 	else if (image)
@@ -623,7 +628,8 @@ void discovery_state(const readings* r, Buf* b)
 	const struct {
 		const char* key;
 		const reading* bytes;
-	} drives[] = { { "free_space", &r->free_space }, { "free_ext", &r->free_ext }, { "free_usb", &r->free_usb } };
+	} drives[] = { { "free_space", &r->free_space }, { "free_ext", &r->free_ext }, { "free_usb", &r->free_usb },
+		       { "size_space", &r->size_space }, { "size_ext", &r->size_ext }, { "size_usb", &r->size_usb } };
 	for (size_t i = 0; i < sizeof(drives) / sizeof(drives[0]); i++) {
 		reading gigabytes = *drives[i].bytes;
 		gigabytes.value /= 1e9;
