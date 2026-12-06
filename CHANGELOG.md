@@ -1,3 +1,9 @@
+## ps5-ha 0.40.1
+
+- Ticks in the account's table wait for "Save and send to Home Assistant": a bar shows how many changed, saves
+  them at once and sends the ticked games right away, or discards them. Before, every single tick was saved and
+  made ps5-ha connect to the broker again.
+
 ## ps5-ha 0.40.0
 
 - One entity per game again: with the account in use, every trophy of a game rides along as the attribute
