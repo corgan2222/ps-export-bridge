@@ -1441,6 +1441,33 @@ static void test_psn_lists(void)
 	                                                 "\"earned_at\":\"2023-11-18T13:18:46Z\",\"rate\":\"80.6\"}]}"));
 	memset(played[1].set, 0, sizeof(played[1].set));
 
+	/* The sensor with a game's trophies: the console earned trophy 0, which the account does not know yet; the
+	   account has trophy 1, the console's file does not. Names come from the console's metadata when it has some. */
+	const trophy_entry mine_here[2] = { { 0, 1, true, 1700000000 }, { 1, 4, false, 0 } };
+	const char meta[] = "{\"trophies\":[{\"id\":\"0001\",\"name\":\"Erster Schritt\",\"detail\":\"Starte\"}]}";
+	snprintf(trophies[0].icon, sizeof(trophies[0].icon), "https://example.invalid/set/0.png");
+	snprintf(trophies[1].icon, sizeof(trophies[1].icon), "https://example.invalid/set/1.png");
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_sensor_state(&console[0], mine_here, 2, meta, strlen(meta), trophies, 2, &b);
+	ok("trophy sensor: every trophy, earned on either side, with the network's rarity and icon",
+	   !b.truncated && strncmp(text, "{\"earned\":2,\"total\":2,\"set\":\"NPWR11111_00\",\"icon_base\":\"https://example.invalid/set/\",\"trophies\":[", 96) == 0 &&
+	       strstr(text, "{\"id\":0,\"grade\":\"platinum\",\"earned\":true,\"name\":\"All of them\",\"description\":\"Earn every other trophy\",\"earned_at\":\"2023-11-14T22:13:20Z\",\"rate\":1.9,\"icon\":\"0.png\"}") &&
+	       strstr(text, "{\"id\":1,\"grade\":\"bronze\",\"earned\":true,\"name\":\"Erster Schritt\",\"description\":\"Starte\",\"earned_at\":\"2023-11-18T13:18:46Z\",\"rate\":80.6,\"icon\":\"1.png\"}]}"));
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_sensor_state(&console[0], mine_here, 2, NULL, 0, NULL, 0, &b);
+	ok("trophy sensor: without the network and without names, the console's side alone",
+	   strstr(text, "{\"earned\":1,\"total\":2,\"set\":\"NPWR11111_00\",\"icon_base\":\"\",\"trophies\":[{\"id\":0,\"grade\":\"platinum\",\"earned\":true,\"name\":\"\",\"description\":\"\",\"earned_at\":") &&
+	       strstr(text, "{\"id\":1,\"grade\":\"bronze\",\"earned\":false,\"name\":\"\",\"description\":\"\"}]}"));
+	static char config[2048];
+	char config_topic[192];
+	readings none;
+	memset(&none, 0, sizeof(none));
+	buf_init(&b, config, sizeof(config));
+	ok("trophy sensor: discovery", discovery_trophy_sensor(&console[0], "abc", &none, "1.0", config_topic, sizeof(config_topic), &b) &&
+	       strstr(config_topic, "/sensor/ps5_abc/game_ppsa09999_trophies/config") && strstr(config, "\"name\":\"Game Star Run trophies\"") &&
+	       strstr(config, "\"state_topic\":\"ps5/abc/game/ppsa09999/trophies\",\"value_template\":\"{{ value_json.earned }}\","
+	                      "\"json_attributes_topic\":\"ps5/abc/game/ppsa09999/trophies\""));
+
 	psn_merge_game(&console[0], sets, set_count, played, played_count);
 	psn_merge_game(&console[1], sets, set_count, played, played_count);
 	buf_init(&b, text, sizeof(text));

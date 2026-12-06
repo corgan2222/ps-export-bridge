@@ -342,6 +342,7 @@ static void* count_playtime(void* unused)
 static bool game_trophies(const char* title_id, trophy_game* out);
 static bool trophy_game_by_set(const char* set, trophy_game* out);
 static int trophy_games_copy(trophy_game* out, int cap);
+static void trophy_lists_set(bool on);
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -751,6 +752,9 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			} else {
 				psn_status(&b);
 			}
+		} else if (strncmp(what, "trophy-lists/", 13) == 0 && strcmp(method, "POST") == 0) {
+			trophy_lists_set(strcmp(what + 13, "on") == 0);
+			snprintf(scratch, cap, "{\"trophy_lists\":%s}", strcmp(what + 13, "on") == 0 ? "true" : "false");
 		} else if (strcmp(what, "signin") == 0 && strcmp(method, "POST") == 0) {
 			psn_sign_in(error, sizeof(error));
 			psn_status(&b);
@@ -1816,6 +1820,72 @@ static int remove_old_trophy_images(mqtt* m)
 
 /* ps5/<id>/trophy_games (the sensor's list) and an image entity per chosen game: discovery and icon once per
    session, the attributes when they changed. Games no longer chosen are removed (empty retained messages). */
+/* Experimental, so off at every start: switched on by /api/psn/trophy-lists/on until the payload ends. A fault
+   in it cannot come back by itself after a restart. */
+static volatile bool g_trophy_lists;
+
+/* Each sent game's trophies as a sensor (discovery_trophy_sensor): the console's list with the network's rarity
+   and icons, sent again when the game's trophy file or the network's answer changed. */
+static int publish_trophy_lists(mqtt* m, const readings* r, const trophy_game* games, int n, bool force)
+{
+	static struct {
+		char set[16];
+		long long stamp;
+	} sent[GAMES_HA_MAX];
+	static int sent_count;
+	static trophy_entry list[512];
+	static psn_trophy psn[256];
+	static char payload[96 * 1024], entity[2048];
+	if (force) sent_count = 0;
+	if (!g_trophy_lists) return 0;
+	for (int i = 0; i < n; i++) {
+		if (!games[i].set[0] || !games[i].file[0]) continue;
+		long long read_at = 0;
+		const int psn_count = psn_kept_trophies(games[i].set, psn, 256, &read_at);
+		const long long stamp = games[i].changed * 4 + read_at + 1;
+		int at = -1;
+		for (int k = 0; k < sent_count && at < 0; k++)
+			if (strcmp(sent[k].set, games[i].set) == 0) at = k;
+		if (at >= 0 && sent[at].stamp == stamp) continue;
+		unsigned char* data = malloc(1 << 20);
+		FILE* f = data ? fopen(games[i].file, "rb") : NULL;
+		const size_t len = f ? fread(data, 1, 1 << 20, f) : 0;
+		if (f) fclose(f);
+		const int count = trophies_all(data, len, list, (int)(sizeof(list) / sizeof(list[0])));
+		free(data);
+		if (count <= 0) continue;
+		size_t meta_len = 0;
+		char* meta = (char*)ucp_read(games[i].set, "tropmeta_de-DE.json", &meta_len, NULL);
+		if (!meta) meta = (char*)ucp_read(games[i].set, "tropmeta_en-US.json", &meta_len, NULL);
+		Buf b;
+		buf_init(&b, payload, sizeof(payload));
+		discovery_trophy_sensor_state(&games[i], list, count, meta, meta_len, psn, psn_count, &b);
+		free(meta);
+		if (b.truncated) continue;
+		char config_topic[192], state[96], key[16];
+		discovery_game_key(games[i].title_id, games[i].set, key, sizeof(key));
+		discovery_trophy_sensor_topics(key, g_id, config_topic, sizeof(config_topic), state, sizeof(state));
+		if (at < 0) {
+			Buf e;
+			buf_init(&e, entity, sizeof(entity));
+			if (discovery_trophy_sensor(&games[i], g_id, r, HA_VERSION, config_topic, sizeof(config_topic), &e) &&
+			    publish_text(m, config_topic, entity, 1) != 0)
+				return -1;
+			if (sent_count >= GAMES_HA_MAX) continue;
+			at = sent_count++;
+			snprintf(sent[at].set, sizeof(sent[at].set), "%s", games[i].set);
+		}
+		if (mqtt_publish(m, state, (const unsigned char*)payload, b.len, 1) != 0) return -1;
+		sent[at].stamp = stamp;
+	}
+	return 0;
+}
+
+static void trophy_lists_set(bool on)
+{
+	g_trophy_lists = on;
+}
+
 static int publish_trophy_games(mqtt* m, const readings* r, const config* c, bool force)
 {
 	static char storage[32 * 1024], last[32 * 1024];
@@ -1848,9 +1918,12 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 		bool kept = !line[0];
 		for (int i = 0; i < n && !kept; i++) kept = strcmp(line, keys[i]) == 0;
 		if (kept) continue;
+		char list_config[192], list_state[96];
+		discovery_trophy_sensor_topics(line, g_id, list_config, sizeof(list_config), list_state, sizeof(list_state));
 		discovery_game_topics(line, g_id, config_topic, sizeof(config_topic), base, sizeof(base));
 		snprintf(t, sizeof(t), "%s/icon", base);
-		if (publish_text(m, config_topic, "", 1) != 0 || publish_text(m, base, "", 1) != 0 || publish_text(m, t, "", 1) != 0) {
+		if (publish_text(m, config_topic, "", 1) != 0 || publish_text(m, base, "", 1) != 0 || publish_text(m, t, "", 1) != 0 ||
+		    publish_text(m, list_config, "", 1) != 0 || publish_text(m, list_state, "", 1) != 0) {
 			fclose(f);
 			return -1;
 		}
@@ -1897,7 +1970,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 		}
 	}
 	if (f) fclose(f);
-	return 0;
+	return c->trophies ? publish_trophy_lists(m, r, games, n, force) : 0;
 }
 
 /* The newest earned trophies of the chosen games, newest first, with names and the game's: the count. */
