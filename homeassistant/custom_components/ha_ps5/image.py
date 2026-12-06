@@ -55,7 +55,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry, add: Add
 def _art(base: str, state: dict[str, Any]) -> str | None:
     readings = state.get("readings") or {}
     game_id = readings.get("game_id")
-    return f"{base}/api/game-art/{game_id}" if readings.get("game_running") and game_id else None
+    # The shrunk JPEG MQTT sends (some 20 KB), not the console's own PNG of several megabytes.
+    return f"{base}/api/game-art-mqtt/{game_id}" if readings.get("game_running") and game_id else None
 
 
 def _last_icon(base: str):
