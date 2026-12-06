@@ -1,3 +1,9 @@
+## ps5-ha 0.26.0
+
+- Every game can be unticked on the web page, the preselected ones too (trophy games of the last six months and
+  played games sent with their trophies). Unticked preselected games are kept in `games_off`; ticking one again
+  works from either table.
+
 ## ps5-ha 0.25.1
 
 - Game entities are named "Game <game>" (Home Assistant shows "PS5 Game <game>"). Game names lose the trade mark,

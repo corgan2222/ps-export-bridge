@@ -539,13 +539,13 @@ function fillForm(force) {
    Home Assistant as attributes of the game art. */
 function renderTrophyGames(list) {
   lastTrophyList = list;
-  var games = (list.games || []).map(function (g) { g.ha = g.recent ? 2 : g.chosen ? 1 : 0; return g; });
+  var games = (list.games || []).map(function (g) { g.ha = g.sent ? 1 : 0; return g; });
   var sent = games.filter(function (g) { return g.ha; }).length;
   $("tgSub").textContent = games.length + " games · " + sent + " sent to Home Assistant (changed in the last 6 months, or ticked)";
   games = sortBy(games, sorts.tgames);
   $("tgames").innerHTML = games.map(function (g) {
     var when = g.last_earned ? new Date(g.last_earned).toLocaleDateString() : "";
-    return '<tr><td><input type="checkbox" data-set="' + esc(g.set) + '"' + (g.ha ? " checked" : "") + (g.recent ? ' disabled title="Changed in the last 6 months: always sent"' : ' title="Send to Home Assistant"') + "></td>" +
+    return '<tr><td><input type="checkbox" data-set="' + esc(g.set) + '" data-also="' + esc(g.title_id || "") + '"' + (g.ha ? " checked" : "") + (g.recent ? ' data-pre="1" title="Changed in the last 6 months: sent unless unticked"' : ' title="Send to Home Assistant"') + "></td>" +
       "<td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.set) + "</div></td>" +
       '<td style="min-width:150px;white-space:nowrap"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + g.progress + '%"></div></div><span class="v num">' + g.progress + " %</span></div></td>" +
       '<td class="r num" style="white-space:nowrap">' + g.earned + " / " + g.trophies + "</td>" +
@@ -554,10 +554,7 @@ function renderTrophyGames(list) {
       '<td class="r num" style="white-space:nowrap">' + (g.changed ? esc(new Date(g.changed).toLocaleDateString()) : "") + "</td></tr>";
   }).join("") || '<tr><td colspan="7" class="empty">No trophy progress on this console</td></tr>';
   Array.prototype.forEach.call(document.querySelectorAll("#tgames input[data-set]"), function (i) {
-    i.addEventListener("change", function () {
-      lastTrophyList.games.forEach(function (g) { if (g.set === i.getAttribute("data-set")) g.chosen = i.checked; });
-      saveChosen();
-    });
+    i.addEventListener("change", function () { setGame(i.getAttribute("data-set"), i.getAttribute("data-also"), i.hasAttribute("data-pre"), i.checked); });
   });
 }
 var trophyTick = 0;
@@ -570,7 +567,7 @@ function renderPlaytime(list) {
   var total = games.reduce(function (a, g) { return a + g.seconds; }, 0), max = games.reduce(function (a, g) { return Math.max(a, g.seconds); }, 1);
   $("ptSub").textContent = games.length + " games · " + fmtDur(total) + " in total";
   $("ptime").innerHTML = sortBy(games, sorts.ptime).map(function (g) {
-    return '<tr><td><input type="checkbox" data-tid="' + esc(g.id) + '"' + (g.ha ? " checked" : "") + (g.via_trophies ? ' disabled title="Sent with its trophies"' : ' title="Send to Home Assistant"') + "></td>" +
+    return '<tr><td><input type="checkbox" data-tid="' + esc(g.id) + '" data-also="' + esc(g.set || "") + '"' + (g.ha ? " checked" : "") + (g.via_trophies ? ' data-pre="1" title="Sent with its trophies unless unticked"' : ' title="Send to Home Assistant"') + "></td>" +
       "<td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.id) + "</div></td>" +
       '<td style="min-width:180px;white-space:nowrap"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + (100 * g.seconds / max).toFixed(1) + '%"></div></div><span class="v num">' + fmtDur(g.seconds) + "</span></div></td>" +
       '<td class="r num">' + g.sessions + "</td>" +
@@ -578,10 +575,7 @@ function renderPlaytime(list) {
       '<td class="r num" style="white-space:nowrap">' + (g.last ? esc(new Date(g.last * 1000).toLocaleDateString()) : "") + "</td></tr>";
   }).join("") || '<tr><td colspan="6" class="empty">No play time yet</td></tr>';
   Array.prototype.forEach.call(document.querySelectorAll("#ptime input[data-tid]"), function (i) {
-    i.addEventListener("change", function () {
-      lastPlaytime.games.forEach(function (g) { if (g.id === i.getAttribute("data-tid")) g.chosen = i.checked; });
-      saveChosen();
-    });
+    i.addEventListener("change", function () { setGame(i.getAttribute("data-tid"), i.getAttribute("data-also"), i.hasAttribute("data-pre"), i.checked); });
   });
 }
 
@@ -756,16 +750,22 @@ Array.prototype.forEach.call(document.querySelectorAll("th[data-sort]"), functio
 });
 markSort("tgames"); markSort("procs"); markSort("ptime");
 
-/* The games Home Assistant gets: trophy games of the last six months always, other trophy games and played
-   games when ticked here. Both tables share one list (config trophy_games), kept from the data, not the rows. */
+/* The games Home Assistant gets. Preselected: trophy games of the last six months (and a played game sent with
+   its trophies); unticking one puts it on config games_off. Others are sent when ticked (config trophy_games). */
 var lastTrophyList = { games: [] };
-function saveChosen() {
+function idList(text) { return (text || "").split(",").filter(function (x) { return x; }); }
+/* id: the row's key (a trophy set or a title ID); also: the game's other key, which may be the one unticked. */
+function setGame(id, also, preselected, on) {
+  var c = (state && state.config) || {}, chosen = idList(c.trophy_games), off = idList(c.games_off);
+  chosen = chosen.filter(function (x) { return x !== id; });
+  off = off.filter(function (x) { return x !== id && x !== also; });
+  if (on && !preselected) chosen.push(id);
+  if (!on && preselected) off.push(id);
   if (DEMO) { $("tgSub").textContent = "Demo: nothing is saved"; renderTrophyGames(lastTrophyList); renderPlaytime(lastPlaytime); return; }
-  var ids = (lastTrophyList.games || []).filter(function (g) { return g.chosen && !g.recent; }).map(function (g) { return g.set; })
-    .concat((lastPlaytime.games || []).filter(function (g) { return g.chosen; }).map(function (g) { return g.id; }));
   $("tgSub").textContent = "Saving…";
-  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ trophy_games: ids.join(",") }) })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return Promise.all([getJSON("api/trophy-games"), getJSON("api/playtime")]); })
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ trophy_games: chosen.join(","), games_off: off.join(",") }) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (j) { if (state) state.config = j; return Promise.all([getJSON("api/trophy-games"), getJSON("api/playtime")]); })
     .then(function (a) { renderTrophyGames(a[0]); renderPlaytime(a[1]); })
     .catch(function () { $("tgSub").textContent = "Could not save the selection"; });
 }
