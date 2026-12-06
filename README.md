@@ -107,22 +107,25 @@ so it is not shipped with the payload. When that fails, the notification shows w
 
 The folder `homeassistant/` holds what you need in Home Assistant itself. Nothing there runs on the console.
 
-**Cards.** `ps5-cards.js` is one file with three cards and needs no other card:
+**Cards.** `ps5-cards.js` is one file with four cards and needs no other card:
 
 | Card | Shows |
 | --- | --- |
+| `custom:ps5-dashboard-card` | The whole page in one card, laid out like ps5-ha's own web page: header, now playing, live values with curves, temperatures, storage, play time and trophies. For a view of type `panel`. `sections` picks the boxes, `games` the games, `psn_device` adds a PlayStation Network account (Home Assistant's own integration) to the header: avatar, trophy level, trophy totals. |
 | `custom:ps5-now-playing-card` | The running game with its art, play time, trophy progress, its latest trophy and the frame rate of the last 30 minutes. While no game runs or the console sleeps: the game played last. |
 | `custom:ps5-trophy-history-card` | The latest trophies with their icons and games, also while the console sleeps. `count`: 1 to 10. |
 | `custom:ps5-games-card` | Every game entity with icon, trophy progress and play time. `sort`: `recent`, `progress` or `played`; `count`: how many. |
 
-Each card takes `prefix` (default `ps5`), the start of the entity IDs, and `title` where it has a heading. The cards
-show English or German, as Home Assistant's language is set.
+Each card has a visual editor. `device` picks the console from the ps5-ha devices; without it `prefix` (default
+`ps5`), the start of the entity IDs, applies. The cards show English or German, as Home Assistant's language is set.
+The curves come from Home Assistant's recorder. The dashboard card shows what Home Assistant has entities for: single
+CPU cores, power rails and the 16 SoC sensors are not in it, and storage shows free space only.
 
 To install, copy `ps5-cards.js` to `/config/www/`, then add it under Settings, Dashboards, Resources as
-`/local/ps5-cards.js?v=0.1.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
+`/local/ps5-cards.js?v=0.2.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
 keeps the old one.
 
-**Dashboard.** `dashboard.json` is a dashboard with two views: the three cards plus the console's values, and the
+**Dashboard.** `dashboard.json` is a dashboard with two views: the dashboard card, and the
 same data with built-in cards only (picture, tile and markdown cards), for those who want no extra file. Create a
 dashboard, open its raw configuration editor and paste the file. The editor reads JSON as YAML.
 
