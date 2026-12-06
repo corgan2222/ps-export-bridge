@@ -1,3 +1,8 @@
+## ps5-ha 0.27.1
+
+- The measurement choice moved into the MQTT broker box, below the connection settings: settings in one box, data in
+  the others. It folds with the box.
+
 ## ps5-ha 0.27.0
 
 - Game icons in the "Play time" and "Trophies" tables (`/api/game-icon/<title ID or trophy set>`), an icon for the
