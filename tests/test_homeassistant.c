@@ -20,6 +20,7 @@
 #include "../src/power.h"
 #include "../src/nanodns.h"
 #include "../src/captures.h"
+#include "../src/mediasrv.h"
 #include "../src/psn_merge.h"
 #include "../src/psn_proto.h"
 #include "../src/trophies.h"
@@ -1364,6 +1365,71 @@ static void test_psn(void)
 	                                   psn_number("{\"a\": 7}", "a", -1) == 7 && psn_number("{}", "a", -1) == -1 && psn_number(NULL, "a", -1) == -1);
 }
 
+static void test_media(void)
+{
+	ok("media: paths below photo and video with a picture or video ending",
+	   media_path_ok("photo/NPXS40087/PPSA38500/1f5/20261206_044343_00969866.jpg") && media_path_ok("video/NPXS40087/PPSA08330/387/a.webm") &&
+	       media_path_ok("video/x/b.MP4"));
+	ok("media: nothing outside, nothing else", !media_path_ok("photo/../config.json") && !media_path_ok("/photo/a.jpg") &&
+	                                               !media_path_ok("thumbnails/photo/a.jpg") && !media_path_ok("photo/a.meta") &&
+	                                               !media_path_ok("photo//a.jpg") && !media_path_ok("photo/a b.jpg") && !media_path_ok("photo/") &&
+	                                               !media_path_ok("photo/a.jpg/") && !media_path_ok(NULL) && !media_path_ok("photo/x.jpg%00.txt"));
+	ok("media: the type by the ending", strcmp(media_type("a/b.webm"), "video/webm") == 0 && strcmp(media_type("a/b.JPG"), "image/jpeg") == 0 &&
+	                                        strcmp(media_type("a.b/c"), "") == 0);
+	long long from, to;
+	bool partial;
+	ok("media: no Range, the whole file", media_range(NULL, 1000, &from, &to, &partial) && from == 0 && to == 999 && !partial &&
+	                                          media_range("", 1000, &from, &to, &partial) && !partial);
+	ok("media: a range from to", media_range("bytes=100-199", 1000, &from, &to, &partial) && from == 100 && to == 199 && partial);
+	ok("media: a range to the end, and one past it", media_range("bytes=900-", 1000, &from, &to, &partial) && from == 900 && to == 999 &&
+	                                                     media_range("bytes=900-5000", 1000, &from, &to, &partial) && to == 999);
+	ok("media: the last bytes", media_range("bytes=-300", 1000, &from, &to, &partial) && from == 700 && to == 999 &&
+	                                media_range("bytes=-5000", 1000, &from, &to, &partial) && from == 0);
+	ok("media: ranges that cannot be served", !media_range("bytes=1000-", 1000, &from, &to, &partial) && !media_range("bytes=5-2", 1000, &from, &to, &partial) &&
+	                                              !media_range("bytes=0-1,5-6", 1000, &from, &to, &partial) && !media_range("items=0-1", 1000, &from, &to, &partial) &&
+	                                              !media_range("bytes=-0", 1000, &from, &to, &partial) && !media_range("bytes=x-", 1000, &from, &to, &partial));
+
+	/* A captures folder like the console's: two screenshots, a video, the files beside them. */
+	char root[128], dir[256], file[300];
+	snprintf(root, sizeof(root), "build/config/media-%d", (int)getpid());
+	const char* dirs[] = { "", "/photo", "/photo/NPXS40087", "/photo/NPXS40087/PPSA38500", "/photo/NPXS40087/PPSA38500/1f5", "/video",
+		               "/video/NPXS40087", "/video/NPXS40087/CUSA00341", "/video/NPXS40087/CUSA00341/0a1" };
+	for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+		snprintf(dir, sizeof(dir), "%s%s", root, dirs[i]);
+		mkdir(dir, 0755);
+	}
+	const struct {
+		const char* rel;
+		long long when;
+	} files[] = { { "photo/NPXS40087/PPSA38500/1f5/old.jpg", 1000 }, { "photo/NPXS40087/PPSA38500/1f5/old.meta", 1000 },
+		      { "photo/NPXS40087/PPSA38500/1f5/new.jpg", 3000 }, { "video/NPXS40087/CUSA00341/0a1/clip.webm", 2000 } };
+	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+		snprintf(file, sizeof(file), "%s/%s", root, files[i].rel);
+		FILE* f = fopen(file, "w");
+		if (f) fputs("data", f), fclose(f);
+		struct utimbuf times = { (time_t)files[i].when, (time_t)files[i].when };
+		utime(file, &times);
+	}
+	static char text[4096];
+	Buf b;
+	buf_init(&b, text, sizeof(text));
+	const int n = media_list(root, 10, &b);
+	ok("media: the list, newest first, with type and game, without the files beside them",
+	   n == 3 && strstr(text, "{\"items\":[{\"type\":\"photo\",\"title_id\":\"PPSA38500\",\"path\":\"photo/NPXS40087/PPSA38500/1f5/new.jpg\",\"size\":4,\"time\":3000},"
+	                          "{\"type\":\"video\",\"title_id\":\"CUSA00341\",\"path\":\"video/NPXS40087/CUSA00341/0a1/clip.webm\"") &&
+	       !strstr(text, ".meta") && strstr(text, "\"total\":3}"));
+	buf_init(&b, text, sizeof(text));
+	ok("media: at most as many as asked", media_list(root, 1, &b) == 1 && strstr(text, "\"total\":3}"));
+	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+		snprintf(file, sizeof(file), "%s/%s", root, files[i].rel);
+		remove(file);
+	}
+	for (size_t i = sizeof(dirs) / sizeof(dirs[0]); i-- > 0;) {
+		snprintf(dir, sizeof(dir), "%s%s", root, dirs[i]);
+		rmdir(dir);
+	}
+}
+
 static void test_captures(void)
 {
 	/* A folder of its own per run: several runs may test at once. */
@@ -1585,6 +1651,7 @@ int main(void)
 	test_psn();
 	test_psn_lists();
 	test_captures();
+	test_media();
 	test_mqtt();
 	test_sources();
 	test_discovery();

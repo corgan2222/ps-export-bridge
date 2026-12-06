@@ -35,11 +35,13 @@
 #include "json.h"
 #include "playtime.h"
 #include "captures.h"
+#include "mediasrv.h"
 #include "psn.h"
 #include "power.h"
 #include "procs.h"
 #include "trophies.h"
 #include <dirent.h>
+#include <fcntl.h>
 #include "sources.h"
 #include "collect.h"
 #include "measure.h"
@@ -146,6 +148,40 @@ static config g_config;
 #define SCREENSHOTS_ROOT "/user/av_contents/photo"
 #define SCREENSHOT_WIDTH 1280
 #define SCREENSHOT_MAX (24LL << 20) /* a larger file is left alone: decoding it takes several times its size */
+
+#define MEDIA_TOKEN_PATH CONFIG_DIRECTORY "/media.json"
+static char g_media_token[40];
+
+/* The token the media server asks for: made once from the console's random source, kept in media.json (0600). */
+static void media_token_load(void)
+{
+	FILE* f = fopen(MEDIA_TOKEN_PATH, "r");
+	char text[128] = "";
+	if (f) {
+		const size_t n = fread(text, 1, sizeof(text) - 1, f);
+		text[n] = 0;
+		fclose(f);
+		const char* at = strstr(text, "\"token\":\"");
+		if (at && sscanf(at + 9, "%32[0-9a-f]", g_media_token) == 1 && strlen(g_media_token) == 32) return;
+	}
+	unsigned char random[16];
+	const int fd = open("/dev/urandom", O_RDONLY);
+	const bool fine = fd >= 0 && read(fd, random, sizeof(random)) == (ssize_t)sizeof(random);
+	if (fd >= 0) close(fd);
+	if (!fine) {
+		g_media_token[0] = 0; /* without a token the server refuses every request */
+		return;
+	}
+	for (int i = 0; i < 16; i++) snprintf(g_media_token + 2 * i, 3, "%02x", random[i]);
+	mkdir(CONFIG_DIRECTORY, 0755);
+	const int out = open(MEDIA_TOKEN_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (out >= 0) {
+		char line[80];
+		const int n = snprintf(line, sizeof(line), "{\"token\":\"%s\"}\n", g_media_token);
+		if (write(out, line, (size_t)n) != n) unlink(MEDIA_TOKEN_PATH);
+		close(out);
+	}
+}
 
 static volatile int g_send_total, g_send_sent; /* games on their way to Home Assistant: of total, sent are through */
 static volatile int g_reconfigured; /* the config changed: connect again */
@@ -713,6 +749,16 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		} else {
 			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
 		}
+		return;
+	}
+	if (strcmp(path, "/api/media") == 0 && strcmp(method, "GET") == 0) {
+		/* For the web page: where Home Assistant finds the captures, and the token it needs. */
+		if (!same_site(head)) {
+			out->code = 403;
+			snprintf(scratch, cap, "{\"error\":\"only from the page itself\"}");
+			return;
+		}
+		snprintf(scratch, cap, "{\"port\":%d,\"token\":\"%s\"}", MEDIA_PORT, g_media_token);
 		return;
 	}
 	if (strncmp(path, "/api/captures", 13) == 0 && (path[13] == 0 || path[13] == '/') && strcmp(method, "GET") == 0) {
@@ -2668,6 +2714,8 @@ int main(void)
 	pthread_create(&counter, NULL, count_playtime, NULL);
 	pthread_t psn;
 	pthread_create(&psn, NULL, psn_keep_fresh, NULL);
+	media_token_load();
+	mediasrv_start(CAPTURES_ROOT, g_media_token);
 	pthread_detach(counter);
 	int backoff = 1;
 	while (!g_quit) {
