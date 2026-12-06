@@ -565,7 +565,7 @@ static void do_overview(Buf* b)
 			buf_addf(b, "\"");
 		}
 	}
-	g.error[0] = 0; /* the profile is an extra: without it the account still reads */
+	if (g_signed_in) g.error[0] = 0; /* the profile is an extra: without it the account still reads */
 	buf_addf(b, ",\"error\":\"%s\"}", g.error);
 	if (!b->truncated && b->len < sizeof(g_account)) {
 		pthread_mutex_lock(&g_lists_lock);
@@ -937,7 +937,9 @@ static void read_social(void)
 	g_social.new_messages = unread;
 	g_social.at = (long long)time(NULL);
 	pthread_mutex_unlock(&g_lists_lock);
-	g.error[0] = 0; /* presence is an extra: a refusal here does not mark the account as broken */
+	/* Presence is an extra: a refusal here does not mark the account as broken. A failed sign-in does, and its
+	   reason stays. */
+	if (g_signed_in) g.error[0] = 0;
 }
 
 /* The presence fields for the account's JSON, starting with a comma; nothing before the first read. Under
