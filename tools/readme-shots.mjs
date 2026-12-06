@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 // A third argument "narrow" takes the stacked layout (below 1100 px): the header with Now playing, and Live, after a
 // minute of history in the curves.
 const [base, outDir, mode] = process.argv.slice(2);
-const NARROW = mode === "narrow";
+// "games" takes the Now playing box of every installed game (api/games), without the demo badge, to choose from.
+const NARROW = mode === "narrow" || mode === "games";
 mkdirSync(outDir, { recursive: true });
 const PORT = 29231;
 const profile = join(tmpdir(), "ps5ha-shots-" + process.pid);
@@ -56,7 +57,21 @@ try {
     console.log("saved", name, Math.round(rect.w), "x", Math.round(rect.h));
   }
 
-  for (const game of ["gta6", "yotei"]) {
+  if (mode === "games") {
+    const games = (await (await fetch(`${base}/api/games`)).json()).games;
+    await send("Page.navigate", { url: `${base}/?demo=gta6` });
+    await sleep(1500);
+    await evaluate(`localStorage.setItem("ps5ha.lang", "en"); true`);
+    for (const g of games) {
+      await send("Page.navigate", { url: `${base}/?demo=${g.id}` });
+      await sleep(9000);
+      await evaluate(`document.head.insertAdjacentHTML("beforeend", "<style>.demo-tag{display:none!important}</style>"); true`);
+      await sleep(800);
+      const file = g.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+      await shot(`now-playing-${file}`, `document.querySelector(".card.game")`);
+    }
+  }
+  for (const game of mode === "games" ? [] : ["gta6", "yotei"]) {
     await send("Page.navigate", { url: `${base}/?demo=${game}` });
     await sleep(1500);
     await evaluate(`localStorage.setItem("ps5ha.lang", "en"); location.reload(); true`);

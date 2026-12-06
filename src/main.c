@@ -341,6 +341,8 @@ static void trophy_games_json(bool full, bool stale, const char* chosen, const c
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
 static void trophy_set_of_title(const char* title_id, char* set, size_t cap);
+static bool is_game(const char* id);
+static void prom_label(Buf* b, const char* text);
 
 static void web_state(char* out, size_t cap)
 {
@@ -590,6 +592,27 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			out->data = (const char*)jpeg;
 			out->length = size;
 		}
+		return;
+	}
+	if (strcmp(path, "/api/games") == 0 && strcmp(method, "GET") == 0) {
+		/* The installed games (ShadowMountPlus' list without homebrew), for the demo's game choice. */
+		static game_entry games[GAMES_MAX];
+		int n = sources_read_games(games, GAMES_MAX);
+		Buf b;
+		buf_init(&b, scratch, cap);
+		buf_addf(&b, "{\"games\":[");
+		int shown = 0;
+		for (int i = 0; i < n; i++) {
+			if (!is_game(games[i].title_id)) continue;
+			char name[sizeof(games[i].name)];
+			discovery_clean_title(games[i].name, name, sizeof(name));
+			buf_addf(&b, "%s{\"id\":\"", shown++ ? "," : "");
+			prom_label(&b, games[i].title_id);
+			buf_addf(&b, "\",\"name\":\"");
+			prom_label(&b, name);
+			buf_addf(&b, "\"}");
+		}
+		buf_addf(&b, "]}");
 		return;
 	}
 	if (strcmp(path, "/api/playtime") == 0 && strcmp(method, "GET") == 0) {
@@ -1117,6 +1140,11 @@ static bool read_game_trophies(const char* title_id, trophy_game* out)
 	static unsigned char buffer[1 << 20];
 	snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/trophy2/npbind.dat", title_id);
 	FILE* f = fopen(path, "rb");
+	if (!f) {
+		/* A PS4 title keeps it in its own folder. */
+		snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/npbind.dat", title_id);
+		f = fopen(path, "rb");
+	}
 	if (!f) return false;
 	size_t n = fread(buffer, 1, 64 * 1024, f);
 	fclose(f);
@@ -1210,6 +1238,11 @@ static void map_title_ids(trophy_game* games, int count)
 		char path[160], set[16];
 		snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/trophy2/npbind.dat", e->d_name);
 		FILE* f = fopen(path, "rb");
+		if (!f) {
+			/* A PS4 title keeps it in its own folder. */
+			snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/npbind.dat", e->d_name);
+			f = fopen(path, "rb");
+		}
 		if (!f) continue;
 		size_t n = fread(buffer, 1, sizeof(buffer), f);
 		fclose(f);
