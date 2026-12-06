@@ -1,3 +1,12 @@
+## cards 0.7.2
+
+- The filter for the trophies still to earn is an icon, a dashed trophy, with its meaning as the tooltip.
+
+## cards 0.7.1
+
+- The games table has one more filter at the end of its row, "Only trophies still to earn": a game opened then
+  lists only the trophies that are missing, and says so when none is.
+
 ## cards 0.7.0
 
 - Every card has "While the PS5 is off" in its editor (`off`). `keep`, the default, shows the last values and
