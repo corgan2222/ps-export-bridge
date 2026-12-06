@@ -987,7 +987,7 @@ static void test_trophies(void)
 	g.changed = 1800000000LL;
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, false, &b);
-	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"entity\":\"image.ps5_game_npwr46385_00\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
+	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"platform\":\"PS5\",\"entity\":\"image.ps5_game_npwr46385_00\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
 	                                                 strstr(text, "\"last_trophy\":\"Hall of Fame\"") &&
 	                                                 strstr(text, "\"set\":\"NPWR46385_00\"") && !strstr(text, "played_hours") &&
 	                                                 !strstr(text, "\"changed\""));
@@ -1028,6 +1028,10 @@ static void test_trophies(void)
 		       strstr(json, "\"id\":1,") && strstr(json, "\"earned\":true,\"earned_at\":\"2027-01-15T08:01:00Z\"") &&
 		       strstr(json, "\"name\":\"First \\\"one\\\"\",\"description\":\"Do it\"") && !strstr(json, "name_en") &&
 		       json[strlen(json) - 2] == ']');
+		listed.title_id[0] = 0;
+		buf_init(&lb, json, sizeof(json));
+		discovery_trophy_list(&listed, all, n, NULL, 0, NULL, 0, &lb);
+		ok("platform: a set without a title ID is a PS5 set", strstr(json, "{\"set\":\"NPWR00001_00\",\"platform\":\"PS5\",") != NULL);
 		ok("platform: by the title ID's prefix", strcmp(discovery_platform("PPSA38500"), "PS5") == 0 &&
 		                                             strcmp(discovery_platform("CUSA00001"), "PS4") == 0 && discovery_platform("")[0] == 0);
 	}

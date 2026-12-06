@@ -431,6 +431,14 @@ const char* discovery_platform(const char* title_id)
 	return strncmp(title_id, "PPSA", 4) == 0 ? "PS5" : strncmp(title_id, "CUSA", 4) == 0 ? "PS4" : "";
 }
 
+/* A game's platform: by its title ID; without one, a game with a trophy set is a PS5 game, because the console
+   keeps PS5 sets in the trophy data read here (20 of 20 sets the network also knew were PS5 sets, 2026-12-06). */
+static const char* game_platform(const trophy_game* g)
+{
+	const char* by_title = discovery_platform(g->title_id);
+	return by_title[0] ? by_title : g->set[0] ? "PS5" : "";
+}
+
 void discovery_trophy_list(const trophy_game* g, const trophy_entry* list, int count, const char* meta, size_t meta_len,
                            const char* meta_en, size_t meta_en_len, Buf* b)
 {
@@ -443,7 +451,7 @@ void discovery_trophy_list(const trophy_game* g, const trophy_entry* list, int c
 	} texts[] = { { meta, meta_len, "name", "description" }, { meta_en, meta_en_len, "name_en", "description_en" } };
 	buf_addf(b, "{\"set\":\"%s\"", g->set);
 	if (g->title_id[0]) buf_addf(b, ",\"title_id\":\"%s\"", g->title_id);
-	buf_addf(b, ",\"platform\":\"%s\",\"trophies\":[", discovery_platform(g->title_id));
+	buf_addf(b, ",\"platform\":\"%s\",\"trophies\":[", game_platform(g));
 	for (int i = 0; i < count; i++) {
 		buf_addf(b, "%s{\"id\":%d,\"grade\":\"%s\",\"earned\":%s", i ? "," : "", list[i].id,
 		         list[i].grade >= 1 && list[i].grade <= 4 ? GRADE[list[i].grade] : "", list[i].earned ? "true" : "false");
@@ -472,7 +480,7 @@ void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 	add_text(b, name, false);
 	buf_addf(b, "\"");
 	if (g->title_id[0]) buf_addf(b, ",\"title_id\":\"%s\"", g->title_id);
-	if (discovery_platform(g->title_id)[0]) buf_addf(b, ",\"platform\":\"%s\"", discovery_platform(g->title_id));
+	if (game_platform(g)[0]) buf_addf(b, ",\"platform\":\"%s\"", game_platform(g));
 	buf_addf(b, ",\"entity\":\"image.ps5_game_%s\"", key);
 	if (g->sessions > 0 || g->played_s > 0) {
 		buf_addf(b, ",\"played_hours\":%.1f,\"sessions\":%d", g->played_s / 3600, g->sessions);
