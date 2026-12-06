@@ -1,3 +1,12 @@
+## integration ha_ps5 0.6.0
+
+- Pairing for waking in ha_ps5's options: type the PIN from the PS5's Link Device screen, ha_ps5 registers as a
+  Remote Play device and keeps the wake credential. The registration is a small port of pyremoteplay's
+  (GPL-3.0, as ps5-ha) to `cryptography`, checked byte for byte against it (`tests/test_remoteplay.py`).
+- The NPSSO field is pre-filled from Home Assistant's PlayStation Network integration when it runs.
+- The media player tells rest mode from off (`power_state`: `on`, `rest_mode`, `off`); it asks the console's DDP
+  while ps5-ha does not answer.
+
 ## ps5-ha 0.47.0 · integration ha_ps5 0.5.1
 
 - The account's presence, every five minutes while signed in: online or not, on which platform, the game Sony
