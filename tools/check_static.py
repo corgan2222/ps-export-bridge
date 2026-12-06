@@ -4,7 +4,7 @@ Seen twice on a CFI-1216A with firmware 12.20, 2026-12-06: a build with 23.0 MB 
 memory took the whole console down seconds after it started; builds with 19.5 to 19.7 MB run. Large buffers
 belong on the heap (malloc when needed), not in static arrays.
 
-    python tools/check_static.py ps5-ha.elf [limit in MB]
+    python tools/check_static.py ps5-export-bridge.elf [limit in MB]
 """
 
 import struct

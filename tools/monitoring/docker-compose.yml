@@ -1,8 +1,8 @@
-# Prometheus and Grafana for ps5-ha's /metrics, on this computer.
+# Prometheus and Grafana for PS Export Bridge's /metrics, on this computer.
 #   1. cp prometheus/targets.example.json prometheus/targets.json and put the console's address in it.
 #   2. export GRAFANA_ADMIN_PASSWORD=<a password of your own>, then docker compose up -d
 #   3. Grafana: http://localhost:3000 (admin; the password is GRAFANA_ADMIN_PASSWORD, "admin" when unset), dashboard "PS5".
-name: ps5-ha-monitoring
+name: ps-export-bridge-monitoring
 
 services:
   prometheus:

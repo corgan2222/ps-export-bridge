@@ -1,6 +1,6 @@
 apiVersion: 1
 providers:
-  - name: ps5-ha
+  - name: ps-export-bridge
     folder: ""
     type: file
     options:
