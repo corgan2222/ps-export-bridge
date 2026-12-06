@@ -1,0 +1,1391 @@
+# HELP ps5_info Console model, kernel firmware version and the version the system reports.
+# TYPE ps5_info gauge
+ps5_info{model="CFI-1216A 01Y",firmware="12.20",system_version="13.090.001"} 1
+# HELP ps5_temperature_celsius Temperature reported by the console.
+# TYPE ps5_temperature_celsius gauge
+ps5_temperature_celsius{sensor="cpu"} 87
+ps5_temperature_celsius{sensor="soc0"} 66
+ps5_temperature_celsius{sensor="soc1"} 77
+ps5_temperature_celsius{sensor="soc2"} 82
+ps5_temperature_celsius{sensor="soc3"} 80
+ps5_temperature_celsius{sensor="soc4"} 78
+ps5_temperature_celsius{sensor="soc5"} 77
+ps5_temperature_celsius{sensor="soc6"} 82
+ps5_temperature_celsius{sensor="soc7"} 84
+ps5_temperature_celsius{sensor="soc8"} 81
+ps5_temperature_celsius{sensor="soc9"} 75
+ps5_temperature_celsius{sensor="soc10"} 77
+ps5_temperature_celsius{sensor="soc11"} 74
+ps5_temperature_celsius{sensor="soc12"} 76
+ps5_temperature_celsius{sensor="soc13"} 74
+ps5_temperature_celsius{sensor="soc14"} 74
+ps5_temperature_celsius{sensor="soc15"} 73
+# HELP ps5_cpu_frequency_hertz CPU frequency.
+# TYPE ps5_cpu_frequency_hertz gauge
+ps5_cpu_frequency_hertz 3200000000
+# HELP ps5_boot_time_seconds Unix time of the last boot.
+# TYPE ps5_boot_time_seconds gauge
+ps5_boot_time_seconds 1796586283
+# HELP ps5_uptime_seconds Seconds since boot.
+# TYPE ps5_uptime_seconds gauge
+ps5_uptime_seconds 9607
+# HELP ps5_direct_memory_bytes Size of the direct memory pool (games, GPU).
+# TYPE ps5_direct_memory_bytes gauge
+ps5_direct_memory_bytes 13042188288
+# HELP ps5_swap_size_bytes Swap size.
+# TYPE ps5_swap_size_bytes gauge
+ps5_swap_size_bytes 11055136768
+# HELP ps5_swap_free_bytes Free swap.
+# TYPE ps5_swap_free_bytes gauge
+ps5_swap_free_bytes 10977132544
+# HELP ps5_memory_wired_bytes Wired memory per VM (0 is the system).
+# TYPE ps5_memory_wired_bytes gauge
+ps5_memory_wired_bytes{vm="0"} 761020416
+ps5_memory_wired_bytes{vm="10"} 0
+# HELP ps5_page_tables Page tables as ShellCore counts them, per user (cpu, gpu) and state (total, free).
+# TYPE ps5_page_tables gauge
+ps5_page_tables{user="cpu",state="total"} 8192
+ps5_page_tables{user="cpu",state="free"} 2955
+ps5_page_tables{user="gpu",state="total"} 8192
+ps5_page_tables{user="gpu",state="free"} 8004
+# HELP ps5_filesystem_size_bytes Filesystem size.
+# TYPE ps5_filesystem_size_bytes gauge
+ps5_filesystem_size_bytes{mountpoint="/",fstype="exfatfs"} 7315456
+ps5_filesystem_size_bytes{mountpoint="/system",fstype="exfatfs"} 670826496
+ps5_filesystem_size_bytes{mountpoint="/system_ex",fstype="exfatfs"} 1610219520
+ps5_filesystem_size_bytes{mountpoint="/system_data",fstype="ufs"} 8572829696
+ps5_filesystem_size_bytes{mountpoint="/user",fstype="bfs"} 673865203712
+ps5_filesystem_size_bytes{mountpoint="/update",fstype="exfatfs"} 4294377472
+ps5_filesystem_size_bytes{mountpoint="/preinst",fstype="exfatfs"} 154927104
+ps5_filesystem_size_bytes{mountpoint="/system_data/eap/rodata",fstype="ufs"} 16019456
+ps5_filesystem_size_bytes{mountpoint="/mnt/ext1",fstype="bfs"} 1000184545280
+ps5_filesystem_size_bytes{mountpoint="/mnt/rnps",fstype="ufs"} 1071710208
+ps5_filesystem_size_bytes{mountpoint="/mnt/usb0",fstype="exfatfs"} 500088438784
+ps5_filesystem_size_bytes{mountpoint="/mnt/sandbox/pfsmnt/PPSA38500-app0-nest",fstype="ppr_pfs"} 211780763648
+ps5_filesystem_size_bytes{mountpoint="/mnt/sandbox/pfsmnt/PPSA38500-app0",fstype="ppr_pfs"} 580589191168
+ps5_filesystem_size_bytes{mountpoint="/mnt/sandbox/PPSA38500_000/app0",fstype="nsfs"} 580589191168
+ps5_filesystem_size_bytes{mountpoint="/mnt/sandbox/download/PPSA38500",fstype="ufs"} 583598080
+ps5_filesystem_size_bytes{mountpoint="/app_temp0",fstype="ufs"} 1028784128
+ps5_filesystem_size_bytes{mountpoint="/mnt/pfs/savedata_18e81573_PPSA38500_SAVEDATASettingsProfileSettings",fstype="transaction_pfs"} 3145728
+# HELP ps5_filesystem_avail_bytes Filesystem space available to unprivileged users.
+# TYPE ps5_filesystem_avail_bytes gauge
+ps5_filesystem_avail_bytes{mountpoint="/",fstype="exfatfs"} 778240
+ps5_filesystem_avail_bytes{mountpoint="/system",fstype="exfatfs"} 175308800
+ps5_filesystem_avail_bytes{mountpoint="/system_ex",fstype="exfatfs"} 260505600
+ps5_filesystem_avail_bytes{mountpoint="/system_data",fstype="ufs"} 6899564544
+ps5_filesystem_avail_bytes{mountpoint="/user",fstype="bfs"} 297676242944
+ps5_filesystem_avail_bytes{mountpoint="/update",fstype="exfatfs"} 4294115328
+ps5_filesystem_avail_bytes{mountpoint="/preinst",fstype="exfatfs"} 8454144
+ps5_filesystem_avail_bytes{mountpoint="/system_data/eap/rodata",fstype="ufs"} 14475264
+ps5_filesystem_avail_bytes{mountpoint="/mnt/ext1",fstype="bfs"} 365551812608
+ps5_filesystem_avail_bytes{mountpoint="/mnt/rnps",fstype="ufs"} 877920256
+ps5_filesystem_avail_bytes{mountpoint="/mnt/usb0",fstype="exfatfs"} 73849372672
+ps5_filesystem_avail_bytes{mountpoint="/mnt/sandbox/pfsmnt/PPSA38500-app0-nest",fstype="ppr_pfs"} 0
+ps5_filesystem_avail_bytes{mountpoint="/mnt/sandbox/pfsmnt/PPSA38500-app0",fstype="ppr_pfs"} 0
+ps5_filesystem_avail_bytes{mountpoint="/mnt/sandbox/PPSA38500_000/app0",fstype="nsfs"} 0
+ps5_filesystem_avail_bytes{mountpoint="/mnt/sandbox/download/PPSA38500",fstype="ufs"} 536608768
+ps5_filesystem_avail_bytes{mountpoint="/app_temp0",fstype="ufs"} 944242688
+ps5_filesystem_avail_bytes{mountpoint="/mnt/pfs/savedata_18e81573_PPSA38500_SAVEDATASettingsProfileSettings",fstype="transaction_pfs"} 1114112
+# HELP ps5_filesystem_free_bytes Filesystem free space including reserved blocks.
+# TYPE ps5_filesystem_free_bytes gauge
+ps5_filesystem_free_bytes{mountpoint="/",fstype="exfatfs"} 778240
+ps5_filesystem_free_bytes{mountpoint="/system",fstype="exfatfs"} 175308800
+ps5_filesystem_free_bytes{mountpoint="/system_ex",fstype="exfatfs"} 260505600
+ps5_filesystem_free_bytes{mountpoint="/system_data",fstype="ufs"} 7585333248
+ps5_filesystem_free_bytes{mountpoint="/user",fstype="bfs"} 326214287360
+ps5_filesystem_free_bytes{mountpoint="/update",fstype="exfatfs"} 4294115328
+ps5_filesystem_free_bytes{mountpoint="/preinst",fstype="exfatfs"} 8454144
+ps5_filesystem_free_bytes{mountpoint="/system_data/eap/rodata",fstype="ufs"} 15753216
+ps5_filesystem_free_bytes{mountpoint="/mnt/ext1",fstype="bfs"} 365551812608
+ps5_filesystem_free_bytes{mountpoint="/mnt/rnps",fstype="ufs"} 963641344
+ps5_filesystem_free_bytes{mountpoint="/mnt/usb0",fstype="exfatfs"} 73849372672
+ps5_filesystem_free_bytes{mountpoint="/mnt/sandbox/pfsmnt/PPSA38500-app0-nest",fstype="ppr_pfs"} 0
+ps5_filesystem_free_bytes{mountpoint="/mnt/sandbox/pfsmnt/PPSA38500-app0",fstype="ppr_pfs"} 0
+ps5_filesystem_free_bytes{mountpoint="/mnt/sandbox/PPSA38500_000/app0",fstype="nsfs"} 0
+ps5_filesystem_free_bytes{mountpoint="/mnt/sandbox/download/PPSA38500",fstype="ufs"} 583270400
+ps5_filesystem_free_bytes{mountpoint="/app_temp0",fstype="ufs"} 1026490368
+ps5_filesystem_free_bytes{mountpoint="/mnt/pfs/savedata_18e81573_PPSA38500_SAVEDATASettingsProfileSettings",fstype="transaction_pfs"} 1114112
+# HELP ps5_network_info Network interfaces with an IPv4 address.
+# TYPE ps5_network_info gauge
+ps5_network_info{device="eth0",address="192.168.1.50",mac="00:00:5e:00:53:01",mtu="1500"} 1
+# HELP ps5_process_record_bytes Size of one process record as the kernel reports it (0 when unusable).
+# TYPE ps5_process_record_bytes gauge
+ps5_process_record_bytes 1096
+# HELP ps5_processes Number of processes.
+# TYPE ps5_processes gauge
+ps5_processes 95
+# HELP ps5_process_cpu_seconds_total CPU time of all processes with this name. Drops when such a process exits, which reads as a counter reset.
+# TYPE ps5_process_cpu_seconds_total counter
+ps5_process_cpu_seconds_total{name="ps5upload.elf"} 6.348
+ps5_process_cpu_seconds_total{name="elfldr.elf"} 0.251
+ps5_process_cpu_seconds_total{name="ScePfs"} 0.000
+ps5_process_cpu_seconds_total{name="SceCdlgApp"} 1.070
+ps5_process_cpu_seconds_total{name="eboot.bin"} 12567.875
+ps5_process_cpu_seconds_total{name="auto-ps5-mvfg.elf"} 21.638
+ps5_process_cpu_seconds_total{name="SceNKNetworkProcess"} 0.530
+ps5_process_cpu_seconds_total{name="SceNKUIProcess"} 29.566
+ps5_process_cpu_seconds_total{name="ps5-hass.elf"} 75.823
+ps5_process_cpu_seconds_total{name="SceSocialScreenMgr"} 3.046
+ps5_process_cpu_seconds_total{name="SceRemotePlay"} 13.247
+ps5_process_cpu_seconds_total{name="SceShellUI"} 5734.199
+ps5_process_cpu_seconds_total{name="nanodns.elf"} 0.333
+ps5_process_cpu_seconds_total{name="shadowmountplus.elf"} 42.415
+ps5_process_cpu_seconds_total{name="kstuff.elf"} 1.717
+ps5_process_cpu_seconds_total{name="pldmgr.elf"} 160.670
+ps5_process_cpu_seconds_total{name="SceAIO"} 0.000
+ps5_process_cpu_seconds_total{name="SceVideoCore2K"} 8.876
+ps5_process_cpu_seconds_total{name="webrtc_daemon.self"} 0.053
+ps5_process_cpu_seconds_total{name="fs_cleaner.elf"} 0.005
+ps5_process_cpu_seconds_total{name="SceDiscordDaemon"} 0.356
+ps5_process_cpu_seconds_total{name="SceVrTrackerDaemon"} 10.728
+ps5_process_cpu_seconds_total{name="SceSystemLogger2"} 180.964
+ps5_process_cpu_seconds_total{name="SceJSCd"} 1265.335
+ps5_process_cpu_seconds_total{name="SceRedisServer"} 10.598
+ps5_process_cpu_seconds_total{name="SceVoiceAndAgent"} 109.955
+ps5_process_cpu_seconds_total{name="SceSpZeroConf"} 6.332
+ps5_process_cpu_seconds_total{name="ScePsNowClientDaemo"} 15.330
+ps5_process_cpu_seconds_total{name="SceMediaCoreServer"} 21.907
+ps5_process_cpu_seconds_total{name="ScePartyDaemon"} 32.367
+ps5_process_cpu_seconds_total{name="SceGameLiveStreamin"} 17.180
+ps5_process_cpu_seconds_total{name="SceUpdatePupUtil"} 1.140
+ps5_process_cpu_seconds_total{name="SceAvCapture"} 135.356
+ps5_process_cpu_seconds_total{name="SceShellCore"} 1293.487
+ps5_process_cpu_seconds_total{name="AgcCompositor.elf"} 147.768
+ps5_process_cpu_seconds_total{name="orbis_audiod.elf"} 776.357
+ps5_process_cpu_seconds_total{name="SceBtDriver"} 13.247
+ps5_process_cpu_seconds_total{name="SceSysCore.elf"} 11.898
+ps5_process_cpu_seconds_total{name="SceMd32"} 0.019
+ps5_process_cpu_seconds_total{name="SceSysAvControl.elf"} 2.225
+ps5_process_cpu_seconds_total{name="usb"} 108.993
+ps5_process_cpu_seconds_total{name="SceSwd"} 0.364
+ps5_process_cpu_seconds_total{name="SceSvmd"} 115.407
+ps5_process_cpu_seconds_total{name="SceVnlru"} 0.062
+ps5_process_cpu_seconds_total{name="SceSyncer"} 1.633
+ps5_process_cpu_seconds_total{name="SceBufdaemon2"} 0.072
+ps5_process_cpu_seconds_total{name="SceBufdaemon1"} 0.059
+ps5_process_cpu_seconds_total{name="SceBufdaemon0"} 0.061
+ps5_process_cpu_seconds_total{name="SceBufSpacedaemon2"} 0.060
+ps5_process_cpu_seconds_total{name="SceBufSpacedaemon1"} 0.524
+ps5_process_cpu_seconds_total{name="SceBufSpacedaemon0"} 5.922
+ps5_process_cpu_seconds_total{name="SceVmObjStat"} 11.354
+ps5_process_cpu_seconds_total{name="localpagedaemon"} 0.000
+ps5_process_cpu_seconds_total{name="SceSwapDev"} 0.010
+ps5_process_cpu_seconds_total{name="pagedaemon"} 1.773
+ps5_process_cpu_seconds_total{name="SceSsdHealthKeeper"} 0.030
+ps5_process_cpu_seconds_total{name="SceTrtwIntr"} 0.002
+ps5_process_cpu_seconds_total{name="SceTrtwAsync"} 0.001
+ps5_process_cpu_seconds_total{name="SceTrtwCtrl"} 0.061
+ps5_process_cpu_seconds_total{name="SceGbeMtsPhyCtrl"} 0.001
+ps5_process_cpu_seconds_total{name="SceGbeMtsCtrl"} 0.000
+ps5_process_cpu_seconds_total{name="SceIccThermal"} 0.000
+ps5_process_cpu_seconds_total{name="SceDaThrd"} 0.000
+ps5_process_cpu_seconds_total{name="SceIccnvs"} 0.000
+ps5_process_cpu_seconds_total{name="SceMd0"} 0.001
+ps5_process_cpu_seconds_total{name="rand_harvestq"} 10.552
+ps5_process_cpu_seconds_total{name="SceNetemuWorker"} 65.362
+ps5_process_cpu_seconds_total{name="SceCameraSdma"} 4.939
+ps5_process_cpu_seconds_total{name="SceCameraDriverMain"} 7.556
+ps5_process_cpu_seconds_total{name="SceUmcWorker"} 16.348
+ps5_process_cpu_seconds_total{name="SceVcnProc"} 13.411
+ps5_process_cpu_seconds_total{name="SceAvControlThread"} 0.000
+ps5_process_cpu_seconds_total{name="ScePciStatusScanner"} 0.003
+ps5_process_cpu_seconds_total{name="SceSflash"} 0.000
+ps5_process_cpu_seconds_total{name="SceIccNotification"} 0.000
+ps5_process_cpu_seconds_total{name="cam"} 0.049
+ps5_process_cpu_seconds_total{name="SceHidMain"} 98.403
+ps5_process_cpu_seconds_total{name="SceHidAuth"} 0.006
+ps5_process_cpu_seconds_total{name="SceHmd2LogThread"} 0.000
+ps5_process_cpu_seconds_total{name="SceHmd2ImuThread"} 0.000
+ps5_process_cpu_seconds_total{name="SceHdmiEvent"} 0.019
+ps5_process_cpu_seconds_total{name="PslinkMgrAuth_threa"} 0.000
+ps5_process_cpu_seconds_total{name="PslinkCore_thread"} 0.000
+ps5_process_cpu_seconds_total{name="geom"} 25.761
+ps5_process_cpu_seconds_total{name="intr"} 341.335
+ps5_process_cpu_seconds_total{name="SceCpuRv"} 782.990
+ps5_process_cpu_seconds_total{name="SceIdleCpuRv"} 8633.179
+ps5_process_cpu_seconds_total{name="SceCompanion"} 0.000
+ps5_process_cpu_seconds_total{name="idle"} 119095.940
+ps5_process_cpu_seconds_total{name="mini-syscore.elf"} 858.821
+ps5_process_cpu_seconds_total{name="SceAudit"} 0.000
+ps5_process_cpu_seconds_total{name="kernel"} 368.200
+# HELP ps5_process_resident_bytes Resident memory of all processes with this name.
+# TYPE ps5_process_resident_bytes gauge
+ps5_process_resident_bytes{name="ps5upload.elf"} 20873216
+ps5_process_resident_bytes{name="elfldr.elf"} 19218432
+ps5_process_resident_bytes{name="ScePfs"} 65536
+ps5_process_resident_bytes{name="SceCdlgApp"} 315162624
+ps5_process_resident_bytes{name="eboot.bin"} 7162789888
+ps5_process_resident_bytes{name="auto-ps5-mvfg.elf"} 27246592
+ps5_process_resident_bytes{name="SceNKNetworkProcess"} 35831808
+ps5_process_resident_bytes{name="SceNKUIProcess"} 29720576
+ps5_process_resident_bytes{name="ps5-hass.elf"} 74121216
+ps5_process_resident_bytes{name="SceSocialScreenMgr"} 4096000
+ps5_process_resident_bytes{name="SceRemotePlay"} 15925248
+ps5_process_resident_bytes{name="SceShellUI"} 950419456
+ps5_process_resident_bytes{name="nanodns.elf"} 3637248
+ps5_process_resident_bytes{name="shadowmountplus.elf"} 25772032
+ps5_process_resident_bytes{name="kstuff.elf"} 6520832
+ps5_process_resident_bytes{name="pldmgr.elf"} 13746176
+ps5_process_resident_bytes{name="SceAIO"} 32768
+ps5_process_resident_bytes{name="SceVideoCore2K"} 91652096
+ps5_process_resident_bytes{name="webrtc_daemon.self"} 9322496
+ps5_process_resident_bytes{name="fs_cleaner.elf"} 1736704
+ps5_process_resident_bytes{name="SceDiscordDaemon"} 6160384
+ps5_process_resident_bytes{name="SceVrTrackerDaemon"} 3342336
+ps5_process_resident_bytes{name="SceSystemLogger2"} 10960896
+ps5_process_resident_bytes{name="SceJSCd"} 46120960
+ps5_process_resident_bytes{name="SceRedisServer"} 4980736
+ps5_process_resident_bytes{name="SceVoiceAndAgent"} 10698752
+ps5_process_resident_bytes{name="SceSpZeroConf"} 4308992
+ps5_process_resident_bytes{name="ScePsNowClientDaemo"} 5586944
+ps5_process_resident_bytes{name="SceMediaCoreServer"} 5324800
+ps5_process_resident_bytes{name="ScePartyDaemon"} 33013760
+ps5_process_resident_bytes{name="SceGameLiveStreamin"} 7569408
+ps5_process_resident_bytes{name="SceUpdatePupUtil"} 2179072
+ps5_process_resident_bytes{name="SceAvCapture"} 19283968
+ps5_process_resident_bytes{name="SceShellCore"} 84836352
+ps5_process_resident_bytes{name="AgcCompositor.elf"} 418807808
+ps5_process_resident_bytes{name="orbis_audiod.elf"} 32194560
+ps5_process_resident_bytes{name="SceBtDriver"} 16384
+ps5_process_resident_bytes{name="SceSysCore.elf"} 12730368
+ps5_process_resident_bytes{name="SceMd32"} 16384
+ps5_process_resident_bytes{name="SceSysAvControl.elf"} 102563840
+ps5_process_resident_bytes{name="usb"} 245760
+ps5_process_resident_bytes{name="SceSwd"} 16384
+ps5_process_resident_bytes{name="SceSvmd"} 16384
+ps5_process_resident_bytes{name="SceVnlru"} 16384
+ps5_process_resident_bytes{name="SceSyncer"} 16384
+ps5_process_resident_bytes{name="SceBufdaemon2"} 16384
+ps5_process_resident_bytes{name="SceBufdaemon1"} 16384
+ps5_process_resident_bytes{name="SceBufdaemon0"} 16384
+ps5_process_resident_bytes{name="SceBufSpacedaemon2"} 16384
+ps5_process_resident_bytes{name="SceBufSpacedaemon1"} 16384
+ps5_process_resident_bytes{name="SceBufSpacedaemon0"} 16384
+ps5_process_resident_bytes{name="SceVmObjStat"} 16384
+ps5_process_resident_bytes{name="localpagedaemon"} 16384
+ps5_process_resident_bytes{name="SceSwapDev"} 32768
+ps5_process_resident_bytes{name="pagedaemon"} 81920
+ps5_process_resident_bytes{name="SceSsdHealthKeeper"} 16384
+ps5_process_resident_bytes{name="SceTrtwIntr"} 16384
+ps5_process_resident_bytes{name="SceTrtwAsync"} 16384
+ps5_process_resident_bytes{name="SceTrtwCtrl"} 16384
+ps5_process_resident_bytes{name="SceGbeMtsPhyCtrl"} 16384
+ps5_process_resident_bytes{name="SceGbeMtsCtrl"} 16384
+ps5_process_resident_bytes{name="SceIccThermal"} 16384
+ps5_process_resident_bytes{name="SceDaThrd"} 16384
+ps5_process_resident_bytes{name="SceIccnvs"} 16384
+ps5_process_resident_bytes{name="SceMd0"} 16384
+ps5_process_resident_bytes{name="rand_harvestq"} 16384
+ps5_process_resident_bytes{name="SceNetemuWorker"} 16384
+ps5_process_resident_bytes{name="SceCameraSdma"} 16384
+ps5_process_resident_bytes{name="SceCameraDriverMain"} 16384
+ps5_process_resident_bytes{name="SceUmcWorker"} 16384
+ps5_process_resident_bytes{name="SceVcnProc"} 16384
+ps5_process_resident_bytes{name="SceAvControlThread"} 16384
+ps5_process_resident_bytes{name="ScePciStatusScanner"} 16384
+ps5_process_resident_bytes{name="SceSflash"} 16384
+ps5_process_resident_bytes{name="SceIccNotification"} 16384
+ps5_process_resident_bytes{name="cam"} 65536
+ps5_process_resident_bytes{name="SceHidMain"} 16384
+ps5_process_resident_bytes{name="SceHidAuth"} 16384
+ps5_process_resident_bytes{name="SceHmd2LogThread"} 16384
+ps5_process_resident_bytes{name="SceHmd2ImuThread"} 16384
+ps5_process_resident_bytes{name="SceHdmiEvent"} 16384
+ps5_process_resident_bytes{name="PslinkMgrAuth_threa"} 16384
+ps5_process_resident_bytes{name="PslinkCore_thread"} 16384
+ps5_process_resident_bytes{name="geom"} 81920
+ps5_process_resident_bytes{name="intr"} 1081344
+ps5_process_resident_bytes{name="SceCpuRv"} 16384
+ps5_process_resident_bytes{name="SceIdleCpuRv"} 16384
+ps5_process_resident_bytes{name="SceCompanion"} 262144
+ps5_process_resident_bytes{name="idle"} 262144
+ps5_process_resident_bytes{name="mini-syscore.elf"} 4456448
+ps5_process_resident_bytes{name="SceAudit"} 16384
+ps5_process_resident_bytes{name="kernel"} 1474560
+# HELP ps5_process_instances Number of processes with this name.
+# TYPE ps5_process_instances gauge
+ps5_process_instances{name="ps5upload.elf"} 1
+ps5_process_instances{name="elfldr.elf"} 1
+ps5_process_instances{name="ScePfs"} 3
+ps5_process_instances{name="SceCdlgApp"} 1
+ps5_process_instances{name="eboot.bin"} 1
+ps5_process_instances{name="auto-ps5-mvfg.elf"} 1
+ps5_process_instances{name="SceNKNetworkProcess"} 1
+ps5_process_instances{name="SceNKUIProcess"} 1
+ps5_process_instances{name="ps5-hass.elf"} 1
+ps5_process_instances{name="SceSocialScreenMgr"} 1
+ps5_process_instances{name="SceRemotePlay"} 1
+ps5_process_instances{name="SceShellUI"} 1
+ps5_process_instances{name="nanodns.elf"} 1
+ps5_process_instances{name="shadowmountplus.elf"} 1
+ps5_process_instances{name="kstuff.elf"} 1
+ps5_process_instances{name="pldmgr.elf"} 1
+ps5_process_instances{name="SceAIO"} 2
+ps5_process_instances{name="SceVideoCore2K"} 1
+ps5_process_instances{name="webrtc_daemon.self"} 1
+ps5_process_instances{name="fs_cleaner.elf"} 1
+ps5_process_instances{name="SceDiscordDaemon"} 1
+ps5_process_instances{name="SceVrTrackerDaemon"} 1
+ps5_process_instances{name="SceSystemLogger2"} 1
+ps5_process_instances{name="SceJSCd"} 1
+ps5_process_instances{name="SceRedisServer"} 1
+ps5_process_instances{name="SceVoiceAndAgent"} 1
+ps5_process_instances{name="SceSpZeroConf"} 1
+ps5_process_instances{name="ScePsNowClientDaemo"} 1
+ps5_process_instances{name="SceMediaCoreServer"} 1
+ps5_process_instances{name="ScePartyDaemon"} 1
+ps5_process_instances{name="SceGameLiveStreamin"} 1
+ps5_process_instances{name="SceUpdatePupUtil"} 1
+ps5_process_instances{name="SceAvCapture"} 1
+ps5_process_instances{name="SceShellCore"} 1
+ps5_process_instances{name="AgcCompositor.elf"} 1
+ps5_process_instances{name="orbis_audiod.elf"} 1
+ps5_process_instances{name="SceBtDriver"} 1
+ps5_process_instances{name="SceSysCore.elf"} 1
+ps5_process_instances{name="SceMd32"} 1
+ps5_process_instances{name="SceSysAvControl.elf"} 1
+ps5_process_instances{name="usb"} 1
+ps5_process_instances{name="SceSwd"} 1
+ps5_process_instances{name="SceSvmd"} 1
+ps5_process_instances{name="SceVnlru"} 1
+ps5_process_instances{name="SceSyncer"} 1
+ps5_process_instances{name="SceBufdaemon2"} 1
+ps5_process_instances{name="SceBufdaemon1"} 1
+ps5_process_instances{name="SceBufdaemon0"} 1
+ps5_process_instances{name="SceBufSpacedaemon2"} 1
+ps5_process_instances{name="SceBufSpacedaemon1"} 1
+ps5_process_instances{name="SceBufSpacedaemon0"} 1
+ps5_process_instances{name="SceVmObjStat"} 1
+ps5_process_instances{name="localpagedaemon"} 1
+ps5_process_instances{name="SceSwapDev"} 1
+ps5_process_instances{name="pagedaemon"} 1
+ps5_process_instances{name="SceSsdHealthKeeper"} 1
+ps5_process_instances{name="SceTrtwIntr"} 1
+ps5_process_instances{name="SceTrtwAsync"} 1
+ps5_process_instances{name="SceTrtwCtrl"} 1
+ps5_process_instances{name="SceGbeMtsPhyCtrl"} 1
+ps5_process_instances{name="SceGbeMtsCtrl"} 1
+ps5_process_instances{name="SceIccThermal"} 1
+ps5_process_instances{name="SceDaThrd"} 1
+ps5_process_instances{name="SceIccnvs"} 1
+ps5_process_instances{name="SceMd0"} 1
+ps5_process_instances{name="rand_harvestq"} 1
+ps5_process_instances{name="SceNetemuWorker"} 1
+ps5_process_instances{name="SceCameraSdma"} 1
+ps5_process_instances{name="SceCameraDriverMain"} 1
+ps5_process_instances{name="SceUmcWorker"} 1
+ps5_process_instances{name="SceVcnProc"} 1
+ps5_process_instances{name="SceAvControlThread"} 1
+ps5_process_instances{name="ScePciStatusScanner"} 1
+ps5_process_instances{name="SceSflash"} 1
+ps5_process_instances{name="SceIccNotification"} 1
+ps5_process_instances{name="cam"} 1
+ps5_process_instances{name="SceHidMain"} 1
+ps5_process_instances{name="SceHidAuth"} 1
+ps5_process_instances{name="SceHmd2LogThread"} 1
+ps5_process_instances{name="SceHmd2ImuThread"} 1
+ps5_process_instances{name="SceHdmiEvent"} 1
+ps5_process_instances{name="PslinkMgrAuth_threa"} 1
+ps5_process_instances{name="PslinkCore_thread"} 1
+ps5_process_instances{name="geom"} 1
+ps5_process_instances{name="intr"} 1
+ps5_process_instances{name="SceCpuRv"} 1
+ps5_process_instances{name="SceIdleCpuRv"} 1
+ps5_process_instances{name="SceCompanion"} 1
+ps5_process_instances{name="idle"} 1
+ps5_process_instances{name="mini-syscore.elf"} 1
+ps5_process_instances{name="SceAudit"} 1
+ps5_process_instances{name="kernel"} 1
+# HELP ps5_game_running Whether a game runs (eboot.bin).
+# TYPE ps5_game_running gauge
+ps5_game_running 1
+# HELP ps5_game_info The running game's title ID.
+# TYPE ps5_game_info gauge
+ps5_game_info{title_id="PPSA38500"} 1
+# HELP ps5_fan_duty_ratio Fan duty cycle, 0 to 1 (kernel reports 0..1024).
+# TYPE ps5_fan_duty_ratio gauge
+ps5_fan_duty_ratio 0.1855
+# HELP ps5_soc_power_raw_value Deprecated: first 64-bit word of sceKernelGetSocPowerConsumption (rail 0's mW, then its mV). Use ps5_power_rail_watts.
+# TYPE ps5_soc_power_raw_value gauge
+ps5_soc_power_raw_value 4531190593687
+# HELP ps5_power_rail_watts Power per rail of sceKernelGetSocPowerConsumption. rail 0 (gpu_core) follows the GPU; the other names are the community's.
+# TYPE ps5_power_rail_watts gauge
+ps5_power_rail_watts{rail="0",name="gpu_core"} 96.407
+ps5_power_rail_watts{rail="1",name="gpu_io"} 10.289
+ps5_power_rail_watts{rail="2",name="cpu_soc"} 100.782
+ps5_power_rail_watts{rail="3",name="cpu_io"} 11.844
+# HELP ps5_power_rail_volts Voltage per rail.
+# TYPE ps5_power_rail_volts gauge
+ps5_power_rail_volts{rail="0",name="gpu_core"} 1.055
+ps5_power_rail_volts{rail="1",name="gpu_io"} 1.052
+ps5_power_rail_volts{rail="2",name="cpu_soc"} 1.045
+ps5_power_rail_volts{rail="3",name="cpu_io"} 1.025
+# HELP ps5_power_rail_amperes Current per rail.
+# TYPE ps5_power_rail_amperes gauge
+ps5_power_rail_amperes{rail="0",name="gpu_core"} 91.395
+ps5_power_rail_amperes{rail="1",name="gpu_io"} 9.781
+ps5_power_rail_amperes{rail="2",name="cpu_soc"} 96.464
+ps5_power_rail_amperes{rail="3",name="cpu_io"} 11.552
+# HELP ps5_power_watts Sum of the power rails (SoC and memory). Not checked against a wall meter.
+# TYPE ps5_power_watts gauge
+ps5_power_watts 219.322
+# HELP ps5_soc_clock_hertz SoC clock domains. domain 20 (gpu) is the GPU clock; the names of 23 (memory) and 24 (fabric) follow drakmor/ps5-hwinfo.
+# TYPE ps5_soc_clock_hertz gauge
+ps5_soc_clock_hertz{domain="0",name=""} 1254000000
+ps5_soc_clock_hertz{domain="1",name=""} 500000000
+ps5_soc_clock_hertz{domain="2",name=""} 762000000
+ps5_soc_clock_hertz{domain="3",name=""} 762000000
+ps5_soc_clock_hertz{domain="4",name=""} 762000000
+ps5_soc_clock_hertz{domain="5",name=""} 2000000000
+ps5_soc_clock_hertz{domain="6",name=""} 1000000000
+ps5_soc_clock_hertz{domain="7",name=""} 1000000000
+ps5_soc_clock_hertz{domain="8",name=""} 500000000
+ps5_soc_clock_hertz{domain="9",name=""} 738000000
+ps5_soc_clock_hertz{domain="10",name=""} 1000000000
+ps5_soc_clock_hertz{domain="11",name=""} 1200000000
+ps5_soc_clock_hertz{domain="12",name=""} 1200000000
+ps5_soc_clock_hertz{domain="13",name=""} 600000000
+ps5_soc_clock_hertz{domain="14",name=""} 1111000000
+ps5_soc_clock_hertz{domain="15",name=""} 1250000000
+ps5_soc_clock_hertz{domain="16",name=""} 1394000000
+ps5_soc_clock_hertz{domain="17",name=""} 330000000
+ps5_soc_clock_hertz{domain="18",name=""} 660000000
+ps5_soc_clock_hertz{domain="19",name=""} 400000000
+ps5_soc_clock_hertz{domain="20",name="gpu"} 2150000000
+ps5_soc_clock_hertz{domain="21",name=""} 2000000000
+ps5_soc_clock_hertz{domain="22",name=""} 2000000000
+ps5_soc_clock_hertz{domain="23",name="memory"} 875000000
+ps5_soc_clock_hertz{domain="24",name="fabric"} 1200000000
+ps5_soc_clock_hertz{domain="25",name=""} 2150000000
+# HELP ps5_cpu_core_clock_hertz Clock per CPU core.
+# TYPE ps5_cpu_core_clock_hertz gauge
+ps5_cpu_core_clock_hertz{core="0"} 2560000000
+ps5_cpu_core_clock_hertz{core="1"} 3200000000
+ps5_cpu_core_clock_hertz{core="2"} 3200000000
+ps5_cpu_core_clock_hertz{core="3"} 3200000000
+ps5_cpu_core_clock_hertz{core="4"} 3200000000
+ps5_cpu_core_clock_hertz{core="5"} 3200000000
+ps5_cpu_core_clock_hertz{core="6"} 3200000000
+ps5_cpu_core_clock_hertz{core="7"} 3200000000
+# HELP ps5_usb_power_on Whether the USB ports have power.
+# TYPE ps5_usb_power_on gauge
+ps5_usb_power_on 1
+# HELP ps5_disc_drive_power_on Whether the disc drive has power.
+# TYPE ps5_disc_drive_power_on gauge
+ps5_disc_drive_power_on 1
+# HELP ps5_cpu_usage_ratio CPU usage per logical CPU (16), 0 to 1, from the idle threads. Use avg() for the overall load.
+# TYPE ps5_cpu_usage_ratio gauge
+ps5_cpu_usage_ratio{core="0"} 0.536
+ps5_cpu_usage_ratio{core="1"} 0.328
+ps5_cpu_usage_ratio{core="2"} 0.549
+ps5_cpu_usage_ratio{core="3"} 0.317
+ps5_cpu_usage_ratio{core="4"} 0.460
+ps5_cpu_usage_ratio{core="5"} 0.314
+ps5_cpu_usage_ratio{core="6"} 0.401
+ps5_cpu_usage_ratio{core="7"} 0.286
+ps5_cpu_usage_ratio{core="8"} 0.520
+ps5_cpu_usage_ratio{core="9"} 0.398
+ps5_cpu_usage_ratio{core="10"} 0.471
+ps5_cpu_usage_ratio{core="11"} 0.379
+ps5_cpu_usage_ratio{core="12"} 0.675
+ps5_cpu_usage_ratio{core="13"} 0.291
+ps5_cpu_usage_ratio{core="14"} 0.891
+ps5_cpu_usage_ratio{core="15"} 0.880
+# HELP ps5_cpu_cores Logical CPUs with a usage figure.
+# TYPE ps5_cpu_cores gauge
+ps5_cpu_cores 16
+# HELP ps5_fps Frames per second the display shows, from its flip counter (while a game runs).
+# TYPE ps5_fps gauge
+ps5_fps 74.9
+# HELP ps5_shadowmount_up Whether the ShadowMountPlus API answered.
+# TYPE ps5_shadowmount_up gauge
+ps5_shadowmount_up 1
+# HELP ps5_shadowmount_info ShadowMountPlus version.
+# TYPE ps5_shadowmount_info gauge
+ps5_shadowmount_info{version="1.7beta12"} 1
+# HELP ps5_shadowmount_storage_total_bytes Filesystem size as reported by ShadowMount.
+# TYPE ps5_shadowmount_storage_total_bytes gauge
+ps5_shadowmount_storage_total_bytes{mount_point="/",source="md0",filesystem="exfatfs"} 7315456
+ps5_shadowmount_storage_total_bytes{mount_point="/system",source="/dev/ssd0.system",filesystem="exfatfs"} 670826496
+ps5_shadowmount_storage_total_bytes{mount_point="/system_ex",source="/dev/ssd0.system_ex",filesystem="exfatfs"} 1610219520
+ps5_shadowmount_storage_total_bytes{mount_point="/system_data",source="/dev/ssd0.system_data",filesystem="ufs"} 8572829696
+ps5_shadowmount_storage_total_bytes{mount_point="/user",source="ssd0.user",filesystem="bfs"} 673865203712
+ps5_shadowmount_storage_total_bytes{mount_point="/update",source="/dev/ssd0.update",filesystem="exfatfs"} 4294377472
+ps5_shadowmount_storage_total_bytes{mount_point="/preinst",source="/dev/ssd0.preinst",filesystem="exfatfs"} 154927104
+ps5_shadowmount_storage_total_bytes{mount_point="/system_data/eap/rodata",source="/dev/md32",filesystem="ufs"} 16019456
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/ext1",source="/dev/ssd1.user",filesystem="bfs"} 1000184545280
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/rnps",source="/dev/lvd0",filesystem="ufs"} 1071710208
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/usb0",source="/dev/da1s1",filesystem="exfatfs"} 500088438784
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0-nest",source="/dev/lvd1",filesystem="ppr_pfs"} 211780763648
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0",source="/dev/lvd2",filesystem="ppr_pfs"} 580589191168
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/sandbox/PPSA38500_000/app0",source="<src0>:/mnt/sandbox/pfsmnt/PPSA38500-app0 <src1>:/mnt/sandbox/PPSA38500_000/app0",filesystem="nsfs"} 580589191168
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/sandbox/download/PPSA38500",source="/dev/lvd3",filesystem="ufs"} 583598080
+ps5_shadowmount_storage_total_bytes{mount_point="/app_temp0",source="/dev/ssd0.app_temp0",filesystem="ufs"} 1028784128
+ps5_shadowmount_storage_total_bytes{mount_point="/mnt/pfs/savedata_18e81573_PPSA38500_SAVEDATASettingsProfileSettings",source="/dev/lvd5",filesystem="transaction_pfs"} 3145728
+# HELP ps5_shadowmount_storage_available_bytes Space available for new files.
+# TYPE ps5_shadowmount_storage_available_bytes gauge
+ps5_shadowmount_storage_available_bytes{mount_point="/",source="md0",filesystem="exfatfs"} 778240
+ps5_shadowmount_storage_available_bytes{mount_point="/system",source="/dev/ssd0.system",filesystem="exfatfs"} 175308800
+ps5_shadowmount_storage_available_bytes{mount_point="/system_ex",source="/dev/ssd0.system_ex",filesystem="exfatfs"} 260505600
+ps5_shadowmount_storage_available_bytes{mount_point="/system_data",source="/dev/ssd0.system_data",filesystem="ufs"} 6899564544
+ps5_shadowmount_storage_available_bytes{mount_point="/user",source="ssd0.user",filesystem="bfs"} 297676242944
+ps5_shadowmount_storage_available_bytes{mount_point="/update",source="/dev/ssd0.update",filesystem="exfatfs"} 4294115328
+ps5_shadowmount_storage_available_bytes{mount_point="/preinst",source="/dev/ssd0.preinst",filesystem="exfatfs"} 8454144
+ps5_shadowmount_storage_available_bytes{mount_point="/system_data/eap/rodata",source="/dev/md32",filesystem="ufs"} 14475264
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/ext1",source="/dev/ssd1.user",filesystem="bfs"} 365551812608
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/rnps",source="/dev/lvd0",filesystem="ufs"} 877920256
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/usb0",source="/dev/da1s1",filesystem="exfatfs"} 73849372672
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0-nest",source="/dev/lvd1",filesystem="ppr_pfs"} 0
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0",source="/dev/lvd2",filesystem="ppr_pfs"} 0
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/sandbox/PPSA38500_000/app0",source="<src0>:/mnt/sandbox/pfsmnt/PPSA38500-app0 <src1>:/mnt/sandbox/PPSA38500_000/app0",filesystem="nsfs"} 0
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/sandbox/download/PPSA38500",source="/dev/lvd3",filesystem="ufs"} 536608768
+ps5_shadowmount_storage_available_bytes{mount_point="/app_temp0",source="/dev/ssd0.app_temp0",filesystem="ufs"} 944242688
+ps5_shadowmount_storage_available_bytes{mount_point="/mnt/pfs/savedata_18e81573_PPSA38500_SAVEDATASettingsProfileSettings",source="/dev/lvd5",filesystem="transaction_pfs"} 1114112
+# HELP ps5_shadowmount_storage_used_bytes Used space.
+# TYPE ps5_shadowmount_storage_used_bytes gauge
+ps5_shadowmount_storage_used_bytes{mount_point="/",source="md0",filesystem="exfatfs"} 6537216
+ps5_shadowmount_storage_used_bytes{mount_point="/system",source="/dev/ssd0.system",filesystem="exfatfs"} 495517696
+ps5_shadowmount_storage_used_bytes{mount_point="/system_ex",source="/dev/ssd0.system_ex",filesystem="exfatfs"} 1349713920
+ps5_shadowmount_storage_used_bytes{mount_point="/system_data",source="/dev/ssd0.system_data",filesystem="ufs"} 1673265152
+ps5_shadowmount_storage_used_bytes{mount_point="/user",source="ssd0.user",filesystem="bfs"} 376188960768
+ps5_shadowmount_storage_used_bytes{mount_point="/update",source="/dev/ssd0.update",filesystem="exfatfs"} 262144
+ps5_shadowmount_storage_used_bytes{mount_point="/preinst",source="/dev/ssd0.preinst",filesystem="exfatfs"} 146472960
+ps5_shadowmount_storage_used_bytes{mount_point="/system_data/eap/rodata",source="/dev/md32",filesystem="ufs"} 1544192
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/ext1",source="/dev/ssd1.user",filesystem="bfs"} 634632732672
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/rnps",source="/dev/lvd0",filesystem="ufs"} 193789952
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/usb0",source="/dev/da1s1",filesystem="exfatfs"} 426239066112
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0-nest",source="/dev/lvd1",filesystem="ppr_pfs"} 211780763648
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0",source="/dev/lvd2",filesystem="ppr_pfs"} 580589191168
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/sandbox/PPSA38500_000/app0",source="<src0>:/mnt/sandbox/pfsmnt/PPSA38500-app0 <src1>:/mnt/sandbox/PPSA38500_000/app0",filesystem="nsfs"} 580589191168
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/sandbox/download/PPSA38500",source="/dev/lvd3",filesystem="ufs"} 46989312
+ps5_shadowmount_storage_used_bytes{mount_point="/app_temp0",source="/dev/ssd0.app_temp0",filesystem="ufs"} 84541440
+ps5_shadowmount_storage_used_bytes{mount_point="/mnt/pfs/savedata_18e81573_PPSA38500_SAVEDATASettingsProfileSettings",source="/dev/lvd5",filesystem="transaction_pfs"} 2031616
+# HELP ps5_shadowmount_storage_read_only Filesystem mounted read-only.
+# TYPE ps5_shadowmount_storage_read_only gauge
+ps5_shadowmount_storage_read_only{mount_point="/",source="md0",filesystem="exfatfs"} 1
+ps5_shadowmount_storage_read_only{mount_point="/system",source="/dev/ssd0.system",filesystem="exfatfs"} 1
+ps5_shadowmount_storage_read_only{mount_point="/system_ex",source="/dev/ssd0.system_ex",filesystem="exfatfs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/system_data",source="/dev/ssd0.system_data",filesystem="ufs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/user",source="ssd0.user",filesystem="bfs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/update",source="/dev/ssd0.update",filesystem="exfatfs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/preinst",source="/dev/ssd0.preinst",filesystem="exfatfs"} 1
+ps5_shadowmount_storage_read_only{mount_point="/system_data/eap/rodata",source="/dev/md32",filesystem="ufs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/mnt/ext1",source="/dev/ssd1.user",filesystem="bfs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/mnt/rnps",source="/dev/lvd0",filesystem="ufs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/mnt/usb0",source="/dev/da1s1",filesystem="exfatfs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0-nest",source="/dev/lvd1",filesystem="ppr_pfs"} 1
+ps5_shadowmount_storage_read_only{mount_point="/mnt/sandbox/pfsmnt/PPSA38500-app0",source="/dev/lvd2",filesystem="ppr_pfs"} 1
+ps5_shadowmount_storage_read_only{mount_point="/mnt/sandbox/PPSA38500_000/app0",source="<src0>:/mnt/sandbox/pfsmnt/PPSA38500-app0 <src1>:/mnt/sandbox/PPSA38500_000/app0",filesystem="nsfs"} 1
+ps5_shadowmount_storage_read_only{mount_point="/mnt/sandbox/download/PPSA38500",source="/dev/lvd3",filesystem="ufs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/app_temp0",source="/dev/ssd0.app_temp0",filesystem="ufs"} 0
+ps5_shadowmount_storage_read_only{mount_point="/mnt/pfs/savedata_18e81573_PPSA38500_SAVEDATASettingsProfileSettings",source="/dev/lvd5",filesystem="transaction_pfs"} 0
+# HELP ps5_shadowmount_games Games known to ShadowMount.
+# TYPE ps5_shadowmount_games gauge
+ps5_shadowmount_games 26
+# HELP ps5_shadowmount_games_cache_age_seconds Age of the cached game list.
+# TYPE ps5_shadowmount_games_cache_age_seconds gauge
+ps5_shadowmount_games_cache_age_seconds 44
+# HELP ps5_shadowmount_game_info Game metadata.
+# TYPE ps5_shadowmount_game_info gauge
+ps5_shadowmount_game_info{title_id="PPSA99000",name="ProsperoStore",platform="ps5",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="PPSA99005",name="PS5 OpenGL Showcase",platform="ps5",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="PPSA93475",name="Prospero Disk",platform="ps5",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="FAKE99261",name="PS5Upload Play",platform="ps4",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="FAKE42007",name="PS5 Medic",platform="ps4",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="PPSA99050",name="Homebrew UI Lab",platform="ps5",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="PPSA12544",name="Hollow Knight: Silksong",platform="ps5",source_type="image"} 1
+ps5_shadowmount_game_info{title_id="PPSA97979",name="Home Screen Manager",platform="ps5",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="PPSA99058",name="Overdrive",platform="ps5",source_type="image"} 1
+ps5_shadowmount_game_info{title_id="PPSA11453",name="BlackBox",platform="ps5",source_type="image"} 1
+ps5_shadowmount_game_info{title_id="PPSA07631",name="SAROS",platform="ps5",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="PPSA23566",name="EA SPORTS™ UFC™ 6",platform="ps5",source_type="folder"} 1
+ps5_shadowmount_game_info{title_id="PPSA03671",name="Marvel's Wolverine",platform="ps5",source_type="image"} 1
+ps5_shadowmount_game_info{title_id="CUSA09216",name="Die Sims™ 4",platform="ps4",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="CUSA10960",name="Hallo Nachbar",platform="ps4",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="CUSA11608",name="FIFA 19",platform="ps4",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA01325",name="ASTRO's PLAYROOM",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA01474",name="Ratchet & Clank: Rift Apart",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA01603",name="Hogwarts Legacy",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA02177",name="Tony Hawk's™ Pro Skater™ 1 + 2",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA06275",name="FIFA 23",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA06465",name="Cult Of The Lamb",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA08330",name="God of War Ragnarök",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA08560",name="Split Fiction",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA28180",name="Days Gone: Remastered",platform="ps5",source_type="pkg"} 1
+ps5_shadowmount_game_info{title_id="PPSA38500",name="Grand Theft Auto VI",platform="ps5",source_type="pkg"} 1
+# HELP ps5_shadowmount_game_mounted Game runtime mount active (1 while the game runs).
+# TYPE ps5_shadowmount_game_mounted gauge
+ps5_shadowmount_game_mounted{title_id="PPSA99000"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA99005"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA93475"} 0
+ps5_shadowmount_game_mounted{title_id="FAKE99261"} 0
+ps5_shadowmount_game_mounted{title_id="FAKE42007"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA99050"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA12544"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA97979"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA99058"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA11453"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA07631"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA23566"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA03671"} 0
+ps5_shadowmount_game_mounted{title_id="CUSA09216"} 0
+ps5_shadowmount_game_mounted{title_id="CUSA10960"} 0
+ps5_shadowmount_game_mounted{title_id="CUSA11608"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA01325"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA01474"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA01603"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA02177"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA06275"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA06465"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA08330"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA08560"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA28180"} 0
+ps5_shadowmount_game_mounted{title_id="PPSA38500"} 0
+# HELP ps5_shadowmount_game_installed Game registered on the home screen.
+# TYPE ps5_shadowmount_game_installed gauge
+ps5_shadowmount_game_installed{title_id="PPSA99000"} 1
+ps5_shadowmount_game_installed{title_id="PPSA99005"} 1
+ps5_shadowmount_game_installed{title_id="PPSA93475"} 1
+ps5_shadowmount_game_installed{title_id="FAKE99261"} 1
+ps5_shadowmount_game_installed{title_id="FAKE42007"} 1
+ps5_shadowmount_game_installed{title_id="PPSA99050"} 1
+ps5_shadowmount_game_installed{title_id="PPSA12544"} 1
+ps5_shadowmount_game_installed{title_id="PPSA97979"} 1
+ps5_shadowmount_game_installed{title_id="PPSA99058"} 1
+ps5_shadowmount_game_installed{title_id="PPSA11453"} 1
+ps5_shadowmount_game_installed{title_id="PPSA07631"} 1
+ps5_shadowmount_game_installed{title_id="PPSA23566"} 1
+ps5_shadowmount_game_installed{title_id="PPSA03671"} 1
+ps5_shadowmount_game_installed{title_id="CUSA09216"} 1
+ps5_shadowmount_game_installed{title_id="CUSA10960"} 1
+ps5_shadowmount_game_installed{title_id="CUSA11608"} 1
+ps5_shadowmount_game_installed{title_id="PPSA01325"} 1
+ps5_shadowmount_game_installed{title_id="PPSA01474"} 1
+ps5_shadowmount_game_installed{title_id="PPSA01603"} 1
+ps5_shadowmount_game_installed{title_id="PPSA02177"} 1
+ps5_shadowmount_game_installed{title_id="PPSA06275"} 1
+ps5_shadowmount_game_installed{title_id="PPSA06465"} 1
+ps5_shadowmount_game_installed{title_id="PPSA08330"} 1
+ps5_shadowmount_game_installed{title_id="PPSA08560"} 1
+ps5_shadowmount_game_installed{title_id="PPSA28180"} 1
+ps5_shadowmount_game_installed{title_id="PPSA38500"} 1
+# HELP ps5_shadowmount_game_source_available Game source (folder or image) reachable.
+# TYPE ps5_shadowmount_game_source_available gauge
+ps5_shadowmount_game_source_available{title_id="PPSA99000"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA99005"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA93475"} 1
+ps5_shadowmount_game_source_available{title_id="FAKE99261"} 1
+ps5_shadowmount_game_source_available{title_id="FAKE42007"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA99050"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA12544"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA97979"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA99058"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA11453"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA07631"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA23566"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA03671"} 1
+ps5_shadowmount_game_source_available{title_id="CUSA09216"} 1
+ps5_shadowmount_game_source_available{title_id="CUSA10960"} 1
+ps5_shadowmount_game_source_available{title_id="CUSA11608"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA01325"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA01474"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA01603"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA02177"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA06275"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA06465"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA08330"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA08560"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA28180"} 1
+ps5_shadowmount_game_source_available{title_id="PPSA38500"} 1
+# HELP ps5_exporter_scrape_seconds Time this measurement took.
+# TYPE ps5_exporter_scrape_seconds gauge
+ps5_exporter_scrape_seconds 0.2160
+# HELP ps5_exporter_collect_seconds Time per group of collectors.
+# TYPE ps5_exporter_collect_seconds gauge
+ps5_exporter_collect_seconds{group="system"} 0.0060
+ps5_exporter_collect_seconds{group="sensors"} 0.0060
+ps5_exporter_collect_seconds{group="cpu_load"} 0.0000
+ps5_exporter_collect_seconds{group="fps"} 0.0000
+ps5_exporter_collect_seconds{group="shadowmount"} 0.2040
+# HELP ps5_exporter_build_info Exporter version.
+# TYPE ps5_exporter_build_info gauge
+ps5_exporter_build_info{version="ps5-ha 0.47.3"} 1
+# HELP ps5_exporter_scrapes_total Metrics requests served.
+# TYPE ps5_exporter_scrapes_total counter
+ps5_exporter_scrapes_total 2422
+# HELP ps5_exporter_collector_success Whether a collector produced data during the last scrape.
+# TYPE ps5_exporter_collector_success gauge
+ps5_exporter_collector_success{collector="info"} 1
+ps5_exporter_collector_success{collector="temperatures"} 1
+ps5_exporter_collector_success{collector="cpu_frequency"} 1
+ps5_exporter_collector_success{collector="uptime"} 1
+ps5_exporter_collector_success{collector="direct_memory"} 1
+ps5_exporter_collector_success{collector="memory"} 1
+ps5_exporter_collector_success{collector="filesystems"} 1
+ps5_exporter_collector_success{collector="network_info"} 1
+ps5_exporter_collector_success{collector="processes"} 1
+ps5_exporter_collector_success{collector="process_details"} 1
+ps5_exporter_collector_success{collector="fan"} 1
+ps5_exporter_collector_success{collector="power"} 1
+ps5_exporter_collector_success{collector="clocks"} 1
+ps5_exporter_collector_success{collector="device_power"} 1
+ps5_exporter_collector_success{collector="lifetime"} 0
+ps5_exporter_collector_success{collector="cpu_usage"} 1
+ps5_exporter_collector_success{collector="fps"} 1
+ps5_exporter_collector_success{collector="shadowmount"} 1
+# HELP ps5_trophy_progress_ratio Trophy progress of a game (by trophy points), from the console's own files.
+# TYPE ps5_trophy_progress_ratio gauge
+ps5_trophy_progress_ratio{set="NPWR21085_00",game="Grand Theft Auto VI"} 0.01
+ps5_trophy_progress_ratio{set="NPWR34666_00",game="Hollow Knight: Silksong"} 0.00
+ps5_trophy_progress_ratio{set="NPWR29410_00",game="SAROS"} 0.01
+ps5_trophy_progress_ratio{set="NPWR49679_00",game="DAYS GONE REMASTERED"} 0.00
+ps5_trophy_progress_ratio{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6"} 0.01
+ps5_trophy_progress_ratio{set="NPWR21175_00",game="Hogwarts Legacy"} 0.21
+ps5_trophy_progress_ratio{set="NPWR51746_00",game="Ghost of Yōtei"} 1.00
+ps5_trophy_progress_ratio{set="NPWR31606_00",game="Split Fiction"} 0.02
+ps5_trophy_progress_ratio{set="NPWR28536_00",game="Cult of the Lamb"} 0.60
+ps5_trophy_progress_ratio{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition"} 0.01
+ps5_trophy_progress_ratio{set="NPWR22459_00",game="It Takes Two"} 0.28
+ps5_trophy_progress_ratio{set="NPWR28403_00",game="FIFA 23-Trophäen"} 0.24
+ps5_trophy_progress_ratio{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection"} 0.06
+ps5_trophy_progress_ratio{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales"} 0.04
+ps5_trophy_progress_ratio{set="NPWR20004_00",game="Returnal"} 0.03
+ps5_trophy_progress_ratio{set="NPWR22392_00",game="God of War Ragnarök"} 1.00
+ps5_trophy_progress_ratio{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT"} 0.67
+ps5_trophy_progress_ratio{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart"} 0.01
+ps5_trophy_progress_ratio{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™"} 0.52
+ps5_trophy_progress_ratio{set="NPWR21008_00",game="Horizon Forbidden West"} 0.81
+ps5_trophy_progress_ratio{set="NPWR20188_00",game="ASTRO's PLAYROOM"} 0.04
+ps5_trophy_progress_ratio{set="NPWR20494_00",game="RIDERS REPUBLIC"} 0.00
+ps5_trophy_progress_ratio{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2"} 0.03
+ps5_trophy_progress_ratio{set="NPWR22022_00",game="Fortnite"} 0.00
+ps5_trophy_progress_ratio{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen"} 0.00
+# HELP ps5_trophies Trophies a game has, by grade.
+# TYPE ps5_trophies gauge
+ps5_trophies{set="NPWR21085_00",game="Grand Theft Auto VI",grade="platinum"} 1
+ps5_trophies{set="NPWR21085_00",game="Grand Theft Auto VI",grade="gold"} 2
+ps5_trophies{set="NPWR21085_00",game="Grand Theft Auto VI",grade="silver"} 6
+ps5_trophies{set="NPWR21085_00",game="Grand Theft Auto VI",grade="bronze"} 46
+ps5_trophies{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="platinum"} 1
+ps5_trophies{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="gold"} 5
+ps5_trophies{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="silver"} 12
+ps5_trophies{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="bronze"} 16
+ps5_trophies{set="NPWR29410_00",game="SAROS",grade="platinum"} 1
+ps5_trophies{set="NPWR29410_00",game="SAROS",grade="gold"} 2
+ps5_trophies{set="NPWR29410_00",game="SAROS",grade="silver"} 17
+ps5_trophies{set="NPWR29410_00",game="SAROS",grade="bronze"} 34
+ps5_trophies{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="platinum"} 1
+ps5_trophies{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="gold"} 5
+ps5_trophies{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="silver"} 21
+ps5_trophies{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="bronze"} 40
+ps5_trophies{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="platinum"} 1
+ps5_trophies{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="gold"} 2
+ps5_trophies{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="silver"} 12
+ps5_trophies{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="bronze"} 28
+ps5_trophies{set="NPWR21175_00",game="Hogwarts Legacy",grade="platinum"} 1
+ps5_trophies{set="NPWR21175_00",game="Hogwarts Legacy",grade="gold"} 2
+ps5_trophies{set="NPWR21175_00",game="Hogwarts Legacy",grade="silver"} 15
+ps5_trophies{set="NPWR21175_00",game="Hogwarts Legacy",grade="bronze"} 28
+ps5_trophies{set="NPWR51746_00",game="Ghost of Yōtei",grade="platinum"} 1
+ps5_trophies{set="NPWR51746_00",game="Ghost of Yōtei",grade="gold"} 2
+ps5_trophies{set="NPWR51746_00",game="Ghost of Yōtei",grade="silver"} 7
+ps5_trophies{set="NPWR51746_00",game="Ghost of Yōtei",grade="bronze"} 44
+ps5_trophies{set="NPWR31606_00",game="Split Fiction",grade="platinum"} 1
+ps5_trophies{set="NPWR31606_00",game="Split Fiction",grade="gold"} 8
+ps5_trophies{set="NPWR31606_00",game="Split Fiction",grade="silver"} 5
+ps5_trophies{set="NPWR31606_00",game="Split Fiction",grade="bronze"} 7
+ps5_trophies{set="NPWR28536_00",game="Cult of the Lamb",grade="platinum"} 1
+ps5_trophies{set="NPWR28536_00",game="Cult of the Lamb",grade="gold"} 4
+ps5_trophies{set="NPWR28536_00",game="Cult of the Lamb",grade="silver"} 21
+ps5_trophies{set="NPWR28536_00",game="Cult of the Lamb",grade="bronze"} 22
+ps5_trophies{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="platinum"} 1
+ps5_trophies{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="gold"} 1
+ps5_trophies{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="silver"} 17
+ps5_trophies{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="bronze"} 50
+ps5_trophies{set="NPWR22459_00",game="It Takes Two",grade="platinum"} 1
+ps5_trophies{set="NPWR22459_00",game="It Takes Two",grade="gold"} 10
+ps5_trophies{set="NPWR22459_00",game="It Takes Two",grade="silver"} 0
+ps5_trophies{set="NPWR22459_00",game="It Takes Two",grade="bronze"} 10
+ps5_trophies{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="platinum"} 1
+ps5_trophies{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="gold"} 3
+ps5_trophies{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="silver"} 12
+ps5_trophies{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="bronze"} 24
+ps5_trophies{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="platinum"} 1
+ps5_trophies{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="gold"} 4
+ps5_trophies{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="silver"} 20
+ps5_trophies{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="bronze"} 76
+ps5_trophies{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="platinum"} 1
+ps5_trophies{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="gold"} 2
+ps5_trophies{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="silver"} 10
+ps5_trophies{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="bronze"} 37
+ps5_trophies{set="NPWR20004_00",game="Returnal",grade="platinum"} 1
+ps5_trophies{set="NPWR20004_00",game="Returnal",grade="gold"} 8
+ps5_trophies{set="NPWR20004_00",game="Returnal",grade="silver"} 6
+ps5_trophies{set="NPWR20004_00",game="Returnal",grade="bronze"} 23
+ps5_trophies{set="NPWR22392_00",game="God of War Ragnarök",grade="platinum"} 1
+ps5_trophies{set="NPWR22392_00",game="God of War Ragnarök",grade="gold"} 4
+ps5_trophies{set="NPWR22392_00",game="God of War Ragnarök",grade="silver"} 16
+ps5_trophies{set="NPWR22392_00",game="God of War Ragnarök",grade="bronze"} 27
+ps5_trophies{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="platinum"} 1
+ps5_trophies{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="gold"} 1
+ps5_trophies{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="silver"} 3
+ps5_trophies{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="bronze"} 58
+ps5_trophies{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="platinum"} 1
+ps5_trophies{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="gold"} 3
+ps5_trophies{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="silver"} 7
+ps5_trophies{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="bronze"} 36
+ps5_trophies{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="platinum"} 1
+ps5_trophies{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="gold"} 2
+ps5_trophies{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="silver"} 7
+ps5_trophies{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="bronze"} 44
+ps5_trophies{set="NPWR21008_00",game="Horizon Forbidden West",grade="platinum"} 1
+ps5_trophies{set="NPWR21008_00",game="Horizon Forbidden West",grade="gold"} 2
+ps5_trophies{set="NPWR21008_00",game="Horizon Forbidden West",grade="silver"} 10
+ps5_trophies{set="NPWR21008_00",game="Horizon Forbidden West",grade="bronze"} 67
+ps5_trophies{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="platinum"} 1
+ps5_trophies{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="gold"} 5
+ps5_trophies{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="silver"} 13
+ps5_trophies{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="bronze"} 27
+ps5_trophies{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="platinum"} 1
+ps5_trophies{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="gold"} 4
+ps5_trophies{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="silver"} 15
+ps5_trophies{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="bronze"} 15
+ps5_trophies{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="platinum"} 1
+ps5_trophies{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="gold"} 4
+ps5_trophies{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="silver"} 13
+ps5_trophies{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="bronze"} 19
+ps5_trophies{set="NPWR22022_00",game="Fortnite",grade="platinum"} 1
+ps5_trophies{set="NPWR22022_00",game="Fortnite",grade="gold"} 3
+ps5_trophies{set="NPWR22022_00",game="Fortnite",grade="silver"} 10
+ps5_trophies{set="NPWR22022_00",game="Fortnite",grade="bronze"} 32
+ps5_trophies{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="platinum"} 0
+ps5_trophies{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="gold"} 1
+ps5_trophies{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="silver"} 4
+ps5_trophies{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="bronze"} 7
+# HELP ps5_trophies_earned Trophies earned in a game, by grade.
+# TYPE ps5_trophies_earned gauge
+ps5_trophies_earned{set="NPWR21085_00",game="Grand Theft Auto VI",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR21085_00",game="Grand Theft Auto VI",grade="gold"} 0
+ps5_trophies_earned{set="NPWR21085_00",game="Grand Theft Auto VI",grade="silver"} 0
+ps5_trophies_earned{set="NPWR21085_00",game="Grand Theft Auto VI",grade="bronze"} 1
+ps5_trophies_earned{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="gold"} 0
+ps5_trophies_earned{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="silver"} 0
+ps5_trophies_earned{set="NPWR34666_00",game="Hollow Knight: Silksong",grade="bronze"} 0
+ps5_trophies_earned{set="NPWR29410_00",game="SAROS",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR29410_00",game="SAROS",grade="gold"} 0
+ps5_trophies_earned{set="NPWR29410_00",game="SAROS",grade="silver"} 0
+ps5_trophies_earned{set="NPWR29410_00",game="SAROS",grade="bronze"} 1
+ps5_trophies_earned{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="gold"} 0
+ps5_trophies_earned{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="silver"} 0
+ps5_trophies_earned{set="NPWR49679_00",game="DAYS GONE REMASTERED",grade="bronze"} 0
+ps5_trophies_earned{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="gold"} 0
+ps5_trophies_earned{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="silver"} 0
+ps5_trophies_earned{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",grade="bronze"} 1
+ps5_trophies_earned{set="NPWR21175_00",game="Hogwarts Legacy",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR21175_00",game="Hogwarts Legacy",grade="gold"} 0
+ps5_trophies_earned{set="NPWR21175_00",game="Hogwarts Legacy",grade="silver"} 3
+ps5_trophies_earned{set="NPWR21175_00",game="Hogwarts Legacy",grade="bronze"} 12
+ps5_trophies_earned{set="NPWR51746_00",game="Ghost of Yōtei",grade="platinum"} 1
+ps5_trophies_earned{set="NPWR51746_00",game="Ghost of Yōtei",grade="gold"} 2
+ps5_trophies_earned{set="NPWR51746_00",game="Ghost of Yōtei",grade="silver"} 7
+ps5_trophies_earned{set="NPWR51746_00",game="Ghost of Yōtei",grade="bronze"} 44
+ps5_trophies_earned{set="NPWR31606_00",game="Split Fiction",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR31606_00",game="Split Fiction",grade="gold"} 0
+ps5_trophies_earned{set="NPWR31606_00",game="Split Fiction",grade="silver"} 0
+ps5_trophies_earned{set="NPWR31606_00",game="Split Fiction",grade="bronze"} 2
+ps5_trophies_earned{set="NPWR28536_00",game="Cult of the Lamb",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR28536_00",game="Cult of the Lamb",grade="gold"} 2
+ps5_trophies_earned{set="NPWR28536_00",game="Cult of the Lamb",grade="silver"} 15
+ps5_trophies_earned{set="NPWR28536_00",game="Cult of the Lamb",grade="bronze"} 18
+ps5_trophies_earned{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="gold"} 0
+ps5_trophies_earned{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="silver"} 1
+ps5_trophies_earned{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",grade="bronze"} 0
+ps5_trophies_earned{set="NPWR22459_00",game="It Takes Two",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR22459_00",game="It Takes Two",grade="gold"} 3
+ps5_trophies_earned{set="NPWR22459_00",game="It Takes Two",grade="silver"} 0
+ps5_trophies_earned{set="NPWR22459_00",game="It Takes Two",grade="bronze"} 5
+ps5_trophies_earned{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="gold"} 1
+ps5_trophies_earned{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="silver"} 2
+ps5_trophies_earned{set="NPWR28403_00",game="FIFA 23-Trophäen",grade="bronze"} 9
+ps5_trophies_earned{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="gold"} 0
+ps5_trophies_earned{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="silver"} 0
+ps5_trophies_earned{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",grade="bronze"} 10
+ps5_trophies_earned{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="gold"} 0
+ps5_trophies_earned{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="silver"} 0
+ps5_trophies_earned{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",grade="bronze"} 4
+ps5_trophies_earned{set="NPWR20004_00",game="Returnal",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR20004_00",game="Returnal",grade="gold"} 0
+ps5_trophies_earned{set="NPWR20004_00",game="Returnal",grade="silver"} 0
+ps5_trophies_earned{set="NPWR20004_00",game="Returnal",grade="bronze"} 3
+ps5_trophies_earned{set="NPWR22392_00",game="God of War Ragnarök",grade="platinum"} 1
+ps5_trophies_earned{set="NPWR22392_00",game="God of War Ragnarök",grade="gold"} 4
+ps5_trophies_earned{set="NPWR22392_00",game="God of War Ragnarök",grade="silver"} 16
+ps5_trophies_earned{set="NPWR22392_00",game="God of War Ragnarök",grade="bronze"} 27
+ps5_trophies_earned{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="gold"} 0
+ps5_trophies_earned{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="silver"} 1
+ps5_trophies_earned{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",grade="bronze"} 53
+ps5_trophies_earned{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="gold"} 0
+ps5_trophies_earned{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="silver"} 0
+ps5_trophies_earned{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",grade="bronze"} 1
+ps5_trophies_earned{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="gold"} 1
+ps5_trophies_earned{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="silver"} 3
+ps5_trophies_earned{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",grade="bronze"} 31
+ps5_trophies_earned{set="NPWR21008_00",game="Horizon Forbidden West",grade="platinum"} 1
+ps5_trophies_earned{set="NPWR21008_00",game="Horizon Forbidden West",grade="gold"} 1
+ps5_trophies_earned{set="NPWR21008_00",game="Horizon Forbidden West",grade="silver"} 9
+ps5_trophies_earned{set="NPWR21008_00",game="Horizon Forbidden West",grade="bronze"} 55
+ps5_trophies_earned{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="gold"} 0
+ps5_trophies_earned{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="silver"} 0
+ps5_trophies_earned{set="NPWR20188_00",game="ASTRO's PLAYROOM",grade="bronze"} 4
+ps5_trophies_earned{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="gold"} 0
+ps5_trophies_earned{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="silver"} 0
+ps5_trophies_earned{set="NPWR20494_00",game="RIDERS REPUBLIC",grade="bronze"} 0
+ps5_trophies_earned{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="gold"} 0
+ps5_trophies_earned{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="silver"} 0
+ps5_trophies_earned{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",grade="bronze"} 3
+ps5_trophies_earned{set="NPWR22022_00",game="Fortnite",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR22022_00",game="Fortnite",grade="gold"} 0
+ps5_trophies_earned{set="NPWR22022_00",game="Fortnite",grade="silver"} 0
+ps5_trophies_earned{set="NPWR22022_00",game="Fortnite",grade="bronze"} 0
+ps5_trophies_earned{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="platinum"} 0
+ps5_trophies_earned{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="gold"} 0
+ps5_trophies_earned{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="silver"} 0
+ps5_trophies_earned{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen",grade="bronze"} 0
+# HELP ps5_trophy_set_changed_timestamp_seconds When a game's trophy progress last changed (it was played).
+# TYPE ps5_trophy_set_changed_timestamp_seconds gauge
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR21085_00",game="Grand Theft Auto VI"} 1796592921
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR34666_00",game="Hollow Knight: Silksong"} 1796587804
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR29410_00",game="SAROS"} 1796584384
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR49679_00",game="DAYS GONE REMASTERED"} 1796509849
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6"} 1796385305
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy"} 1764875801
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei"} 1763415272
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR31606_00",game="Split Fiction"} 1759756268
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb"} 1739130286
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition"} 1735125718
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR22459_00",game="It Takes Two"} 1734256363
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen"} 1718468791
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection"} 1714063287
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales"} 1714063286
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR20004_00",game="Returnal"} 1714063284
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök"} 1714063283
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT"} 1694863721
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart"} 1690120315
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™"} 1689358758
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West"} 1685309103
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR20188_00",game="ASTRO's PLAYROOM"} 1672779034
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR20494_00",game="RIDERS REPUBLIC"} 1672407456
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2"} 1671988481
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR22022_00",game="Fortnite"} 1671974507
+ps5_trophy_set_changed_timestamp_seconds{set="NPWR23153_00",game="„DEATHVERSE: LET IT DIE“-Trophäen"} 1671218185
+# HELP ps5_trophy_earned_timestamp_seconds When a trophy was earned: the trophy history of every game.
+# TYPE ps5_trophy_earned_timestamp_seconds gauge
+ps5_trophy_earned_timestamp_seconds{set="NPWR21085_00",game="Grand Theft Auto VI",trophy_id="1",trophy="Just Like Paradise",grade="bronze"} 1796352126
+ps5_trophy_earned_timestamp_seconds{set="NPWR29410_00",game="SAROS",trophy_id="44",trophy="Kehre stärker zurück",grade="bronze"} 1796379942
+ps5_trophy_earned_timestamp_seconds{set="NPWR46385_00",game="EA SPORTS™ UFC™ 6",trophy_id="6",trophy="Willkommen bei UFC 6",grade="bronze"} 1796386396
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="21",trophy="Herausforderung angenommen",grade="bronze"} 1764703535
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="44",trophy="Meister der Zaubersprüche",grade="silver"} 1764703426
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="16",trophy="Die Drachenverteidigung",grade="bronze"} 1763752571
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="41",trophy="Der Zweck heiligt den Hinterhalt",grade="silver"} 1763751778
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="25",trophy="Die Wurzel allen Übels",grade="bronze"} 1763078672
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="24",trophy="Das Weben geht weiter",grade="bronze"} 1763044082
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="35",trophy="Folge den Schmetterlingen",grade="bronze"} 1762967905
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="8",trophy="Hut ab vor dem Hüter",grade="bronze"} 1762961222
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="28",trophy="Stumpf und Stiel",grade="silver"} 1762810326
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="30",trophy="Gekonnt verprasst",grade="bronze"} 1762790843
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="4",trophy="Ein Gryffindor unter Gräbern",grade="bronze"} 1762790421
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="23",trophy="Ein Näschen für Magie",grade="bronze"} 1762749378
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="7",trophy="Troll gemacht",grade="bronze"} 1762740234
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="6",trophy="Erstklassig",grade="bronze"} 1762727139
+ps5_trophy_earned_timestamp_seconds{set="NPWR21175_00",game="Hogwarts Legacy",trophy_id="1",trophy="Von der sortierenden Sorte",grade="bronze"} 1700313526
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="0",trophy="Legendärer Onryō",grade="platinum"} 1763320860
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="16",trophy="Unerreicht",grade="bronze"} 1763320860
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="52",trophy="Sprache des Landes",grade="bronze"} 1762608248
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="6",trophy="Der Onryō ruht",grade="gold"} 1762604057
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="38",trophy="Gaben für einen Geist",grade="bronze"} 1762599134
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="5",trophy="Die Spinne",grade="bronze"} 1762598923
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="4",trophy="Der Drache",grade="bronze"} 1762542462
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="9",trophy="Zorn des Onryō",grade="bronze"} 1762375890
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="47",trophy="Meisterliche Kopfgeldjägerin",grade="gold"} 1762373114
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="40",trophy="Künstlerisches Auge",grade="bronze"} 1762370467
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="53",trophy="Für die Lebenden",grade="silver"} 1762367801
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="22",trophy="Sayonara",grade="bronze"} 1762306328
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="33",trophy="Für alle Anlässe",grade="silver"} 1762301204
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="42",trophy="Wächterin von Inari",grade="bronze"} 1762298673
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="13",trophy="Von einem Geist zum anderen",grade="bronze"} 1762298144
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="20",trophy="Aus der Hüfte",grade="bronze"} 1762296428
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="45",trophy="Körper, Geist und Seele",grade="silver"} 1762296056
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="44",trophy="Wölfe von Ezo",grade="bronze"} 1762275909
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="36",trophy="Schnellschuss",grade="bronze"} 1762204541
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="31",trophy="Wie der Vater, so die Tochter",grade="bronze"} 1762198660
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="49",trophy="Kind des Berges",grade="bronze"} 1762198621
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="35",trophy="Im Visier",grade="bronze"} 1762197737
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="3",trophy="Der Kitsune",grade="bronze"} 1761688829
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="7",trophy="Die Frau hinter der Maske",grade="bronze"} 1761686645
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="39",trophy="Trügerischer Fuchs",grade="bronze"} 1761684009
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="17",trophy="Kunai-Verteidigung",grade="bronze"} 1761592711
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="43",trophy="Wie die Mutter, so die Tochter",grade="bronze"} 1761506339
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="11",trophy="Weg der Kusarigama",grade="silver"} 1761376994
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="23",trophy="Gehört das Euch?",grade="bronze"} 1761376725
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="21",trophy="Eulenklaue",grade="bronze"} 1761372472
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="34",trophy="Werkzeuge einer Kriegerin",grade="bronze"} 1761369999
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="15",trophy="Eine Verschnaufpause",grade="bronze"} 1761353523
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="14",trophy="Sitturaynu",grade="bronze"} 1761352647
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="46",trophy="Speerfischen",grade="bronze"} 1761343981
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="12",trophy="Weg des Odachis",grade="silver"} 1761343810
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="2",trophy="Der Oni",grade="bronze"} 1761336277
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="10",trophy="Weg des Yari",grade="silver"} 1761287932
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="48",trophy="Momente der Besinnung",grade="silver"} 1761276402
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="30",trophy="Glückstalisman",grade="bronze"} 1761275383
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="18",trophy="Talent für Zerstörung",grade="bronze"} 1761270648
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="27",trophy="Buschfeuer",grade="bronze"} 1761269708
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="24",trophy="Der Schrecken",grade="bronze"} 1761263899
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="8",trophy="Zwillingswölfe",grade="bronze"} 1761042782
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="28",trophy="Sakesammlung",grade="bronze"} 1760955311
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="25",trophy="Wolfsköder",grade="bronze"} 1760865135
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="29",trophy="Sehr überzeugend",grade="bronze"} 1760622985
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="32",trophy="Rein dekorativ",grade="bronze"} 1760300811
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="37",trophy="Vermächtnis",grade="bronze"} 1760299196
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="19",trophy="Ein Name für einen Freund",grade="bronze"} 1760043425
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="26",trophy="Zwei wie einer",grade="bronze"} 1759931902
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="50",trophy="Gut mit Münzen",grade="bronze"} 1759928309
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="41",trophy="Andenken",grade="bronze"} 1759842922
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="51",trophy="Lagerfeuer-Darbietung",grade="bronze"} 1759781798
+ps5_trophy_earned_timestamp_seconds{set="NPWR51746_00",game="Ghost of Yōtei",trophy_id="1",trophy="Neues Spiel+",grade="bronze"} 1759775984
+ps5_trophy_earned_timestamp_seconds{set="NPWR31606_00",game="Split Fiction",trophy_id="9",trophy="Taser-Chaos",grade="bronze"} 1750010934
+ps5_trophy_earned_timestamp_seconds{set="NPWR31606_00",game="Split Fiction",trophy_id="13",trophy="Fütter mich",grade="bronze"} 1749989685
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="45",trophy="Ästhetik des Lamms",grade="bronze"} 1737920609
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="16",trophy="Heilung",grade="silver"} 1737907300
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="46",trophy="Regenerieren",grade="bronze"} 1737906117
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="41",trophy="Anführer der Anführer",grade="silver"} 1737899862
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="14",trophy="Ordnung",grade="silver"} 1736622294
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="44",trophy="Apostel",grade="bronze"} 1736614422
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="13",trophy="Nichts Böses tun",grade="gold"} 1735518906
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="47",trophy="Mehre die Herde",grade="bronze"} 1735513778
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="8",trophy="Herde aller",grade="gold"} 1735512364
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="12",trophy="Nichts Böses denken",grade="silver"} 1735492208
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="34",trophy="Die Lehre",grade="silver"} 1735491114
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="29",trophy="Fülle an Flüchen",grade="silver"} 1735485734
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="36",trophy="Glücksmeister",grade="silver"} 1735484157
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="19",trophy="Anführer des Kreuzzugs",grade="silver"} 1735137855
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="11",trophy="Nichts Böses hören",grade="silver"} 1735130147
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="18",trophy="Hüter der Geheimnisse",grade="bronze"} 1735128715
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="27",trophy="Horter des Reichtums",grade="silver"} 1735127458
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="28",trophy="Fülle an Waffen",grade="silver"} 1734304287
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="23",trophy="Lehre ein Lamm zu fischen",grade="silver"} 1734293037
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="30",trophy="Hingabe",grade="silver"} 1734291502
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="10",trophy="Nichts Böses sagen",grade="bronze"} 1734287084
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="33",trophy="Kannibale",grade="bronze"} 1734282531
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="25",trophy="Opferlamm",grade="bronze"} 1734275591
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="4",trophy="Der erste Tod",grade="bronze"} 1734275563
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="20",trophy="Bringer des Lichts",grade="bronze"} 1734272528
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="7",trophy="Herde der Vielen",grade="silver"} 1734270463
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="9",trophy="Nichts Böses sehen",grade="bronze"} 1734270109
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="35",trophy="Glücksspiel",grade="bronze"} 1734266873
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="6",trophy="Die Herde wächst",grade="silver"} 1734265304
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="24",trophy="Überschreiter von Schwellen",grade="bronze"} 1734263673
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="31",trophy="Verwandlung",grade="bronze"} 1734262214
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="3",trophy="Prediger der Wahrheit",grade="bronze"} 1734260334
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="5",trophy="Tod den Ungläubigen",grade="bronze"} 1734259674
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="1",trophy="Cult of the Lamb",grade="bronze"} 1734258565
+ps5_trophy_earned_timestamp_seconds{set="NPWR28536_00",game="Cult of the Lamb",trophy_id="2",trophy="Sünden des Fleisches",grade="bronze"} 1734258093
+ps5_trophy_earned_timestamp_seconds{set="NPWR29727_00",game="The Outer Worlds: Spacer’s Choice Edition",trophy_id="32",trophy="Willkommen auf Halcyon!",grade="silver"} 1734308519
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="18",trophy="Schrecken der sieben Weltmeere",grade="bronze"} 1731265618
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="15",trophy="Verloren und gefunden",grade="bronze"} 1731262269
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="13",trophy="Profi-Plattformer",grade="gold"} 1718488881
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="8",trophy="Ein-Bruch in die Bank",grade="gold"} 1718472610
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="9",trophy="Knallharter Draufgänger",grade="gold"} 1718470787
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="7",trophy="Völlig losgelöst",grade="bronze"} 1717346678
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="4",trophy="Schicke Pose",grade="bronze"} 1714915049
+ps5_trophy_earned_timestamp_seconds{set="NPWR22459_00",game="It Takes Two",trophy_id="3",trophy="Fragwürdige Freundschaft",grade="bronze"} 1714913351
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="38",trophy="Best-of-5",grade="bronze"} 1717344760
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="22",trophy="Einstieg",grade="silver"} 1688313229
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="37",trophy="Europalegende",grade="gold"} 1675889419
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="9",trophy="Idee & Umsetzung",grade="bronze"} 1675631158
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="23",trophy="Abgespielt",grade="bronze"} 1675115399
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="13",trophy="Teamaufbau-Profi",grade="silver"} 1674501904
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="15",trophy="Taktikgenie",grade="bronze"} 1672692801
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="17",trophy="Abwehrriegel",grade="bronze"} 1672692366
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="14",trophy="Siegesformel",grade="bronze"} 1672324071
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="8",trophy="Standard-Ass",grade="bronze"} 1672322577
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="11",trophy="Powerschuss",grade="bronze"} 1672318731
+ps5_trophy_earned_timestamp_seconds{set="NPWR28403_00",game="FIFA 23-Trophäen",trophy_id="19",trophy="Moment mal",grade="bronze"} 1672261604
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="1",trophy="Uncharted™: The Lost Legacy",grade="bronze"} 1707002499
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="2",trophy="Schatz gehoben! (Leicht)",grade="bronze"} 1707002499
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="3",trophy="Schatz gehoben! (Mittel)",grade="bronze"} 1707002499
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="16",trophy="Zerbrich dir darüber nicht den Kopf",grade="bronze"} 1704571381
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="13",trophy="Notiz nehmen",grade="bronze"} 1704567301
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="11",trophy="Schreib‘s dir auf",grade="bronze"} 1704566943
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="15",trophy="Mit ganz viel Köpfchen!",grade="bronze"} 1704564854
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="18",trophy="Heimlich, still und leise",grade="bronze"} 1704564540
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="48",trophy="Ich hab‘s noch drauf!",grade="bronze"} 1704557245
+ps5_trophy_earned_timestamp_seconds{set="NPWR26589_00",game="Uncharted™: Legacy of Thieves Collection",trophy_id="7",trophy="Erster Schatz",grade="bronze"} 1700333730
+ps5_trophy_earned_timestamp_seconds{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",trophy_id="41",trophy="Den Anzug modifizieren",grade="bronze"} 1700320204
+ps5_trophy_earned_timestamp_seconds{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",trophy_id="23",trophy="Der Harlem-Express",grade="bronze"} 1700320152
+ps5_trophy_earned_timestamp_seconds{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",trophy_id="44",trophy="Ein Geschenk von Pete",grade="bronze"} 1700316274
+ps5_trophy_earned_timestamp_seconds{set="NPWR20684_00",game="Marvel's Spider-Man: Miles Morales",trophy_id="18",trophy="Rhino-Rodeo",grade="bronze"} 1700315167
+ps5_trophy_earned_timestamp_seconds{set="NPWR20004_00",game="Returnal",trophy_id="17",trophy="Rätselhafte Botschaften",grade="bronze"} 1708114629
+ps5_trophy_earned_timestamp_seconds{set="NPWR20004_00",game="Returnal",trophy_id="24",trophy="Adrenalinspitze",grade="bronze"} 1690568559
+ps5_trophy_earned_timestamp_seconds{set="NPWR20004_00",game="Returnal",trophy_id="26",trophy="Ewige Rückkehr",grade="bronze"} 1689702580
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="41",trophy="Wanderer",grade="bronze"} 1702744103
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="43",trophy="Kampf im Forum",grade="bronze"} 1702740251
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="47",trophy="Du schon wieder?",grade="bronze"} 1702737698
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="45",trophy="Aufgabe verstanden",grade="bronze"} 1702737031
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="44",trophy="Alle auf einen Streich",grade="bronze"} 1702736345
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="36",trophy="Gott der Hoffnung",grade="silver"} 1702732075
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="42",trophy="Statuen-Wahrsagung",grade="bronze"} 1702726624
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="40",trophy="Becken der Erinnerung",grade="bronze"} 1702676432
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="39",trophy="Blut, Schweiß und Týr",grade="bronze"} 1702673909
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="38",trophy="Dunkle Odyssee",grade="bronze"} 1702670274
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="46",trophy="Stilpunkte",grade="bronze"} 1702503747
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="37",trophy="Einladung angenommen",grade="bronze"} 1702499384
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="0",trophy="Der Bär und der Wolf",grade="platinum"} 1682261943
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="18",trophy="Sammler",grade="silver"} 1682261943
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="17",trophy="Phalanx",grade="silver"} 1682261138
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="32",trophy="Bindungsbereit",grade="gold"} 1682261033
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="3",trophy="Der Museumsleiter",grade="bronze"} 1682258785
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="2",trophy="Der Bibliothekar",grade="bronze"} 1682255342
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="1",trophy="God of War Ragnarök: Valhalla",grade="bronze"} 1682249334
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="35",trophy="Die wahre Königin",grade="gold"} 1682198762
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="34",trophy="Schwerer Fehler",grade="gold"} 1682195232
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="21",trophy="Begräbnis für einen Freund",grade="silver"} 1682191394
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="33",trophy="Ragnarök",grade="gold"} 1680381665
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="29",trophy="Rechtmäßiger Ort",grade="silver"} 1680372280
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="7",trophy="Voller Bauch",grade="silver"} 1680371315
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="28",trophy="Beste Freunde",grade="silver"} 1680369350
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="31",trophy="Feuerprüfungen",grade="silver"} 1680365400
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="16",trophy="Gemeinsam besser",grade="bronze"} 1680296824
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="27",trophy="Invasive Spezies",grade="silver"} 1679855224
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="30",trophy="Reinen Herzens",grade="silver"} 1679850738
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="20",trophy="Wie‘s so läuft",grade="silver"} 1678656344
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="19",trophy="Drachentöter",grade="silver"} 1678645012
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="15",trophy="Wohlverdiente Strafe",grade="bronze"} 1678635087
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="24",trophy="Gufa total",grade="silver"} 1678615649
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="14",trophy="Von der Leine gelassen",grade="bronze"} 1678568419
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="6",trophy="Spartanische Methoden",grade="silver"} 1678565624
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="22",trophy="Rebellenanführer",grade="bronze"} 1678560502
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="26",trophy="Es war ein guter Tag",grade="silver"} 1676229342
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="23",trophy="Neue Freunde",grade="bronze"} 1676225169
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="12",trophy="Wurzel des Problems",grade="bronze"} 1676206987
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="4",trophy="Wie alles begann",grade="bronze"} 1676206893
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="11",trophy="Hinterhofkeilerei",grade="bronze"} 1675189594
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="13",trophy="Der Kessel",grade="bronze"} 1675185261
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="25",trophy="Wiedergutmachung",grade="silver"} 1672482310
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="5",trophy="Auf Hochglanz",grade="bronze"} 1672411228
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="8",trophy="Rost abschlagen",grade="bronze"} 1672332483
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="10",trophy="Blutschuld",grade="bronze"} 1671927254
+ps5_trophy_earned_timestamp_seconds{set="NPWR22392_00",game="God of War Ragnarök",trophy_id="9",trophy="Eine bärige Begegnung",grade="bronze"} 1671925522
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="23",trophy="Baumeister",grade="bronze"} 1694704741
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="18",trophy="Geburt einer Legende",grade="bronze"} 1694553623
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="51",trophy="Jäger des Gottesteilchens",grade="bronze"} 1694117826
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="20",trophy="Eine helfende Hand",grade="bronze"} 1694034494
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="39",trophy="Stimmen aus der Vergangenheit",grade="bronze"} 1694034467
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="52",trophy="Schnipp, schnapp",grade="bronze"} 1694029481
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="15",trophy="Danke für alles",grade="silver"} 1693693474
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="14",trophy="Vielen Dank, Sam",grade="bronze"} 1693688929
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="13",trophy="Sie wartet auf dich, am Strand",grade="bronze"} 1693684539
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="12",trophy="Gib mir mein Baby zurück",grade="bronze"} 1693417968
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="11",trophy="Ich bin dein Die-Hard Man",grade="bronze"} 1693329878
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="10",trophy="Das Gottesteilchen",grade="bronze"} 1693324886
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="41",trophy="Kinderbetreuer",grade="bronze"} 1693246044
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="9",trophy="Sechzig Tode und sechzig Geburten an einem Tag",grade="bronze"} 1693243113
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="8",trophy="„BB“",grade="bronze"} 1692898841
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="7",trophy="BBs: Eine Brücke zwischen dieser Welt und dem Jenseits",grade="bronze"} 1692896085
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="6",trophy="Wir sind wieder vereint",grade="bronze"} 1692739725
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="38",trophy="Mail um Mail",grade="bronze"} 1692529694
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="48",trophy="Liefersüchtig!?",grade="bronze"} 1692528428
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="56",trophy="Bote im öffentlichen Dienst",grade="bronze"} 1692453038
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="5",trophy="BB ...",grade="bronze"} 1690492368
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="4",trophy="Hart im Nehmen",grade="bronze"} 1690150332
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="30",trophy="Der beliebteste Bote der Welt",grade="bronze"} 1690121303
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="21",trophy="Die Roboterrevolution",grade="bronze"} 1690050942
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="37",trophy="Eintauchen und durchatmen",grade="bronze"} 1690033171
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="49",trophy="Kräftiger Bote",grade="bronze"} 1690028187
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="17",trophy="Lieferungen ausgeführt",grade="bronze"} 1690027385
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="59",trophy="Alle Wege führen in die UCA",grade="bronze"} 1690020690
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="40",trophy="Pfadfinder",grade="bronze"} 1689979895
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="50",trophy="Weit gereist",grade="bronze"} 1689962240
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="3",trophy="Wir brauchen dich",grade="bronze"} 1689890864
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="32",trophy="Der Großzügige",grade="bronze"} 1689884511
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="55",trophy="Ein Rufen in der Finsternis",grade="bronze"} 1689879678
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="45",trophy="Fängerkiller",grade="bronze"} 1689876131
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="29",trophy="Ein Bote für alle",grade="bronze"} 1689868127
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="16",trophy="Alltägliche Lieferung",grade="bronze"} 1689868116
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="42",trophy="Segen des Babys",grade="bronze"} 1689865143
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="47",trophy="Stiefel sind die besten Freunde des Boten",grade="bronze"} 1689864998
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="54",trophy="Schlaf gut, kleines BB",grade="bronze"} 1689807616
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="43",trophy="Berühmter Bote",grade="bronze"} 1689807096
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="26",trophy="Gute Verbindung",grade="bronze"} 1689807009
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="36",trophy="Anpassungsfan",grade="bronze"} 1689806974
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="33",trophy="Chiraler Handwerker",grade="bronze"} 1689806920
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="58",trophy="Ich konnte es nicht mehr halten!",grade="bronze"} 1689806699
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="34",trophy="Wissensdurst",grade="bronze"} 1689806380
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="61",trophy="Brücken bauen",grade="bronze"} 1689804818
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="46",trophy="Gesundes Nickerchen",grade="bronze"} 1689804347
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="24",trophy="Ein neuer Tag für die UCA",grade="bronze"} 1689799122
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="22",trophy="Baulehrling",grade="bronze"} 1689798157
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="60",trophy="Beruhigende Klänge",grade="bronze"} 1689796853
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="2",trophy="Der Wiederaufbau Amerikas",grade="bronze"} 1689722658
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="28",trophy="Liken und geliked werden",grade="bronze"} 1689721185
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="1",trophy="Bote durch und durch",grade="bronze"} 1689715375
+ps5_trophy_earned_timestamp_seconds{set="NPWR21859_00",game="DEATH STRANDING DIRECTOR'S CUT",trophy_id="31",trophy="Barmherziger Samariter",grade="bronze"} 1689715311
+ps5_trophy_earned_timestamp_seconds{set="NPWR20842_00",game="Ratchet & Clank: Rift Apart",trophy_id="1",trophy="Gespalten",grade="bronze"} 1690018801
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="47",trophy="Wachstumsschub",grade="bronze"} 1688310253
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="27",trophy="Star Tours",grade="silver"} 1688294197
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="13",trophy="Ein Ort namens Heimat",grade="gold"} 1688221831
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="12",trophy="In den Abyss",grade="bronze"} 1688217040
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="37",trophy="Caij-Match",grade="silver"} 1688215798
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="11",trophy="Am Abgrund",grade="bronze"} 1685897571
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="10",trophy="Tragödie",grade="bronze"} 1685887393
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="9",trophy="Auf Kurs nach Tanalorr",grade="bronze"} 1685816059
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="14",trophy="Han Slowlo",grade="bronze"} 1685815248
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="16",trophy="Du hast einen Freund",grade="bronze"} 1685813728
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="52",trophy="Der Weg der Jedi",grade="bronze"} 1685805903
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="32",trophy="Ihnen geht es sicherlich gut",grade="bronze"} 1685803173
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="45",trophy="Vollständig ausgerüstet",grade="bronze"} 1685800670
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="19",trophy="Kanonesch",grade="bronze"} 1685738332
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="34",trophy="Das ist eine Falle",grade="bronze"} 1685392668
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="48",trophy="Glücksspiel",grade="silver"} 1685384535
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="40",trophy="Greezy bringt's",grade="bronze"} 1685380441
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="31",trophy="Putzarbeiten",grade="bronze"} 1685379422
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="8",trophy="Aus Bedlam-Händen",grade="bronze"} 1685374645
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="33",trophy="Skywalker",grade="bronze"} 1685368528
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="7",trophy="Für den Pfad",grade="bronze"} 1685220877
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="50",trophy="Aufklärung",grade="bronze"} 1685208490
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="30",trophy="Das ist nicht wie Podrennen",grade="bronze"} 1685176127
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="38",trophy="Puck-egal",grade="bronze"} 1685174576
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="18",trophy="Sie haben es nicht kommen sehen",grade="bronze"} 1685164761
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="6",trophy="Unter den Meistern",grade="bronze"} 1685130697
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="5",trophy="Überlebende, wir passen uns an",grade="bronze"} 1685124981
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="4",trophy="Die Vergangenheit wird zur Gegenwart",grade="bronze"} 1683485078
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="23",trophy="Gleich und Gleich streiten sich gerne",grade="bronze"} 1683459068
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="36",trophy="Kann man den Bogling streicheln?",grade="bronze"} 1683459026
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="3",trophy="Setz dich hin",grade="bronze"} 1683458592
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="26",trophy="Riposte",grade="bronze"} 1683458173
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="17",trophy="Fang!",grade="bronze"} 1683457665
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="2",trophy="Für Saw Gerrera",grade="bronze"} 1683412273
+ps5_trophy_earned_timestamp_seconds{set="NPWR33639_00",game="STAR WARS Jedi: Survivor™",trophy_id="1",trophy="Duell auf den Dächern",grade="bronze"} 1683410769
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="68",trophy="Stufe 60 erreicht",grade="bronze"} 1684365016
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="66",trophy="Londra und seinen Horus besiegt",grade="silver"} 1684364679
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="65",trophy="Den Quen geholfen",grade="bronze"} 1684359947
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="71",trophy="Phantomhandschuh verbessert",grade="silver"} 1684359613
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="70",trophy="Elite-Spule oder -Gewebe ausgerüstet",grade="bronze"} 1684272492
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="64",trophy="Londra konfrontiert",grade="bronze"} 1684270983
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="63",trophy="Die Auferstehung entdeckt",grade="bronze"} 1684178192
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="0",trophy="Alle Trophäen erlangt",grade="platinum"} 1676592387
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="27",trophy="Alle 3 Streifen in allen Jagdgebieten erhalten",grade="silver"} 1676592387
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="41",trophy="Maschinen-Streit-Herausforderer besiegt",grade="bronze"} 1676589406
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="23",trophy="Asera besiegt",grade="silver"} 1676585537
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="58",trophy="Färbeblumen verwendet",grade="bronze"} 1676581938
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="32",trophy="Alle normalen Reitmaschinen geritten",grade="bronze"} 1676580112
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="36",trophy="2 Maschinenrennen gewonnen",grade="bronze"} 1676403926
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="48",trophy="10 Maschinenarten überbrückt",grade="bronze"} 1676396925
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="25",trophy="Alle Kerne überbrückt",grade="silver"} 1676204176
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="21",trophy="Alle Langhälse überbrückt",grade="silver"} 1675611259
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="52",trophy="3 Outfits verbessert",grade="bronze"} 1675608774
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="14",trophy="Nemesis entdeckt",grade="gold"} 1675533169
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="33",trophy="Alle Maschinenarten gescannt",grade="silver"} 1675530260
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="35",trophy="2 Flug-Reitmaschinen-Quests abgeschlossen",grade="bronze"} 1675298224
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="13",trophy="Auf den Flügeln der Zehn geflogen",grade="bronze"} 1675293925
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="3",trophy="Stufe 50 erreicht",grade="silver"} 1675290852
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="30",trophy="Alle Kampfmaschinen erledigt",grade="bronze"} 1674764612
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="19",trophy="Alvas Daten geborgen",grade="bronze"} 1674684077
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="17",trophy="Kotallo geholfen",grade="bronze"} 1674597367
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="56",trophy="Fertigkeitenbaum erlernt",grade="silver"} 1674595088
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="12",trophy="Faros Schicksal enthüllt",grade="bronze"} 1674592197
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="18",trophy="Die Landgötter geheilt",grade="bronze"} 1674227495
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="10",trophy="DEMETER beschafft",grade="bronze"} 1674182930
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="40",trophy="Arena-Herausforderungssatz abgeschlossen",grade="bronze"} 1674159761
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="49",trophy="Das Fortdauern bezwungen",grade="bronze"} 1674158034
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="28",trophy="Alle Beschaffungsmaschinen erledigt",grade="bronze"} 1674151872
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="43",trophy="Alle Elementzustände benutzt",grade="bronze"} 1674151195
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="42",trophy="Alle Waffenklassen erlangt",grade="bronze"} 1674051749
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="29",trophy="Alle Aufklärermaschinen erledigt",grade="bronze"} 1674047534
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="8",trophy="AETHER beschafft",grade="bronze"} 1673912925
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="31",trophy="Alle Transportmaschinen erledigt",grade="bronze"} 1673876416
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="2",trophy="Horizon Forbidden West: Burning Shores",grade="bronze"} 1673871212
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="34",trophy="Einen langen Gleitflug abgeschlossen",grade="bronze"} 1673870407
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="50",trophy="Einen Mut-Stoß vollständig verbessert",grade="bronze"} 1673833583
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="47",trophy="5 schwere Waffen aufgehoben",grade="bronze"} 1673827912
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="11",trophy="Beta geborgen",grade="bronze"} 1673822547
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="9",trophy="POSEIDON beschafft",grade="bronze"} 1673818654
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="55",trophy="3 Waffentechniken freigeschaltet",grade="bronze"} 1673809669
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="57",trophy="5 verschiedene Sammelobjekte erlangt",grade="bronze"} 1673809272
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="38",trophy="4 Rebellen-Außenposten abgeschlossen",grade="bronze"} 1673807894
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="24",trophy="Ersten Kern überbrückt",grade="bronze"} 1673796972
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="15",trophy="Einen Wüsten-Kommandanten ausgewählt",grade="bronze"} 1673793467
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="44",trophy="3 Nahkampf-Kombos durchgeführt",grade="bronze"} 1673786870
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="39",trophy="3 Reliktruinen abgeschlossen",grade="bronze"} 1673624454
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="26",trophy="3 Streifen in einem Jagdgebiet erhalten",grade="bronze"} 1673620958
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="54",trophy="Waffe mit Spulen verbessert",grade="bronze"} 1673615217
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="37",trophy="Beuteverträge-Satz abgeschlossen",grade="bronze"} 1673612729
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="1",trophy="Neues Spiel+",grade="bronze"} 1673612723
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="22",trophy="Erstes Rebellenlager abgeschlossen",grade="bronze"} 1673564389
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="7",trophy="Die Basis eingerichtet",grade="bronze"} 1673562046
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="53",trophy="Jede Beutelart verbessert",grade="bronze"} 1673554615
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="16",trophy="Den Schrecken gerettet",grade="bronze"} 1673551164
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="46",trophy="100 Bauteile abgerissen",grade="bronze"} 1673524290
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="20",trophy="Ersten Langhals überbrückt",grade="bronze"} 1673522872
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="6",trophy="Der Gesandtschaft beigewohnt",grade="bronze"} 1673464788
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="51",trophy="3 Waffen verbessert",grade="bronze"} 1673461916
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="5",trophy="Den Weg zur Gesandtschaft gesichert",grade="bronze"} 1673389055
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="45",trophy="10 Maschinen durch Tarn-Kill getötet",grade="bronze"} 1673367993
+ps5_trophy_earned_timestamp_seconds{set="NPWR21008_00",game="Horizon Forbidden West",trophy_id="4",trophy="Den Schrecken erreicht",grade="bronze"} 1672018354
+ps5_trophy_earned_timestamp_seconds{set="NPWR20188_00",game="ASTRO's PLAYROOM",trophy_id="30",trophy="Höllentaucher",grade="bronze"} 1671920609
+ps5_trophy_earned_timestamp_seconds{set="NPWR20188_00",game="ASTRO's PLAYROOM",trophy_id="5",trophy="So gut wie neu",grade="bronze"} 1671920233
+ps5_trophy_earned_timestamp_seconds{set="NPWR20188_00",game="ASTRO's PLAYROOM",trophy_id="41",trophy="It's All In The Mind",grade="bronze"} 1671919404
+ps5_trophy_earned_timestamp_seconds{set="NPWR20188_00",game="ASTRO's PLAYROOM",trophy_id="11",trophy="Eins geschafft, jetzt noch ... viele!",grade="bronze"} 1671115067
+ps5_trophy_earned_timestamp_seconds{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",trophy_id="6",trophy="Mal wieder zur Schule",grade="bronze"} 1671985333
+ps5_trophy_earned_timestamp_seconds{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",trophy_id="26",trophy="Kombostoß",grade="bronze"} 1671985333
+ps5_trophy_earned_timestamp_seconds{set="NPWR22176_00",game="Tony Hawk's Pro Skater 1 + 2",trophy_id="1",trophy="Schluss mit Ferien",grade="bronze"} 1671929532
+# HELP ps5_play_today_seconds How long a title ran today (ps5-ha counts while it runs).
+# TYPE ps5_play_today_seconds gauge
+ps5_play_today_seconds{title_id="PPSA38500"} 10721
+ps5_play_today_seconds{title_id="PPSA99050"} 116
+ps5_play_today_seconds{title_id="PPSA99005"} 12
+ps5_play_today_seconds{title_id="PPSA97979"} 3
+ps5_play_today_seconds{title_id="PPSA07631"} 475
+ps5_play_today_seconds{title_id="PPSA12544"} 1760
+# HELP ps5_play_run_seconds How long the running title has run without a break; 0 when none runs.
+# TYPE ps5_play_run_seconds gauge
+ps5_play_run_seconds{title_id="PPSA38500"} 2973
+# HELP ps5_play_total_seconds How long a title ran in all (the console's log of about two months, then ps5-ha).
+# TYPE ps5_play_total_seconds counter
+ps5_play_total_seconds{title_id="PPSA38500",game="Grand Theft Auto VI"} 64319
+ps5_play_total_seconds{title_id="PPSA07631",game="SAROS"} 4061
+ps5_play_total_seconds{title_id="PPSA12544",game="Hollow Knight: Silksong"} 1916
+ps5_play_total_seconds{title_id="PPSA23566",game="EA SPORTS™ UFC™ 6"} 533
+ps5_play_total_seconds{title_id="PPSA28180",game="Days Gone: Remastered"} 415
+ps5_play_total_seconds{title_id="PPSA03671",game="Marvel's Wolverine"} 184
+ps5_play_total_seconds{title_id="PPSA28997",game="PPSA28997"} 122
+# HELP ps5_play_sessions_total How often a title was started.
+# TYPE ps5_play_sessions_total counter
+ps5_play_sessions_total{title_id="PPSA38500",game="Grand Theft Auto VI"} 19
+ps5_play_sessions_total{title_id="PPSA07631",game="SAROS"} 5
+ps5_play_sessions_total{title_id="PPSA12544",game="Hollow Knight: Silksong"} 3
+ps5_play_sessions_total{title_id="PPSA23566",game="EA SPORTS™ UFC™ 6"} 1
+ps5_play_sessions_total{title_id="PPSA28180",game="Days Gone: Remastered"} 2
+ps5_play_sessions_total{title_id="PPSA03671",game="Marvel's Wolverine"} 3
+ps5_play_sessions_total{title_id="PPSA28997",game="PPSA28997"} 1
+# HELP ps5_play_last_timestamp_seconds When a title last ran.
+# TYPE ps5_play_last_timestamp_seconds gauge
+ps5_play_last_timestamp_seconds{title_id="PPSA38500",game="Grand Theft Auto VI"} 1796595890
+ps5_play_last_timestamp_seconds{title_id="PPSA07631",game="SAROS"} 1796586136
+ps5_play_last_timestamp_seconds{title_id="PPSA12544",game="Hollow Knight: Silksong"} 1796589558
+ps5_play_last_timestamp_seconds{title_id="PPSA23566",game="EA SPORTS™ UFC™ 6"} 1796386410
+ps5_play_last_timestamp_seconds{title_id="PPSA28180",game="Days Gone: Remastered"} 1796511221
+ps5_play_last_timestamp_seconds{title_id="PPSA03671",game="Marvel's Wolverine"} 1796509075
+ps5_play_last_timestamp_seconds{title_id="PPSA28997",game="PPSA28997"} 1796423030

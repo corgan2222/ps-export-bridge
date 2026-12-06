@@ -1,3 +1,9 @@
+## Unreleased
+
+- Web page, demo mode: `?demo=auto` walks through the installed games, one every 20 seconds, without a reload;
+  `&rotate=<id>,<id>` names the games. The choice of game switches without a reload in that mode.
+- `tools/make-demo.mjs` builds a static copy of the page with saved answers under `docs/demo`, for GitHub Pages.
+
 ## cards 0.9.1 · integration ha_ps5 0.6.1
 
 - ha_ps5: the running game's art, the trophy pictures and the game icons change when their address does; before,

@@ -111,7 +111,8 @@ try {
     writeFileSync(join(outDir, "page-overview.png"), Buffer.from(top.data, "base64"));
     console.log("saved page-overview", size.w, "x", Math.round(end));
   }
-  for (const game of mode === "games" || mode === "page" ? [] : ["gta6", "yotei"]) {
+  // GAMES=<id>,<id> takes other games than the two of the README.
+  for (const game of mode === "games" || mode === "page" ? [] : (process.env.GAMES || "gta6,yotei").split(",")) {
     await send("Page.navigate", { url: `${base}/?demo=${game}` });
     await sleep(1500);
     await evaluate(`localStorage.setItem("ps5ha.lang", "en"); location.reload(); true`);

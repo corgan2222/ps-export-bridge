@@ -111,6 +111,33 @@ and Home Assistant gets the result, whichever way you chose.
 `http://<console-ip>:9161` shows everything live and holds every setting: the way to Home Assistant, what is sent,
 which measurements run, the trophy account and the games. It follows the browser's language (19 languages).
 
+**[▶ Try the live demo](https://corgan2222.github.io/ps5-ha/demo/)**: the real page with saved values, running in
+your browser. It walks through a few games by itself; nothing is sent anywhere.
+
+The top of the page takes the running game's art:
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/hogwarts-legacy-overview.png" alt="Hogwarts Legacy running" /></td>
+    <td><img src="./docs/screenshots/god-of-war-ragnarok-overview.png" alt="God of War Ragnarök running" /></td>
+  </tr>
+  <tr>
+    <td><img src="./docs/screenshots/saros-overview.png" alt="Saros running" /></td>
+    <td><img src="./docs/screenshots/yotei-overview.png" alt="Ghost of Yōtei running" /></td>
+  </tr>
+</table>
+
+Below it, the temperatures with every sensor and the CPU with its cores and power rails:
+
+<p align="center"><img src="./docs/screenshots/temperatures-cpu.png" width="900" alt="Temperatures and CPU" /></p>
+
+Play time per game, and the trophies of every game the console knows:
+
+<p align="center"><img src="./docs/screenshots/play-time.png" width="900" alt="Play time per game" /></p>
+<p align="center"><img src="./docs/screenshots/trophies.png" width="900" alt="Trophies per game" /></p>
+
+The settings sit on the same page: what Home Assistant gets, and which measurements run.
+
 <p align="center"><img src="./docs/screenshots/what-home-assistant-gets.png" width="800" alt="What Home Assistant gets, and the measurements" /></p>
 
 <details>
@@ -120,7 +147,7 @@ which measurements run, the trophy account and the games. It follows the browser
 
 `http://<console-ip>:9161/metrics` serves the same values as Prometheus text; `tools/monitoring/` holds a Prometheus
 and Grafana stack with a PS5 dashboard. `node tools/preview.mjs` shows the page with made-up values, without a
-console.
+console; `node tools/make-demo.mjs` builds the demo under `docs/demo`.
 
 ## 📦 What Home Assistant gets
 

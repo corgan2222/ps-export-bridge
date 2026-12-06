@@ -867,17 +867,23 @@ function renderNowPlaying(r, tr) {
 
 /* ?demo=<title ID or trophy set> (or gta6, yotei): the page acts as if that game ran, with its real name, art and
    trophy data from the console; play time, frame rate and the latest trophy's time are made up. In demo mode a
-   choice next to the language switches between the installed games. Nothing is sent anywhere. */
+   choice next to the language switches between the installed games. ?demo=auto walks through the installed games,
+   one every 20 seconds, or through those in &rotate=<id>,<id>. Nothing is sent anywhere. */
 var DEMO_ALIAS = { gta6: "PPSA38500", yotei: "NPWR51746_00" };
 var demoMatch = /[?&]demo=([A-Za-z0-9_]+)/.exec(location.search);
 var DEMO = !!demoMatch, demoTrophies = null, demoStart = Date.now(), demoGame = null;
-if (DEMO) {
-  var demoKey = DEMO_ALIAS[demoMatch[1]] || demoMatch[1].toUpperCase();
+var demoAuto = DEMO && demoMatch[1] === "auto", demoNames = {};
+var demoRotate = (/[?&]rotate=([A-Za-z0-9_,]+)/.exec(location.search) || ["", ""])[1].split(",").filter(Boolean);
+function demoPick(key) {
+  var demoKey = DEMO_ALIAS[key] || key.toUpperCase();
   /* Made-up play time, the same for a game every time: from a hash of its key. */
   var demoHash = 0;
   for (var i = 0; i < demoKey.length; i++) demoHash = (demoHash * 31 + demoKey.charCodeAt(i)) >>> 0;
-  demoGame = { id: demoKey, name: demoKey, run: 25 + demoHash % 95, total: 4 + demoHash % 140 };
+  demoGame = { id: demoKey, name: demoNames[demoKey] || demoKey, run: 25 + demoHash % 95, total: 4 + demoHash % 140 };
   demoGame.today = demoGame.run + demoHash % 120;
+  demoTrophies = null; demoStart = Date.now();
+  if ($("demoSel")) $("demoSel").value = demoKey;
+  demoLoad();
 }
 function applyDemo(s) {
   if (!DEMO) return s;
@@ -894,9 +900,10 @@ function applyDemo(s) {
 }
 /* The game's trophies from the list of trophy games (by set, or by the title ID of an installed game), in the shape
    api/game-trophies has. */
-if (DEMO) getJSON("api/trophy-games").then(function (list) {
+function demoLoad() { getJSON("api/trophy-games").then(function (list) {
+  var want = demoGame;
   (list.games || []).forEach(function (g) {
-    if (g.set !== demoGame.id && g.title_id !== demoGame.id) return;
+    if (want !== demoGame || (g.set !== demoGame.id && g.title_id !== demoGame.id)) return;
     if (demoGame.name === demoGame.id) demoGame.name = g.name;
     demoTrophies = { progress: g.progress, earned: g.earned, trophies: g.trophies, trophy_set: g.set, game: g.name, running: true,
       earned_platinum: g.earned_platinum, platinum: g.platinum, earned_gold: g.earned_gold, gold: g.gold,
@@ -905,7 +912,8 @@ if (DEMO) getJSON("api/trophy-games").then(function (list) {
       last_description_en: g.last_description_en, last_grade: g.last_grade, last_trophy_id: g.last_id,
       last_earned: new Date(Date.now() - 12 * 60000).toISOString() };
   });
-}).catch(function () {});
+}).catch(function () {}); }
+if (DEMO) demoPick(demoAuto ? demoRotate[0] || "gta6" : demoMatch[1]);
 /* The choice of game: every installed game; the name of the shown one comes from here when it is installed. */
 if (DEMO) getJSON("api/games").then(function (list) {
   var games = (list.games || []).slice().sort(function (x, y) { return x.name.localeCompare(y.name); });
@@ -916,7 +924,7 @@ if (DEMO) getJSON("api/games").then(function (list) {
   var known = false;
   games.forEach(function (g) {
     var o = document.createElement("option");
-    o.value = g.id; o.textContent = g.name;
+    o.value = g.id; o.textContent = g.name; demoNames[g.id] = g.name;
     if (g.id === demoGame.id) { known = true; demoGame.name = g.name; o.selected = true; }
     sel.appendChild(o);
   });
@@ -925,8 +933,13 @@ if (DEMO) getJSON("api/games").then(function (list) {
     o.value = demoGame.id; o.textContent = demoGame.name; o.selected = true;
     sel.insertBefore(o, sel.firstChild);
   }
-  sel.addEventListener("change", function () { location.search = "?demo=" + encodeURIComponent(this.value); });
+  sel.addEventListener("change", function () { if (demoAuto) { demoAuto = false; demoPick(this.value); } else location.search = "?demo=" + encodeURIComponent(this.value); });
   $("langSel").parentNode.insertBefore(sel, $("langSel"));
+  if (demoAuto) {
+    if (!demoRotate.length) demoRotate = games.map(function (g) { return g.id; });
+    var demoAt = 0;
+    setInterval(function () { if (demoAuto) demoPick(demoRotate[++demoAt % demoRotate.length]); }, 20000);
+  }
 }).catch(function () {});
 
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
