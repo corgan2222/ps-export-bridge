@@ -62,6 +62,10 @@ void playtotals_add(playtotals* t, const char* id, double s, int sessions, long 
 /* Adds the user's finished game sessions from the console's system logger database (sl2_log.db). The number of
    titles found, -1 when the database can't be read. */
 int playtotals_seed(playtotals* t, const char* sl2_path, unsigned user);
+/* Takes over from the console's log what the totals lack: a title they do not know, or one the log has more
+   time for. The totals are the log of the first start plus what was counted since, so the log never has more
+   unless the totals were lost (a power cut emptied the file once, 2026-12-06). The number of titles changed. */
+int playtotals_heal(playtotals* t, const playtotals* from_log);
 /* "TITLEID seconds sessions last run_start run_counted\n" per title. */
 bool playtotals_save(const playtotals* t, const char* path);
 /* False when the file is missing; a broken line is skipped. */

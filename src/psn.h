@@ -38,13 +38,18 @@ void psn_games(Buf* out, const trophy_game* console, int console_count, const ch
 /* A set's trophies as the network has them, with what the account earned and how rare each is:
    {"ok":true,"set","trophies":[...]} (psn_merge.h), or {"ok":false,"error"}. Two requests to Sony each time. */
 void psn_trophies(Buf* out, const char* set);
+/* A picture from Sony's picture servers (a game's or trophy's icon address from the lists) into out; its size, 0
+   when it is another server, does not fit or cannot be had. Sent without the account's token. */
+size_t psn_image(const char* url, unsigned char* out, size_t cap);
+/* Whether the account's lists were read since the start (or since "Forget"). */
+bool psn_lists_read(void);
 /* Adds the ticked games only the account has, from the lists read last (psn_merge_account_games); the new count. */
 int psn_add_ticked(const char* ticked, trophy_game* games, int count, int cap);
 /* The psn_ fields of each game from the lists read last (psn_merge_game); asks nobody. */
 void psn_fill(trophy_game* games, int count);
 /* A set's trophies as the network had them at the last read, at most cap; the count, 0 while there is none yet,
    with read_at the time of that read (unix seconds, 0 for none). Asks nobody: a set asked for here is read by
-   psn_keep_fresh from then on, for up to 32 sets: once, again when the account earned a trophy in it, else once a day. */
+   psn_keep_fresh from then on, for up to 80 sets: once, again when the account earned a trophy in it, else once a day. */
 int psn_kept_trophies(const char* set, psn_trophy* out, int cap, long long* read_at);
 /* The account as psn_overview last read it, for Home Assistant; false while there is none. Asks nobody. */
 bool psn_account(char* out, size_t cap);

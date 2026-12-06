@@ -139,6 +139,7 @@ static void notify_rich(const char* title, const char* body, const char* icon)
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static config g_config;
+static volatile int g_send_total, g_send_sent; /* games on their way to Home Assistant: of total, sent are through */
 static volatile int g_reconfigured; /* the config changed: connect again */
 static volatile int g_quit;
 static volatile int g_simulate_trophy; /* the web interface asked for a made-up trophy event */
@@ -184,6 +185,7 @@ static int handle(const char* method, const char* path, const char* request_body
 			g_config = next;
 			measure_set(g_config.measure);
 			g_reconfigured = 1;
+			g_send_sent = 0; /* the games go out again: the web page shows how far */
 			config_public_json(&g_config, body, cap);
 		}
 		pthread_mutex_unlock(&g_lock);
@@ -291,13 +293,17 @@ static void* count_playtime(void* unused)
 	pthread_mutex_unlock(&g_playtime_lock);
 	/* The first start takes the sessions the console still has in its log; from then on this payload counts. */
 	static playtotals loaded;
-	if (!playtotals_load(&loaded, PLAYTOTALS_PATH)) {
-		uint32_t user = 0;
-		if (launch_foreground_user(&user) == 0 && user != 0 && user != 0xffffffffu) {
-			int n = playtotals_seed(&loaded, SL2_LOG_PATH, user);
-			printf("[ps5-ha] play time: %d games from the console's log\n", n);
+	static playtotals from_log;
+	const bool had_file = playtotals_load(&loaded, PLAYTOTALS_PATH);
+	uint32_t user = 0;
+	if (launch_foreground_user(&user) == 0 && user != 0 && user != 0xffffffffu) {
+		/* Every start: the log gives the totals of the first start, and gives back what a lost file took. */
+		memset(&from_log, 0, sizeof(from_log));
+		const int n = playtotals_seed(&from_log, SL2_LOG_PATH, user);
+		const int healed = n >= 0 ? playtotals_heal(&loaded, &from_log) : 0;
+		if (healed || !had_file) {
 			mkdir(CONFIG_DIRECTORY, 0755);
-			if (n >= 0) playtotals_save(&loaded, PLAYTOTALS_PATH);
+			playtotals_save(&loaded, PLAYTOTALS_PATH);
 		}
 	}
 	pthread_mutex_lock(&g_playtime_lock);
@@ -342,8 +348,6 @@ static void* count_playtime(void* unused)
 static bool game_trophies(const char* title_id, trophy_game* out);
 static bool trophy_game_by_set(const char* set, trophy_game* out);
 static int trophy_games_copy(trophy_game* out, int cap);
-/* How far the games are on their way to Home Assistant: of g_send_total, g_send_sent are through. */
-static volatile int g_send_total, g_send_sent;
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -1821,6 +1825,37 @@ static int remove_old_trophy_images(mqtt* m)
 
 /* ps5/<id>/trophy_games (the sensor's list) and an image entity per chosen game: discovery and icon once per
    session, the attributes when they changed. Games no longer chosen are removed (empty retained messages). */
+/* The icon of a game the console has no picture for, from Sony's servers, as a JPEG; 0 when it cannot be had.
+   Loaded once and kept: every new connection to the broker sends the icons again. */
+static size_t account_icon(const char* key, const char* url, unsigned char* out, size_t cap)
+{
+	static struct {
+		char key[16];
+		unsigned char* jpeg;
+		size_t size;
+	} kept[GAMES_HA_MAX];
+	static int kept_count;
+	for (int i = 0; i < kept_count; i++)
+		if (strcmp(kept[i].key, key) == 0) {
+			if (kept[i].size && kept[i].size <= cap) memcpy(out, kept[i].jpeg, kept[i].size);
+			return kept[i].size <= cap ? kept[i].size : 0;
+		}
+	const size_t room = 3u << 20;
+	unsigned char* image = malloc(room);
+	const size_t len = image ? psn_image(url, image, room) : 0;
+	const size_t size = len ? art_jpeg_width(image, len, TROPHY_ICON_WIDTH, out, cap) : 0;
+	free(image);
+	if (kept_count < GAMES_HA_MAX) {
+		/* A failure is kept too, as size 0: no second try for every game at every connection. */
+		snprintf(kept[kept_count].key, sizeof(kept[kept_count].key), "%s", key);
+		kept[kept_count].jpeg = size ? malloc(size) : NULL;
+		if (kept[kept_count].jpeg) memcpy(kept[kept_count].jpeg, out, size);
+		kept[kept_count].size = kept[kept_count].jpeg ? size : 0;
+		kept_count++;
+	}
+	return size;
+}
+
 /* The account as a sensor (sensor.ps5_psn_account): the trophy level as its state, the name, picture and counts
    as attributes. Sent when the account is in use and its answer changed; removed when it is not in use. */
 static int publish_account(mqtt* m, const readings* r, const config* c, bool force)
@@ -1941,8 +1976,11 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	static char keys[GAMES_HA_MAX][16];
 	for (int i = 0; i < n; i++) discovery_game_key(games[i].title_id, games[i].set, keys[i], sizeof(keys[i]));
 	char config_topic[192], base[96], t[128];
+	/* With the account in use but its lists not read yet (the first half minute after a start, or Sony out of
+	   reach), the account's games are missing from the list: nothing is removed then, and the file stays. */
+	const bool whole = !(c->trophies && c->psn) || psn_lists_read();
 	/* Removed: games in the file of the last time that are not sent now. */
-	FILE* f = fopen(PUBLISHED_GAMES, "r");
+	FILE* f = whole ? fopen(PUBLISHED_GAMES, "r") : NULL;
 	char line[32];
 	while (f && fgets(line, sizeof(line), f)) {
 		line[strcspn(line, "\r\n")] = 0;
@@ -1961,7 +1999,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	}
 	if (f) fclose(f);
 	mkdir(CONFIG_DIRECTORY, 0755);
-	f = fopen(PUBLISHED_GAMES, "w");
+	f = whole ? fopen(PUBLISHED_GAMES, "w") : NULL;
 	g_send_total = n;
 	for (int i = 0; i < n; i++) {
 		g_send_sent = i;
@@ -2007,6 +2045,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 			if (!png && games[i].title_id[0]) png = read_app_icon(games[i].title_id, &len);
 			if (png) size = art_jpeg_width(png, len, TROPHY_ICON_WIDTH, jpeg, sizeof(jpeg));
 			free(png);
+			if (size == 0 && games[i].icon_url[0]) size = account_icon(keys[i], games[i].icon_url, jpeg, sizeof(jpeg));
 			if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
 			snprintf(t, sizeof(t), "%s/icon", base);
 			if (size) rc |= mqtt_publish(m, t, jpeg, size, 1);

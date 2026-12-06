@@ -1,3 +1,18 @@
+## ps5-ha 0.41.1
+
+- The account's games stay in Home Assistant across a restart: nothing is removed while the account's lists are
+  not read yet.
+
+## ps5-ha 0.41.0
+
+- Play time survives a power cut: the totals are written to the disk before the file takes its name, and at
+  every start the console's log gives back titles and time the totals lack. A power cut had left the file empty.
+- A game only the account has gets its picture from Sony's picture servers, loaded once, instead of a black
+  placeholder. Its platform is the account's (PS4, PS3) instead of "PS5".
+- The bar "Sending to Home Assistant" shows after a save and follows the games going out. Before, it asked once,
+  too early, and never showed.
+- The network's side of up to 80 sets is kept, read one set every five seconds.
+
 ## ps5-ha 0.40.2
 
 - The bar with "Save and send to Home Assistant" always shows above the account's table. Without open ticks its

@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../third_party/sqlite/sqlite3.h"
 
@@ -145,7 +146,9 @@ bool playtotals_save(const playtotals* t, const char* path)
 		const playtotal* e = &t->t[i];
 		fprintf(f, "%s %.0f %d %lld %lld %.0f\n", e->id, e->s, e->sessions, e->last, e->run_start, e->run_counted);
 	}
-	if (fclose(f) != 0 || rename(temporary, path) != 0) {
+	/* On the disk before the name changes: a power cut must not leave an empty file under the real name. */
+	const bool flushed = fflush(f) == 0 && fsync(fileno(f)) == 0;
+	if (fclose(f) != 0 || !flushed || rename(temporary, path) != 0) {
 		remove(temporary);
 		return false;
 	}
@@ -197,4 +200,26 @@ bool playtotals_load(playtotals* t, const char* path)
 	}
 	fclose(f);
 	return true;
+}
+
+int playtotals_heal(playtotals* t, const playtotals* from_log)
+{
+	int changed = 0;
+	for (int i = 0; i < from_log->count; i++) {
+		const playtotal* l = &from_log->t[i];
+		playtotal* mine = NULL;
+		for (int k = 0; k < t->count && !mine; k++)
+			if (strcmp(t->t[k].id, l->id) == 0) mine = &t->t[k];
+		if (!mine) {
+			if (t->count >= PLAYTOTAL_TITLES) continue;
+			t->t[t->count++] = *l;
+			changed++;
+		} else if (l->s > mine->s) {
+			mine->s = l->s;
+			if (l->sessions > mine->sessions) mine->sessions = l->sessions;
+			if (l->last > mine->last) mine->last = l->last;
+			changed++;
+		}
+	}
+	return changed;
 }

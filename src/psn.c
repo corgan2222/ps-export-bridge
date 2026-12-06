@@ -516,7 +516,7 @@ static void do_trophies(Buf* b, const char* set)
 }
 
 /* The sets whose trophies Home Assistant gets, kept fresh by psn_keep_fresh; under g_lists_lock. */
-#define PSN_KEPT_SETS 32
+#define PSN_KEPT_SETS 80
 #define PSN_KEPT_TROPHIES 256
 static struct {
 	char set[16];
@@ -583,6 +583,32 @@ bool psn_sign_in(char* error, size_t cap)
 	return fine;
 }
 
+size_t psn_image(const char* url, unsigned char* out, size_t cap)
+{
+	/* Sony's two picture servers only, and never with the account's token. */
+	if (strncmp(url, "https://psnobj.prod.dl.playstation.net/", 39) != 0 && strncmp(url, "https://image.api.playstation.com/", 34) != 0) return 0;
+	pthread_mutex_lock(&g_psn);
+	answer a = { (char*)out, cap, 0, "" };
+	CURL* curl = handle(url, true, &a);
+	long status = 0;
+	if (curl) {
+		curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
+		if (curl_easy_perform(curl) == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+		curl_easy_cleanup(curl);
+	}
+	pthread_mutex_unlock(&g_psn);
+	/* A picture that filled the room was cut: no picture. */
+	return status == 200 && a.len + 1 < cap ? a.len : 0;
+}
+
+bool psn_lists_read(void)
+{
+	pthread_mutex_lock(&g_lists_lock);
+	const bool read = g_lists_at != 0;
+	pthread_mutex_unlock(&g_lists_lock);
+	return read;
+}
+
 int psn_add_ticked(const char* ticked, trophy_game* games, int count, int cap)
 {
 	pthread_mutex_lock(&g_lists_lock);
@@ -647,7 +673,7 @@ void* psn_keep_fresh(void* unused)
 {
 	(void)unused;
 	for (int minute = 0;; minute++) {
-		sleep(minute ? 20 : 30); /* the first read soon after the start, once the network is up */
+		sleep(minute ? 5 : 30); /* the first read soon after the start, once the network is up */
 		pthread_mutex_lock(&g_psn);
 		load();
 		const long long now = (long long)time(NULL);
@@ -663,7 +689,7 @@ void* psn_keep_fresh(void* unused)
 				do_overview(&account);
 			}
 		}
-		/* The trophies of the wanted sets, when a set is new here or an hour old; one set every twenty seconds at most. */
+		/* The trophies of the wanted sets, when a set is new here or an hour old; one set every five seconds at most: two requests, far below the 300 in 15 minutes Sony allows. */
 		char set[16] = "";
 		int slot = -1;
 		pthread_mutex_lock(&g_lists_lock);

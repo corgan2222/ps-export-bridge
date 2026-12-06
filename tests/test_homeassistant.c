@@ -1171,6 +1171,19 @@ static void test_playtime(void)
 	remove("build/config/sl2_log.db");
 	ok("playtotals: no log, -1", playtotals_seed(&t, "build/config/missing.db", 7) == -1);
 
+	/* The totals lost all but today's half hour; the log still has the weeks before. */
+	static playtotals lost, log_has;
+	memset(&lost, 0, sizeof(lost));
+	memset(&log_has, 0, sizeof(log_has));
+	playtotals_add(&lost, "PPSA00001", 1800, 1, 5000);
+	playtotals_add(&lost, "PPSA00003", 7200, 2, 4000);
+	playtotals_add(&log_has, "PPSA00001", 50000, 16, 4500);
+	playtotals_add(&log_has, "PPSA00002", 3600, 4, 900);
+	playtotals_add(&log_has, "PPSA00003", 3600, 1, 3000);
+	ok("playtotals: the log gives back what the totals lost, and never takes", playtotals_heal(&lost, &log_has) == 2 && lost.count == 3 &&
+	       lost.t[0].s == 50000 && lost.t[0].sessions == 16 && lost.t[0].last == 5000 && lost.t[1].s == 7200 && lost.t[1].sessions == 2 &&
+	       strcmp(lost.t[2].id, "PPSA00002") == 0 && lost.t[2].s == 3600 && playtotals_heal(&lost, &log_has) == 0);
+
 	/* An app's name: the language block, not the same text as the value of defaultLanguage. */
 	char title[96];
 	ok("app title: English over the languages listed before it",
