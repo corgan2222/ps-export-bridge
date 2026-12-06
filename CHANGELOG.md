@@ -1,3 +1,17 @@
+## ps5-ha 0.45.2 · integration 0.3.2 · cards 0.8.0
+
+- Cards: every list in a card's editor (boxes, columns, games, platforms) has a mode, "show only the ticked ones" or
+  "show all except the ticked ones" (`<list>_mode: only | except`). The editor offers the integration's device
+  and games as well as MQTT's.
+- The integration takes the sign-in of Home Assistant's PlayStation Network integration while that runs: it hands
+  the NPSSO to ps5-ha, signs it in and turns on "Use the account", so ps5-ha combines console and account trophies
+  for MQTT and the direct way alike. Only when ps5-ha has no NPSSO of its own. Should ps5-ha not take it, the
+  integration signs in with it itself.
+- The integration's game to start offers the same titles as MQTT's, homebrew included (`/api/ha/extras` now
+  carries them, read even without a broker), and choosing one works: it sent `select_game` where ps5-ha expects
+  `game_select`.
+- The integration's icon and logo are the mark of ps5-ha's web page.
+
 ## ps5-ha 0.45.1 · integration 0.2.0
 
 - The integration makes its own device "PS5" and names every entity with the prefix `ha_ps5` (`sensor.ha_ps5_temperature`
@@ -10,7 +24,7 @@
 - Videos in the media browser get a picture of their own, taken from a few seconds into the video by Home
   Assistant's ffmpeg and kept in memory.
 - The integration has its own icon (`brand/`).
-- ps5-ha: `POST /api/command/<action>` carries the MQTT commands (notify, rest, power_off, select_game, start_game),
+- ps5-ha: `POST /api/command/<action>` carries the MQTT commands (notify, rest, power_off, game_select, start_game),
   `/api/ha/extras` the newest trophy, the running or last game's trophies, the trophy history and the chosen game.
 
 ## ps5-ha 0.44.1 · integration 0.1.0

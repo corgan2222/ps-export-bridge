@@ -756,7 +756,7 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	}
 	if (strncmp(path, "/api/command/", 13) == 0 && strcmp(method, "POST") == 0) {
 		/* The commands MQTT carries on ps5/<id>/command/<action>, for an integration that talks to ps5-ha directly:
-		   notify, rest, power_off, select_game, start_game. From the page itself or a client that says so. */
+		   notify, rest, power_off, game_select, start_game. From the page itself or a client that says so. */
 		if (!same_site(head)) {
 			out->code = 403;
 			snprintf(scratch, cap, "{\"error\":\"only with the header X-PS5-HA: 1\"}");
@@ -767,7 +767,8 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	}
 	if (strcmp(path, "/api/ha/extras") == 0 && strcmp(method, "GET") == 0) {
 		/* What MQTT sends besides the readings and the games, with the same payloads: the newest trophy, the
-		   running game's trophies, the trophy history, the chosen game. For the integration's direct way. */
+		   running game's trophies, the trophy history, the titles of the game select and the chosen one. For the
+		   integration's direct way. */
 		Buf b;
 		buf_init(&b, scratch, cap);
 		ha_extras_json(&b);
@@ -2489,6 +2490,18 @@ static void ha_extras_json(Buf* b)
 	for (int i = 0; i < TROPHY_HISTORY_SLOTS; i++) {
 		if (i) buf_addf(b, ",");
 		discovery_history_item(i < n ? &items[i] : NULL, b);
+	}
+	/* The titles of the game select, the list MQTT offers (ShadowMountPlus, games and homebrew alike). Read here
+	   rather than taken from the MQTT loop, which does not run without a broker; a failed read keeps the last. */
+	static game_entry titles[GAMES_MAX], next[GAMES_MAX];
+	static int title_count;
+	const int read = sources_read_games(next, GAMES_MAX);
+	if (read >= 0) memcpy(titles, next, sizeof(next)), title_count = read;
+	buf_addf(b, "],\"titles\":[");
+	for (int i = 0; i < title_count; i++) {
+		buf_addf(b, "%s{\"id\":\"%s\",\"name\":\"", i ? "," : "", titles[i].title_id);
+		add_json_text(b, titles[i].name);
+		buf_addf(b, "\"}");
 	}
 	buf_addf(b, "],\"selected\":\"%s\"}", g_selected);
 	pthread_mutex_unlock(&lock);
