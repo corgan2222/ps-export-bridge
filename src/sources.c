@@ -376,9 +376,14 @@ int sources_parse_games(const char* text, game_entry* out, int cap)
 
 int sources_read_games(game_entry* out, int cap)
 {
+	/* The web thread (/api/games, /metrics) and the MQTT loop (refresh_games) both ask: one at a time. */
+	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 	static char answer[512 * 1024];
+	pthread_mutex_lock(&lock);
+	int count = -1;
 	if (http_request(SHADOWMOUNT_PORT, "POST", "/api/v1/games", "{\"include_size\":false}", answer, sizeof(answer),
-	                 3000) != 200)
-		return -1;
-	return sources_parse_games(answer, out, cap);
+	                 3000) == 200)
+		count = sources_parse_games(answer, out, cap);
+	pthread_mutex_unlock(&lock);
+	return count;
 }
