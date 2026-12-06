@@ -191,6 +191,12 @@ tr:hover td{background:rgba(255,255,255,.025)}
 .pn-reach.done .msg{color:var(--green)}.pn-reach.bad .msg{color:var(--red)}
 .pn-send{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(56,225,255,.06);border:1px solid rgba(56,225,255,.2);font-size:13px}
 .pn-send[hidden]{display:none}
+.md-lead{color:var(--muted);margin:0 0 14px;max-width:900px}
+.md-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:700px}
+.md-grid>div{display:grid;gap:4px;padding:10px 14px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line)}
+.md-grid span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.md-tok{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.md-tok b{flex:1;min-width:200px;overflow-wrap:anywhere}
+.md-note{display:block;margin-top:10px;color:var(--faint);font-size:12px}
 .pn-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line);font-size:13px;color:var(--muted)}
 .pn-save.waiting{background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.4);color:var(--text)}
 .pn-save span{flex:1;min-width:220px}
@@ -386,6 +392,17 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <th class="r" data-table="psn" data-sort="sessions">Starts</th><th class="r" data-table="psn" data-sort="last_played">Last played</th></tr></thead><tbody id="psnRows"></tbody></table></div>
       <p class="pg-legend" id="psnGamesMsg"></p>
     </div>
+  </div>
+
+  <div class="card section fade fold closed" id="mediaCard">
+    <h2>Screenshots and videos in Home Assistant <small>experimental</small></h2>
+    <p class="md-lead">ps5-ha serves the console's captures to Home Assistant's media browser. Nothing is copied: Home Assistant passes each file through while you look at it, so this works only while the console is on. Install the "PS5 (ps5-ha)" integration in Home Assistant and give it these two values.</p>
+    <div class="md-grid">
+      <div><span>Console address</span><b class="mono" id="mediaHost"></b></div>
+      <div><span>Port</span><b class="mono" id="mediaPort"></b></div>
+      <div style="grid-column:1/-1"><span>Token</span><div class="md-tok"><b class="mono" id="mediaToken">hidden</b><button class="ghost" type="button" id="mediaShow">Show</button><button class="ghost" type="button" id="mediaCopy">Copy</button></div></div>
+    </div>
+    <small class="md-note">The token keeps others in your network out of the captures. Keep it like a password; it stays the same until /data/ps5-ha/media.json is deleted.</small>
   </div>
 
   <div class="card section fade" hidden>
@@ -825,6 +842,23 @@ if (DEMO) getJSON("api/games").then(function (list) {
   $("langSel").parentNode.insertBefore(sel, $("langSel"));
 }).catch(function () {});
 
+/* Screenshots and videos for Home Assistant: the address, port and token its integration asks for. The token
+   is fetched only when shown or copied. */
+(function () {
+  var card = $("mediaCard"), token = null;
+  card.querySelector("h2").addEventListener("click", function () { card.classList.toggle("closed"); });
+  $("mediaHost").textContent = location.hostname;
+  $("mediaPort").textContent = "9162";
+  var get = function () {
+    return token ? Promise.resolve(token) : fetch("api/media", { cache: "no-store", headers: { "X-PS5-HA": "1" } })
+      .then(function (r) { return r.json(); }).then(function (d) { $("mediaPort").textContent = d.port; token = d.token || ""; return token; });
+  };
+  $("mediaShow").addEventListener("click", function () { get().then(function (t) { $("mediaToken").textContent = t || "none: the console could not make one"; }); });
+  $("mediaCopy").addEventListener("click", function () {
+    get().then(function (t) { return navigator.clipboard.writeText(t); }).then(function () { $("mediaCopy").textContent = "Copied"; })
+      .catch(function () { $("mediaCopy").textContent = "Copy failed: use Show"; });
+  });
+})();
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
 
 /* PlayStation Network, experimental: a reachability test, then one button that connects the account. The page
