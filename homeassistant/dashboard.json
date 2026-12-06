@@ -1,0 +1,330 @@
+{
+  "views": [
+    {
+      "title": "PS5",
+      "path": "ps5",
+      "icon": "mdi:sony-playstation",
+      "type": "sections",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "column_span": 2,
+          "cards": [
+            {
+              "type": "custom:ps5-now-playing-card",
+              "grid_options": {
+                "columns": "full"
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:ps5-trophy-history-card",
+              "count": 10,
+              "grid_options": {
+                "columns": "full"
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "column_span": 2,
+          "cards": [
+            {
+              "type": "custom:ps5-games-card",
+              "sort": "recent",
+              "grid_options": {
+                "columns": "full"
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Console",
+              "icon": "mdi:sony-playstation",
+              "badges": [
+                {
+                  "type": "entity",
+                  "entity": "binary_sensor.ps5_exporter",
+                  "show_state": true
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_temperature",
+              "grid_options": {
+                "columns": 6
+              },
+              "features": [
+                {
+                  "type": "trend-graph",
+                  "hours_to_show": 3
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_power",
+              "grid_options": {
+                "columns": 6
+              },
+              "features": [
+                {
+                  "type": "trend-graph",
+                  "hours_to_show": 3
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_fan",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_cpu_load",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_free_space",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_uptime",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "select.ps5_game_select",
+              "features": [
+                {
+                  "type": "select-options"
+                }
+              ],
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "button.ps5_start_game",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "button.ps5_rest",
+              "grid_options": {
+                "columns": 6
+              },
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.ps5_rest"
+                },
+                "confirmation": {
+                  "text": "Put the PS5 in rest mode?"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Built-in cards",
+      "path": "built-in",
+      "icon": "mdi:view-dashboard-outline",
+      "type": "sections",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "column_span": 2,
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Now playing",
+              "icon": "mdi:controller",
+              "badges": [
+                {
+                  "type": "entity",
+                  "entity": "binary_sensor.ps5_game_running",
+                  "show_state": true
+                }
+              ]
+            },
+            {
+              "type": "picture-entity",
+              "entity": "image.ps5_game_art",
+              "show_name": false,
+              "show_state": false,
+              "tap_action": {
+                "action": "more-info"
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "binary_sensor.ps5_game_running",
+                  "state": "on"
+                }
+              ],
+              "grid_options": {
+                "columns": "full"
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_game",
+              "vertical": false,
+              "grid_options": {
+                "columns": 12
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "binary_sensor.ps5_game_running",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_fps",
+              "grid_options": {
+                "columns": 12
+              },
+              "features": [
+                {
+                  "type": "trend-graph",
+                  "hours_to_show": 1
+                }
+              ],
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "binary_sensor.ps5_game_running",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_play_run",
+              "grid_options": {
+                "columns": 8
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "binary_sensor.ps5_game_running",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_play_today",
+              "grid_options": {
+                "columns": 8
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "binary_sensor.ps5_game_running",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_play_total",
+              "grid_options": {
+                "columns": 8
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "binary_sensor.ps5_game_running",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.ps5_trophy_progress",
+              "grid_options": {
+                "columns": 12
+              },
+              "features": [
+                {
+                  "type": "bar-gauge",
+                  "min": 0,
+                  "max": 100
+                }
+              ]
+            },
+            {
+              "type": "markdown",
+              "grid_options": {
+                "columns": 12
+              },
+              "content": "{% set t = 'sensor.ps5_trophy_progress' %}{% set ns = namespace(pic='') %}{% for i in range(1, 11) %}{% set e = 'image.ps5_trophy_history_' ~ i %}{% if state_attr(e, 'trophy_set') == state_attr(t, 'trophy_set') and state_attr(e, 'trophy_id') | string == state_attr(t, 'last_trophy_id') | string %}{% set ns.pic = state_attr(e, 'entity_picture') %}{% endif %}{% endfor %}{% if state_attr(t, 'last_trophy') %}<table><tr><td>{% if ns.pic %}<img src=\"{{ ns.pic }}\" width=\"56\">{% endif %}</td><td><b>{{ state_attr(t, 'last_trophy') }}</b> <ha-icon icon=\"mdi:trophy\"></ha-icon> {{ state_attr(t, 'last_grade') }}<br>{{ state_attr(t, 'last_description') }}<br><small>{{ state_attr(t, 'game') }} · {{ relative_time(as_datetime(state_attr(t, 'last_earned'))) }} ago</small></td></tr></table>{% else %}No trophy for this game yet.{% endif %}"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Trophy history",
+              "icon": "mdi:trophy"
+            },
+            {
+              "type": "markdown",
+              "content": "<table>{% for i in range(1, 11) %}{% set e = 'image.ps5_trophy_history_' ~ i %}{% if state_attr(e, 'trophy') %}<tr><td><img src=\"{{ state_attr(e, 'entity_picture') }}\" width=\"40\"></td><td><b>{{ state_attr(e, 'trophy') }}</b> <small>{{ state_attr(e, 'grade') }}</small><br><small>{{ state_attr(e, 'game') }} · {{ relative_time(as_datetime(state_attr(e, 'earned'))) }} ago</small></td></tr>{% endif %}{% endfor %}</table>"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "column_span": 2,
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Games",
+              "icon": "mdi:gamepad-variant"
+            },
+            {
+              "type": "markdown",
+              "content": "<table><tr><th></th><th align=\"left\">Game</th><th>Trophies</th><th>Played</th></tr>{% for g in state_attr('sensor.ps5_trophy_games', 'games') or [] %}<tr><td><img src=\"{{ state_attr(g.entity, 'entity_picture') }}\" width=\"36\"></td><td>{{ g.name }}{% if g.platinum_earned %} <ha-icon icon=\"mdi:trophy-award\"></ha-icon>{% endif %}</td><td align=\"right\">{{ g.earned }} / {{ g.trophies }} ({{ g.progress }} %)</td><td align=\"right\">{% set h = state_attr(g.entity, 'played_hours') %}{{ h ~ ' h' if h is not none else '' }}</td></tr>{% endfor %}</table>"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
