@@ -1,6 +1,6 @@
-"""Draws the integration's brand icon (homeassistant/custom_components/ps5_ha/brand/icon.png and icon@2x.png) without
-any library: a rounded square in the web page's cyan-to-violet, and a white game controller on it. Our own
-drawing, no console maker's logo.
+"""Draws the integration's brand images (homeassistant/custom_components/ps5_ha/brand/icon.png, logo.png and their
+@2x) without any library: the same mark as the favicon of ps5-ha's web page (web/index.html), a cyan-to-violet
+chevron and dot on a dark rounded square. Our own drawing, no console maker's logo.
 
     python tools/make_brand.py
 """
@@ -11,7 +11,8 @@ import zlib
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "homeassistant" / "custom_components" / "ps5_ha" / "brand"
-CYAN, VIOLET, DARK = (0x38, 0xE1, 0xFF), (0x8B, 0x5C, 0xF6), (0x12, 0x18, 0x2C)
+CYAN, VIOLET, DARK = (0x38, 0xE1, 0xFF), (0x8B, 0x5C, 0xF6), (0x0B, 0x10, 0x20)
+U = 1 / 64  # the favicon's viewBox is 64 x 64
 
 
 def rounded_box(x, y, cx, cy, hw, hh, r):
@@ -20,38 +21,30 @@ def rounded_box(x, y, cx, cy, hw, hh, r):
     return math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r
 
 
-def circle(x, y, cx, cy, r):
-    return math.hypot(x - cx, y - cy) - r
+def segment(x, y, ax, ay, bx, by):
+    """Distance to the segment a-b."""
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(x - ax - t * dx, y - ay - t * dy)
 
 
-def controller(x, y):
-    """The controller in a 1x1 square: body, two grips; returns distance."""
-    body = rounded_box(x, y, 0.5, 0.47, 0.30, 0.13, 0.11)
-    left = circle(x, y, 0.29, 0.60, 0.12)
-    right = circle(x, y, 0.71, 0.60, 0.12)
-    return min(body, left, right)
-
-
-def holes(x, y):
-    """The d-pad and the four buttons, cut out of the controller."""
-    dpad = min(rounded_box(x, y, 0.33, 0.48, 0.065, 0.02, 0.01), rounded_box(x, y, 0.33, 0.48, 0.02, 0.065, 0.01))
-    buttons = min(circle(x, y, 0.67, 0.42, 0.022), circle(x, y, 0.67, 0.54, 0.022), circle(x, y, 0.61, 0.48, 0.022),
-                  circle(x, y, 0.73, 0.48, 0.022))
-    return min(dpad, buttons)
+def gradient(x, y, x0, y0, x1, y1):
+    """The diagonal gradient over one shape's box, as SVG's objectBoundingBox draws it."""
+    t = min(1.0, max(0.0, ((x - x0) / (x1 - x0) + (y - y0) / (y1 - y0)) / 2))
+    return tuple(round(CYAN[i] + (VIOLET[i] - CYAN[i]) * t) for i in range(3))
 
 
 def pixel(x, y):
-    """RGBA of one point of the 1x1 icon."""
-    square = rounded_box(x, y, 0.5, 0.5, 0.5, 0.5, 0.22)
-    if square > 0:
+    """RGBA of one point of the 1 x 1 image."""
+    if rounded_box(x, y, 0.5, 0.5, 0.5, 0.5, 16 * U) > 0:
         return (0, 0, 0, 0)
-    t = min(1.0, max(0.0, (x + y) / 2))
-    bg = tuple(round(CYAN[i] + (VIOLET[i] - CYAN[i]) * t) for i in range(3))
-    if controller(x, y) < 0 and holes(x, y) >= 0:
-        return (255, 255, 255, 255)
-    if controller(x, y) < 0:
-        return DARK + (255,)
-    return bg + (255,)
+    # path M18 40 L32 20 L46 40, stroke 6, round caps and joins
+    chevron = min(segment(x, y, 18 * U, 40 * U, 32 * U, 20 * U), segment(x, y, 32 * U, 20 * U, 46 * U, 40 * U)) - 3 * U
+    if chevron < 0:
+        return gradient(x, y, 18 * U, 20 * U, 46 * U, 40 * U) + (255,)
+    if math.hypot(x - 32 * U, y - 44 * U) < 4 * U:
+        return gradient(x, y, 28 * U, 40 * U, 36 * U, 48 * U) + (255,)
+    return DARK + (255,)
 
 
 def render(size, samples=4):
@@ -64,10 +57,8 @@ def render(size, samples=4):
                 for sx in range(samples):
                     r, g, b, a = pixel((px + (sx + 0.5) / samples) / size, (py + (sy + 0.5) / samples) / size)
                     acc[0] += r * a; acc[1] += g * a; acc[2] += b * a; acc[3] += a
-            n = samples * samples
-            a = acc[3] / n
-            row += bytes([round(acc[0] / acc[3]) if acc[3] else 0, round(acc[1] / acc[3]) if acc[3] else 0,
-                          round(acc[2] / acc[3]) if acc[3] else 0, round(a)])
+            a = acc[3] / (samples * samples)
+            row += bytes([round(acc[i] / acc[3]) if acc[3] else 0 for i in range(3)] + [round(a)])
         rows.append(bytes(row))
     return b"".join(rows)
 
@@ -81,6 +72,8 @@ def png(size, raw):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, size in (("icon.png", 256), ("icon@2x.png", 512)):
-        (OUT / name).write_bytes(png(size, render(size)))
-        print(OUT / name)
+    for size, suffix in ((256, ""), (512, "@2x")):
+        image = png(size, render(size))
+        for kind in ("icon", "logo"):  # the mark is square, so the logo is the same picture
+            (OUT / f"{kind}{suffix}.png").write_bytes(image)
+            print(OUT / f"{kind}{suffix}.png")

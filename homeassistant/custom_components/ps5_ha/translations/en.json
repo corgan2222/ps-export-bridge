@@ -33,9 +33,9 @@
         },
         "data_description": {
           "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities.",
-          "npsso": "Leave empty when ps5-ha or the PlayStation Network integration has the account."
+          "npsso": "Leave empty when ps5-ha has the account or the PlayStation Network integration runs."
         },
-        "description": "The PlayStation Network account comes from ps5-ha when its account box is connected, else from Home Assistant's PlayStation Network integration, else from the NPSSO below. To get one: sign in at https://www.playstation.com in your browser, then open https://ca.account.sony.com/api/v1/ssocookie and copy the 64 characters after \"npsso\". It works like a password for the account and stays in this integration's settings."
+        "description": "The PlayStation Network account comes from ps5-ha when its account box is connected, else from Home Assistant's PlayStation Network integration while it runs (its NPSSO is taken over and handed to ps5-ha, nothing to enter here), else from the NPSSO below. To get one: sign in at https://www.playstation.com in your browser, then open https://ca.account.sony.com/api/v1/ssocookie and copy the 64 characters after \"npsso\". It works like a password for the account and stays in this integration's settings."
       }
     },
     "error": {
