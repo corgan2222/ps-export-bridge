@@ -46,14 +46,14 @@ static bool on_platform(const char* platform, const char* wanted)
 }
 
 /* The account's play time for a row: by the title ID (the played game's own, or one of the same game), else by
-   the name; -1 when there is none or it is taken. */
+   the name; -1 when there is none or it is taken (taken NULL: none is). */
 static int played_for(const char* title_id, const char* name, const psn_played* played, int count, const bool* taken)
 {
 	if (title_id[0])
 		for (int i = 0; i < count; i++)
-			if (!taken[i] && (strcmp(played[i].title_id, title_id) == 0 || strstr(played[i].ids, title_id))) return i;
+			if (!(taken && taken[i]) && (strcmp(played[i].title_id, title_id) == 0 || strstr(played[i].ids, title_id))) return i;
 	for (int i = 0; i < count; i++)
-		if (!taken[i] && (same_name(played[i].name, name) || same_name(played[i].alias, name))) return i;
+		if (!(taken && taken[i]) && (same_name(played[i].name, name) || same_name(played[i].alias, name))) return i;
 	return -1;
 }
 
@@ -140,4 +140,22 @@ void psn_merge_json(const trophy_game* console, int console_count, const psn_set
 		buf_addf(out, "}");
 	}
 	buf_addf(out, "]}");
+}
+
+void psn_merge_game(trophy_game* game, const psn_set* sets, int set_count, const psn_played* played, int played_count)
+{
+	game->psn_progress = game->psn_earned = game->psn_trophies = game->psn_sessions = 0;
+	game->psn_played_s = 0;
+	for (int k = 0; k < set_count && game->set[0]; k++)
+		if (strcmp(sets[k].set, game->set) == 0) {
+			game->psn_progress = sets[k].progress;
+			game->psn_earned = sets[k].earned;
+			game->psn_trophies = sets[k].trophies;
+			break;
+		}
+	const int p = played_for(game->title_id, game->name, played, played_count, NULL);
+	if (p >= 0) {
+		game->psn_played_s = (double)played[p].seconds;
+		game->psn_sessions = played[p].sessions;
+	}
 }

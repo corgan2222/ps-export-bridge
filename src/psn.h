@@ -1,7 +1,7 @@
 /* Experimental: the PlayStation Network from the console, over HTTPS with curl and mbedTLS (the console's build
  * only). The requests themselves come from psn_proto.c, which cannot see the console; this file sends them as
- * they are. Everything here runs when the web page asks, never by itself, and holds the web server's thread
- * for as long as Sony takes to answer. */
+ * they are. While an NPSSO is kept, ps5-ha reads the account's lists once an hour by itself; everything else runs
+ * when the web page asks, and holds the web server's thread for as long as Sony takes to answer. */
 #ifndef PSN_H
 #define PSN_H
 
@@ -34,5 +34,9 @@ void psn_overview(Buf* out);
    Sony is asked at most every ten minutes; in between the last answer is joined again. platforms as in
    psn_merge_json. */
 void psn_games(Buf* out, const trophy_game* console, int console_count, const char* platforms);
+/* The psn_ fields of each game from the lists read last (psn_merge_game); asks nobody. */
+void psn_fill(trophy_game* games, int count);
+/* A thread's body: reads the account's lists soon after the start and then once an hour, while an NPSSO is kept. */
+void* psn_keep_fresh(void* unused);
 
 #endif

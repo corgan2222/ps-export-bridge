@@ -1,3 +1,11 @@
+## ps5-ha 0.35.0
+
+- Home Assistant gets the account's side of each game: the game entities carry `psn_progress`, `psn_earned` and
+  `psn_trophies` (the trophy set on the account, add-on groups included) and `account_played_hours` and
+  `account_sessions` (the play time on every console). A game the account does not know has none of them.
+- While an NPSSO is kept, ps5-ha reads the account's two lists once an hour by itself, the first time half a
+  minute after it starts. "Forget" ends that. The box on the web page says so next to the addresses.
+
 ## ps5-ha 0.34.0
 
 - The PlayStation Network box lists the console's games and the account's side by side, one row per trophy set:

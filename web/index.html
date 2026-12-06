@@ -303,8 +303,8 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=1<br><span>how many trophy sets</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=1&amp;offset=0<br><span>how many played games</span></div>
           <div class="mono"><span id="psnLookup" style="color:var(--text);font-family:inherit">GET https://1.1.1.1/dns-query</span><br><span>ps5-ha's own name lookup for the two servers above; the first server of nanoDNS' upstream list that answers DNS over HTTPS, else 1.1.1.1</span></div>
-          <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=100&amp;offset=0<br><span>the trophy sets, 100 at a time; at most every ten minutes</span></div>
-          <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=20&amp;offset=0<br><span>the played games, 20 at a time; at most every ten minutes</span></div>
+          <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=100&amp;offset=0<br><span>the trophy sets, 100 at a time; when this page asks, at most every ten minutes, and once an hour by itself while connected</span></div>
+          <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=20&amp;offset=0<br><span>the played games, 20 at a time; as often as the trophy sets</span></div>
         </details>
       </div>
     </div>
