@@ -1,0 +1,143 @@
+#include "psn_merge.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "discovery.h"
+
+#define PLAYED_MAX 1024
+
+static void add_text(Buf* b, const char* text)
+{
+	for (; *text; text++) {
+		const unsigned char c = (unsigned char)*text;
+		if (c < 32) continue;
+		if (c == '"' || c == '\\') buf_addf(b, "\\%c", c);
+		else buf_addf(b, "%c", c);
+	}
+}
+
+/* Two names with their letters and digits only, case aside: "Hogwarts Legacy" is "HOGWARTS LEGACY®". */
+static bool same_name(const char* a, const char* b)
+{
+	bool any = false;
+	for (;;) {
+		while (*a && !isalnum((unsigned char)*a)) a++;
+		while (*b && !isalnum((unsigned char)*b)) b++;
+		if (!*a || !*b) return any && !*a && !*b;
+		if (tolower((unsigned char)*a++) != tolower((unsigned char)*b++)) return false;
+		any = true;
+	}
+}
+
+/* True when one of the wanted platforms ("PS5", "PS4,PS5") is among the row's; every row passes without a wish. */
+static bool on_platform(const char* platform, const char* wanted)
+{
+	if (!wanted || !wanted[0]) return true;
+	for (const char* w = wanted; *w;) {
+		char one[16];
+		const size_t len = strcspn(w, ",");
+		snprintf(one, sizeof(one), "%.*s", (int)len, w);
+		if (one[0] && strstr(platform, one)) return true;
+		w += len + (w[len] == ',');
+	}
+	return false;
+}
+
+/* The account's play time for a row: by the title ID (the played game's own, or one of the same game), else by
+   the name; -1 when there is none or it is taken. */
+static int played_for(const char* title_id, const char* name, const psn_played* played, int count, const bool* taken)
+{
+	if (title_id[0])
+		for (int i = 0; i < count; i++)
+			if (!taken[i] && (strcmp(played[i].title_id, title_id) == 0 || strstr(played[i].ids, title_id))) return i;
+	for (int i = 0; i < count; i++)
+		if (!taken[i] && (same_name(played[i].name, name) || same_name(played[i].alias, name))) return i;
+	return -1;
+}
+
+/* ,"key":"text" with the text escaped: what Sony sent is never trusted to be plain. */
+static void add_field(Buf* b, const char* key, const char* text)
+{
+	buf_addf(b, ",\"%s\":\"", key);
+	add_text(b, text);
+	buf_addf(b, "\"");
+}
+
+static void add_play(Buf* out, const psn_played* p)
+{
+	buf_addf(out, ",\"psn_play\":{\"seconds\":%lld,\"sessions\":%d", p->seconds, p->sessions);
+	add_field(out, "first", p->first);
+	add_field(out, "last", p->last);
+	buf_addf(out, "}");
+}
+
+static void add_row(const trophy_game* c, const psn_set* s, const psn_played* played, int played_count, bool* taken,
+                    const char* platforms, bool* first, Buf* out)
+{
+	const char* name = c && c->name[0] ? c->name : s ? s->name : "";
+	const char* by_title = c ? discovery_platform(c->title_id) : "";
+	/* The network knows the platform of every set; without it a set on the console is a PS5 set. */
+	const char* platform = s && s->platform[0] ? s->platform : by_title[0] ? by_title : "PS5";
+	const int p = played_for(c ? c->title_id : "", name, played, played_count, taken);
+	if (p >= 0) taken[p] = true; /* also when the row is left out: it is not a game without trophies */
+	if (!on_platform(platform, platforms)) return;
+	const char* title_id = c && c->title_id[0] ? c->title_id : p >= 0 ? played[p].title_id : "";
+	buf_addf(out, "%s{\"status\":\"%s\"", *first ? "" : ",", !s ? "console only" : !c ? "psn only" : c->s.earned == s->earned ? "same" :
+	                                                      c->s.earned > s->earned ? "console ahead" : "psn ahead");
+	*first = false;
+	add_field(out, "set", c ? c->set : s->set);
+	add_field(out, "title_id", title_id);
+	add_field(out, "platform", platform);
+	add_field(out, "name", name);
+	add_field(out, "icon", s ? s->icon : "");
+	if (c)
+		buf_addf(out, ",\"console\":{\"progress\":%d,\"earned\":%d,\"trophies\":%d,\"last_earned\":%lld,\"seconds\":%.0f,\"sessions\":%d}",
+		         c->s.progress, c->s.earned, c->s.total, c->s.last_unix, c->played_s, c->sessions);
+	if (s) {
+		buf_addf(out, ",\"psn\":{\"progress\":%d,\"earned\":%d,\"trophies\":%d", s->progress, s->earned, s->trophies);
+		add_field(out, "updated", s->updated);
+		add_field(out, "service", s->service);
+		buf_addf(out, "}");
+	}
+	if (p >= 0) add_play(out, &played[p]);
+	buf_addf(out, "}");
+}
+
+void psn_merge_json(const trophy_game* console, int console_count, const psn_set* sets, int set_count,
+                    const psn_played* played, int played_count, const char* platforms, Buf* out)
+{
+	static bool taken[PLAYED_MAX];
+	bool first = true;
+	if (played_count > PLAYED_MAX) played_count = PLAYED_MAX;
+	memset(taken, 0, sizeof(taken));
+	buf_addf(out, "{\"games\":[");
+	for (int i = 0; i < console_count; i++) {
+		const psn_set* s = NULL;
+		for (int k = 0; k < set_count && !s; k++)
+			if (strcmp(sets[k].set, console[i].set) == 0) s = &sets[k];
+		if (console[i].set[0]) add_row(&console[i], s, played, played_count, taken, platforms, &first, out);
+	}
+	for (int k = 0; k < set_count; k++) {
+		bool here = false;
+		for (int i = 0; i < console_count && !here; i++) here = strcmp(sets[k].set, console[i].set) == 0;
+		if (!here) add_row(NULL, &sets[k], played, played_count, taken, platforms, &first, out);
+	}
+	buf_addf(out, "],\"played_without_trophies\":[");
+	first = true;
+	for (int i = 0; i < played_count; i++) {
+		const char* by_title = discovery_platform(played[i].title_id);
+		const char* platform = by_title[0] ? by_title : strstr(played[i].category, "ps5") ? "PS5" : strstr(played[i].category, "ps4") ? "PS4" : "";
+		if (taken[i] || !on_platform(platform, platforms)) continue;
+		buf_addf(out, "%s{\"sessions\":%d", first ? "" : ",", played[i].sessions);
+		first = false;
+		add_field(out, "title_id", played[i].title_id);
+		add_field(out, "platform", platform);
+		add_field(out, "name", played[i].name);
+		add_field(out, "icon", played[i].icon);
+		add_play(out, &played[i]);
+		buf_addf(out, "}");
+	}
+	buf_addf(out, "]}");
+}

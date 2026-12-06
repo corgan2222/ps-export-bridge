@@ -131,3 +131,219 @@ long long psn_number(const char* json, const char* key, long long fallback)
 	const long long value = strtoll(at, &end, 10);
 	return end != at ? value : fallback;
 }
+
+/* ---- Sony's lists ---- */
+
+typedef struct {
+	const char* at;
+	size_t len;
+} span;
+
+static const char* blanks(const char* s)
+{
+	while (*s == ' ' || *s == '\n' || *s == '\r' || *s == '\t') s++;
+	return s;
+}
+
+/* Past the JSON value that starts at s; NULL when the text ends inside it. */
+static const char* past_value(const char* s)
+{
+	if (*s == '"') {
+		for (s++; *s && *s != '"'; s++)
+			if (*s == '\\' && s[1]) s++;
+		return *s ? s + 1 : NULL;
+	}
+	if (*s == '{' || *s == '[') {
+		int depth = 0;
+		while (*s) {
+			if (*s == '"') {
+				s = past_value(s);
+				if (!s) return NULL;
+				continue;
+			}
+			if (*s == '{' || *s == '[') depth++;
+			else if ((*s == '}' || *s == ']') && --depth == 0) return s + 1;
+			s++;
+		}
+		return NULL;
+	}
+	while (*s && !strchr(",}] \n\r\t", *s)) s++;
+	return s;
+}
+
+/* An object's own member by its key, not one of an object inside it; false when it has none. */
+static bool member(span object, const char* key, span* value)
+{
+	const size_t key_len = strlen(key);
+	const char* s = object.at ? blanks(object.at) : "";
+	if (*s != '{') return false;
+	s = blanks(s + 1);
+	while (*s == '"') {
+		const char* key_end = past_value(s);
+		if (!key_end) return false;
+		const bool wanted = (size_t)(key_end - s) == key_len + 2 && memcmp(s + 1, key, key_len) == 0;
+		s = blanks(key_end);
+		if (*s != ':') return false;
+		s = blanks(s + 1);
+		const char* end = past_value(s);
+		if (!end) return false;
+		if (wanted) {
+			value->at = s;
+			value->len = (size_t)(end - s);
+			return true;
+		}
+		s = blanks(end);
+		if (*s != ',') return false;
+		s = blanks(s + 1);
+	}
+	return false;
+}
+
+/* The next object of an array: item->at NULL asks for the first. False at the end. */
+static bool next_item(span array, span* item)
+{
+	const char* s = item->at ? item->at + item->len : (array.at && *array.at == '[' ? array.at + 1 : "");
+	s = blanks(s);
+	if (*s == ',') s = blanks(s + 1);
+	if (*s != '{') return false;
+	const char* end = past_value(s);
+	if (!end) return false;
+	item->at = s;
+	item->len = (size_t)(end - s);
+	return true;
+}
+
+/* A member's text into out, escapes decoded (\uXXXX to UTF-8), cut at a whole character; "" when it is no text. */
+static void text_of(span object, const char* key, char* out, size_t cap)
+{
+	span v;
+	size_t n = 0;
+	out[0] = 0;
+	if (!member(object, key, &v) || v.len < 2 || v.at[0] != '"') return;
+	const char* s = v.at + 1;
+	const char* end = v.at + v.len - 1;
+	while (s < end) {
+		char utf8[4];
+		size_t len = 1;
+		unsigned char c = (unsigned char)*s;
+		if (c == '\\' && s + 1 < end) {
+			s++;
+			unsigned code = (unsigned char)*s;
+			if (*s == 'u' && s + 4 < end && sscanf(s + 1, "%4x", &code) == 1) s += 4;
+			else if (*s == 'n' || *s == 'r' || *s == 't') code = ' ';
+			s++;
+			/* Half of a pair above U+FFFF: Sony writes such characters as they are, not as escapes. */
+			if (code >= 0xd800 && code <= 0xdfff) code = '?';
+			if (code < 0x80) utf8[0] = (char)code;
+			else if (code < 0x800) utf8[0] = (char)(0xc0 | code >> 6), utf8[1] = (char)(0x80 | (code & 63)), len = 2;
+			else utf8[0] = (char)(0xe0 | code >> 12), utf8[1] = (char)(0x80 | (code >> 6 & 63)), utf8[2] = (char)(0x80 | (code & 63)), len = 3;
+		} else {
+			len = c >= 0xf0 ? 4 : c >= 0xe0 ? 3 : c >= 0xc0 ? 2 : 1;
+			if (s + len > end) break;
+			memcpy(utf8, s, len);
+			s += len;
+		}
+		if (n + len >= cap) break;
+		if (len == 1 && (unsigned char)utf8[0] < 32) utf8[0] = ' ';
+		memcpy(out + n, utf8, len);
+		n += len;
+	}
+	out[n] = 0;
+}
+
+static long long number_of(span object, const char* key)
+{
+	span v;
+	if (!member(object, key, &v)) return 0;
+	return strtoll(v.at + (v.at[0] == '"'), NULL, 10);
+}
+
+/* The four grades of "earnedTrophies" or "definedTrophies" added up. */
+static int grades_of(span object, const char* key)
+{
+	span v;
+	if (!member(object, key, &v)) return 0;
+	return (int)(number_of(v, "bronze") + number_of(v, "silver") + number_of(v, "gold") + number_of(v, "platinum"));
+}
+
+/* The objects of the array under key in an answer, through each, at most cap; the count. */
+static int items(const char* json, const char* key, span* each, int cap)
+{
+	span root = { json, json ? strlen(json) : 0 }, array, item = { NULL, 0 };
+	int n = 0;
+	if (!json || !member(root, key, &array)) return 0;
+	while (n < cap && next_item(array, &item)) each[n++] = item;
+	return n;
+}
+
+#define PSN_PAGE 256 /* more than a request asks for at once */
+
+int psn_sets_from_json(const char* json, psn_set* out, int cap)
+{
+	static span each[PSN_PAGE];
+	const int n = items(json, "trophyTitles", each, cap < PSN_PAGE ? cap : PSN_PAGE);
+	for (int i = 0; i < n; i++) {
+		psn_set* s = &out[i];
+		memset(s, 0, sizeof(*s));
+		text_of(each[i], "npCommunicationId", s->set, sizeof(s->set));
+		text_of(each[i], "npServiceName", s->service, sizeof(s->service));
+		text_of(each[i], "trophyTitleName", s->name, sizeof(s->name));
+		text_of(each[i], "trophyTitlePlatform", s->platform, sizeof(s->platform));
+		text_of(each[i], "trophyTitleIconUrl", s->icon, sizeof(s->icon));
+		text_of(each[i], "lastUpdatedDateTime", s->updated, sizeof(s->updated));
+		s->progress = (int)number_of(each[i], "progress");
+		s->earned = grades_of(each[i], "earnedTrophies");
+		s->trophies = grades_of(each[i], "definedTrophies");
+	}
+	return n;
+}
+
+long long psn_duration(const char* iso)
+{
+	long long total = 0;
+	if (!iso || strncmp(iso, "PT", 2) != 0) return 0;
+	for (const char* s = iso + 2; *s;) {
+		char* end = NULL;
+		const double value = strtod(s, &end);
+		if (end == s) return 0;
+		if (*end == 'H') total += (long long)(value * 3600);
+		else if (*end == 'M') total += (long long)(value * 60);
+		else if (*end == 'S') total += (long long)(value + 0.5);
+		else return 0;
+		s = end + 1;
+	}
+	return total;
+}
+
+int psn_played_from_json(const char* json, psn_played* out, int cap)
+{
+	static span each[PSN_PAGE];
+	const int n = items(json, "titles", each, cap < PSN_PAGE ? cap : PSN_PAGE);
+	for (int i = 0; i < n; i++) {
+		psn_played* p = &out[i];
+		char duration[32];
+		span concept, ids;
+		memset(p, 0, sizeof(*p));
+		text_of(each[i], "titleId", p->title_id, sizeof(p->title_id));
+		char* tail = strchr(p->title_id, '_');
+		if (tail) *tail = 0;
+		text_of(each[i], "name", p->name, sizeof(p->name));
+		text_of(each[i], "category", p->category, sizeof(p->category));
+		text_of(each[i], "imageUrl", p->icon, sizeof(p->icon));
+		text_of(each[i], "firstPlayedDateTime", p->first, sizeof(p->first));
+		text_of(each[i], "lastPlayedDateTime", p->last, sizeof(p->last));
+		text_of(each[i], "playDuration", duration, sizeof(duration));
+		p->seconds = psn_duration(duration);
+		p->sessions = (int)number_of(each[i], "playCount");
+		/* Letters, digits, underscores and commas only: the IDs are compared, never printed. */
+		if (member(each[i], "concept", &concept)) text_of(concept, "name", p->alias, sizeof(p->alias));
+		if (member(each[i], "concept", &concept) && member(concept, "titleIds", &ids)) {
+			size_t k = 0;
+			for (size_t j = 0; j < ids.len && k + 1 < sizeof(p->ids); j++) {
+				const char c = ids.at[j];
+				if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == ',') p->ids[k++] = c;
+			}
+		}
+	}
+	return n;
+}

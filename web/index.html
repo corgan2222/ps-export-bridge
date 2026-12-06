@@ -303,8 +303,15 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
           <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=1<br><span>how many trophy sets</span></div>
           <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=1&amp;offset=0<br><span>how many played games</span></div>
           <div class="mono"><span id="psnLookup" style="color:var(--text);font-family:inherit">GET https://1.1.1.1/dns-query</span><br><span>ps5-ha's own name lookup for the two servers above; the first server of nanoDNS' upstream list that answers DNS over HTTPS, else 1.1.1.1</span></div>
+          <div class="mono">GET https://m.np.playstation.com/api/trophy/v1/users/me/trophyTitles?limit=100&amp;offset=0<br><span>the trophy sets, 100 at a time; at most every ten minutes</span></div>
+          <div class="mono">GET https://m.np.playstation.com/api/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&amp;limit=20&amp;offset=0<br><span>the played games, 20 at a time; at most every ten minutes</span></div>
         </details>
       </div>
+    </div>
+    <div id="psnGames" hidden style="margin-top:14px">
+      <div class="actions" style="margin-bottom:8px"><b>Console and account, one row per trophy set</b>
+        <label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="psnPs5"> PS5 only</label><span class="msg" id="psnGamesMsg"></span></div>
+      <div style="max-height:480px;overflow:auto"><table><thead><tr><th>Game</th><th>Platform</th><th class="r">Console</th><th class="r">Account</th><th>Ahead</th><th class="r">Played here</th><th class="r">Played, account</th></tr></thead><tbody id="psnGamesRows"></tbody></table></div>
     </div>
   </div>
 
@@ -771,6 +778,23 @@ function psnAccount() {
       (d.error ? "<div class='n'>" + esc(d.error) + "</div>" : "");
   });
 }
+/* The lists of both sides joined on the console; a read of Sony's lists takes some seconds. */
+function psnGames() {
+  $("psnGames").hidden = false;
+  $("psnGamesMsg").textContent = "Reading the lists…";
+  return getJSON("api/psn/games" + ($("psnPs5").checked ? "/PS5" : "")).then(function (d) {
+    if (!d.ok) throw new Error(d.error || "reading the lists failed");
+    var earned = function (x) { return x ? x.earned + " / " + x.trophies + " · " + x.progress + "%" : "–"; };
+    var played = function (x) { return x && x.seconds ? fmtDur(x.seconds) : "–"; };
+    var row = function (g) {
+      return "<tr><td>" + esc(g.name) + "</td><td>" + esc(g.platform) + "</td><td class='r'>" + earned(g.console) + "</td><td class='r'>" + earned(g.psn) +
+        "</td><td>" + esc(g.status || "no trophies") + "</td><td class='r'>" + played(g.console) + "</td><td class='r'>" + played(g.psn_play) + "</td></tr>";
+    };
+    $("psnGamesRows").innerHTML = d.lists.games.concat(d.lists.played_without_trophies).map(row).join("");
+    $("psnGamesMsg").textContent = d.lists.games.length + " sets, " + d.lists.played_without_trophies.length + " played games without one · read " +
+      fmtDur(d.age_seconds) + " ago" + (d.error ? " · " + d.error : "");
+  }).catch(function (e) { $("psnGamesMsg").textContent = e.message; });
+}
 /* One button: keep the NPSSO (when one was pasted), sign in, read the account. It says which of the three failed. */
 function psnConnect() {
   var value = $("psnNpsso").value.trim(), s = psnState.status || {};
@@ -782,6 +806,7 @@ function psnConnect() {
   (value ? psnCall("PUT", "api/psn/npsso", { npsso: value }).then(function (r) { if (r.npsso_set === undefined) throw new Error(r.error || "saving failed"); $("psnNpsso").value = ""; }) : Promise.resolve())
     .then(function () { say("Signing in…"); return psnCall("POST", "api/psn/signin"); })
     .then(function (r) { psnState.status = r; if (!r.signed_in) throw new Error(r.error || "sign-in failed"); say("Reading the account…"); return psnAccount(); })
+    .then(function () { psnGames(); })
     .then(function () { say("Connected · renews by itself for " + psnState.status.refresh_days + " more days"); })
     .catch(function (e) { say(e.message); })
     .then(function () { $("psnConnect").disabled = false; return getJSON("api/psn/status"); })
@@ -793,8 +818,9 @@ if (!DEMO) getJSON("api/psn/status").then(function (r) {
 }).catch(function () {});
 $("psnCard").querySelector("h2").addEventListener("click", function () { $("psnCard").classList.toggle("closed"); });
 $("psnConnect").addEventListener("click", psnConnect);
+$("psnPs5").addEventListener("change", psnGames);
 $("psnForget").addEventListener("click", function () {
-  psnCall("POST", "api/psn/forget").then(function (r) { $("psnReadOut").innerHTML = ""; $("psnMsg").textContent = "Forgotten"; psnState.status = r; psnRender(); });
+  psnCall("POST", "api/psn/forget").then(function (r) { $("psnReadOut").innerHTML = ""; $("psnGames").hidden = true; $("psnMsg").textContent = "Forgotten"; psnState.status = r; psnRender(); });
 });
 $("psnReach").addEventListener("click", function () {
   $("psnReachMsg").textContent = "Asking, up to half a minute…";

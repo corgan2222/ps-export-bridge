@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "buf.h"
+#include "trophies.h"
 
 /* Whether the servers are reachable, without signing in: per request curl's result, the HTTP status, the address
    used and the time taken, as JSON. The trophy server is asked twice: with the console's own name lookup and
@@ -28,5 +29,10 @@ void psn_status(Buf* out);
 /* The account in short, read with the tokens: trophy level, counts, the number of trophy sets and of played
    games. {"ok":false,"error":"..."} when not signed in or Sony refuses. */
 void psn_overview(Buf* out);
+/* The account's trophy sets and played games joined with the console's games (psn_merge.h), as
+   {"ok":true,"age_seconds","trophy_sets","played_games","error","lists":{"games":[...],"played_without_trophies":[...]}}.
+   Sony is asked at most every ten minutes; in between the last answer is joined again. platforms as in
+   psn_merge_json. */
+void psn_games(Buf* out, const trophy_game* console, int console_count, const char* platforms);
 
 #endif
