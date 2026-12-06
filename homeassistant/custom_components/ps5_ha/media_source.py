@@ -53,9 +53,11 @@ class Ps5MediaSource(MediaSource):
 
     def _game(self, title_id: str) -> tuple[str, str | None]:
         """A game's name and picture from its entity image.<prefix>_game_<title id>, sent by ps5-ha over MQTT."""
+        # A game's entity is named after its title ID or, when ps5-ha knows it by its trophy set only, after the
+        # set; its attribute title_id says which title it is either way.
         wanted = f"_game_{title_id.lower()}"
         for state in self.hass.states.async_all("image"):
-            if state.entity_id.endswith(wanted):
+            if state.entity_id.endswith(wanted) or (title_id and state.attributes.get("title_id") == title_id):
                 return state.attributes.get("name") or title_id, state.attributes.get("entity_picture")
         return title_id or "Other", None
 
