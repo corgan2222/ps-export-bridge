@@ -1,3 +1,8 @@
+## ps5-ha 0.17.2
+
+- The notification picture fills the icon by default (its middle square); `"image_fit": "contain"` keeps the
+  whole picture with a border.
+
 ## ps5-ha 0.17.1
 
 - The notification picture is made square (the console shows the icon square and stretched otherwise): the whole

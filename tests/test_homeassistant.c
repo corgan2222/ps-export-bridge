@@ -349,8 +349,9 @@ static void test_commands(void)
 	c = cmd("ps5/aabbccddeeff/command/notify", "{\"title\":\"Door\",\"message\":\"Ring\",\"image\":\"http:\\/\\/ha.local:8123\\/api\\/camera_proxy\\/camera.door?token=ab12\"}");
 	ok("notify: a picture for the icon", c.kind == COMMAND_NOTIFY && strcmp(c.image, "http://ha.local:8123/api/camera_proxy/camera.door?token=ab12") == 0);
 	ok("notify: no picture is the default", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\"}").image[0] == 0);
-	ok("notify: cover on request", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"http://a/b\",\"image_fit\":\"cover\"}").image_cover &&
-	                                  !cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"http://a/b\"}").image_cover);
+	ok("notify: the middle square by default, all with contain",
+	   cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"http://a/b\"}").image_cover &&
+	       !cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"http://a/b\",\"image_fit\":\"contain\"}").image_cover);
 	ok("notify: only http pictures", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"https://a/b.png\"}").kind == COMMAND_NONE &&
 	                                     cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"file:///etc\"}").kind == COMMAND_NONE);
 	char host[64], path[128];
