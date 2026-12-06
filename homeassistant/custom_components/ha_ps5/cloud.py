@@ -99,9 +99,11 @@ async def ddp_state(host: str, timeout: float = 2.0) -> str | None:
             if not answer.done():
                 answer.set_result(data)
 
-    transport, _ = await loop.create_datagram_endpoint(Listen, remote_addr=(host, DDP_PORT))
+    # Not connected to the console's address and port: the answer may come from another port, and a connected
+    # socket would drop it.
+    transport, _ = await loop.create_datagram_endpoint(Listen, local_addr=("0.0.0.0", 0))
     try:
-        transport.sendto(DDP_SEARCH)
+        transport.sendto(DDP_SEARCH, (host, DDP_PORT))
         data = await asyncio.wait_for(answer, timeout)
     except (TimeoutError, OSError):
         return None
