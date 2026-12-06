@@ -75,7 +75,7 @@ icon. Emoji work.
 ```yaml
 action: notify.send_message
 target:
-  entity_id: notify.ps5_notification
+  entity_id: notify.ps5_notify
 data:
   title: Front door
   message: "🔔 Someone is at the door"
@@ -142,7 +142,7 @@ automation:
           flash: short
       - action: notify.send_message
         target:
-          entity_id: notify.ps5_notification
+          entity_id: notify.ps5_notify
         data:
           message: "{{ trigger.to_state.attributes.trophy }}"
 ```
