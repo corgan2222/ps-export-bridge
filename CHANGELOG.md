@@ -1,3 +1,10 @@
+## ps5-ha 0.21.0
+
+- `/metrics` carries the trophies of every game (`ps5_trophy_progress_ratio`, `ps5_trophies`, `ps5_trophies_earned`,
+  `ps5_trophy_set_changed_timestamp_seconds`), every earned trophy as history
+  (`ps5_trophy_earned_timestamp_seconds{game, trophy, grade}`) and the play time (`ps5_play_today_seconds`,
+  `ps5_play_run_seconds`).
+
 ## ps5-ha 0.20.0
 
 - The web page in German and English: the device's language by default, a selector at the top (kept in the
