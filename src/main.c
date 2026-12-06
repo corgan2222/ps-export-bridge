@@ -2022,6 +2022,10 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 		static long long started;
 		if (!started) started = now_ms();
 		const char* trophies = c->psn && now_ms() - started > 45000 ? trophy_list_text(&games[i]) : "";
+		/* With the account in use a game goes out whole or not yet: after a start the account's lists and each
+		   set's trophies take minutes to come back, and a game sent without them would wipe what Home Assistant
+		   still holds from before. After ten minutes it goes out as it is. */
+		if (c->trophies && c->psn && now_ms() - started < 600000 && (!whole || (games[i].set[0] && !trophies[0]))) continue;
 		if (trophies[0] && !a.truncated && a.len + strlen(trophies) + 2 < sizeof(attributes)) {
 			buf_rewind(&a, buf_mark(&a) - 1); /* reopen the object */
 			buf_addf(&a, "%s}", trophies);
