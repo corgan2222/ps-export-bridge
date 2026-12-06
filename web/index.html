@@ -67,6 +67,30 @@ th[data-sort].desc::after{content:" \25BC";font-size:9px}
 .game .art.on{opacity:.55}
 .game .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,9,20,.35) 0%,rgba(6,9,20,.55) 45%,rgba(6,9,20,.92) 100%)}
 .game>*{position:relative}
+/* Now playing: play time, trophy progress and the latest trophy of the running game */
+.np-row{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0 4px;position:relative}
+.np-chip{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:rgba(6,9,20,.55);border:1px solid rgba(148,163,255,.16);backdrop-filter:none}
+.np-chip svg.i{width:18px;height:18px;color:var(--cyan);flex-shrink:0}
+.np-chip span{display:block;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.np-chip b{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.np-prog{display:flex;align-items:center;gap:14px;padding:10px 16px 10px 10px;border-radius:16px;background:rgba(6,9,20,.55);border:1px solid rgba(148,163,255,.16)}
+.np-ring{position:relative;width:58px;height:58px;flex-shrink:0}
+.np-ring svg{width:58px;height:58px;transform:rotate(-90deg)}
+.np-ring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+.np-grades{display:flex;gap:10px;margin-top:4px;font-size:13px}
+.np-grades i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.g-platinum{background:#a5d8ff;box-shadow:0 0 8px #a5d8ff}.g-gold{background:#f5c542;box-shadow:0 0 8px #f5c542}
+.g-silver{background:#d6dbe6;box-shadow:0 0 6px #d6dbe6}.g-bronze{background:#d08b5b;box-shadow:0 0 6px #d08b5b}
+.np-trophy{display:flex;gap:14px;align-items:center;margin:12px 0 6px;padding:12px;border-radius:18px;position:relative;
+  background:linear-gradient(135deg,rgba(245,197,66,.14),rgba(139,92,246,.10) 60%,rgba(6,9,20,.5));border:1px solid rgba(245,197,66,.28);
+  animation:npIn .6s cubic-bezier(.2,.8,.2,1)}
+.np-trophy img{width:64px;height:64px;border-radius:14px;object-fit:cover;flex-shrink:0;box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}
+.np-trophy .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#f5c542}
+.np-trophy .nm{font-size:17px;font-weight:800;margin:2px 0}
+.np-trophy .ds{color:var(--muted);font-size:13px}
+.np-trophy .gr{margin-left:auto;align-self:flex-start;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;padding:4px 9px;border-radius:999px;color:#0b1020}
+@keyframes npIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.demo-tag{font-size:10px;font-weight:800;letter-spacing:.12em;padding:3px 8px;border-radius:6px;background:var(--grad);color:#fff;margin-left:8px}
 .fpschart{width:100%;height:70px;margin-top:10px;display:block}
 .fpsstats{display:flex;gap:14px;color:var(--muted);font-size:12px;margin-top:4px}
 .fpsstats b{color:var(--text)}
@@ -184,8 +208,8 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
       <h2>Now playing <span class="right" id="gameBadge"></span></h2>
       <div class="title" id="gameName">—</div>
       <div class="sub mono" id="gameId">No game running</div>
-      <div class="sub" id="playTime"></div>
-      <div class="sub" id="gameTrophies"></div>
+      <div class="np-row" id="npRow"></div>
+      <div id="npTrophy"></div>
       <div class="fps"><div class="big num" id="fpsBig">–</div><span>frames per second</span></div>
       <svg class="fpschart" id="fpsChart" viewBox="0 0 400 70" preserveAspectRatio="none"></svg>
       <div class="fpsstats" id="fpsStats"></div>
@@ -358,10 +382,8 @@ function renderHeader() {
   $("mqttText").textContent = "MQTT " + st;
   $("gameName").textContent = r.game || "Nothing running";
   $("gameId").textContent = r.game_id ? r.game_id : "Start a game to see it here";
-  var tr = s.trophies || {};
-  $("gameTrophies").textContent = tr.progress != null ? "trophies " + tr.progress + " % · " + tr.earned + " of " + tr.trophies + (tr.earned_platinum ? " · platinum" : "") : "";
-  $("playTime").textContent = r.play_run != null ? "playing for " + fmtDur(r.play_run * 60) + " · today " + fmtDur((r.play_today || 0) * 60) : "";
-  $("gameBadge").innerHTML = r.game_running ? '<span class="badge"><span class="dot" style="background:var(--green)"></span>In game</span>' : '<span class="badge idle">Idle</span>';
+  renderNowPlaying(r, s.trophies);
+  $("gameBadge").innerHTML = (r.game_running ? '<span class="badge"><span class="dot" style="background:var(--green)"></span>In game</span>' : '<span class="badge idle">Idle</span>') + (DEMO ? '<span class="demo-tag">DEMO</span>' : "");
   $("fpsBig").textContent = r.fps != null ? Math.round(r.fps) : "–";
   renderArt(r.game_running ? r.game_id : null);
   renderFpsChart();
@@ -518,11 +540,68 @@ function renderTrophyGames(list) {
 }
 var trophyTick = 0;
 
+
+var GRADE_COLOR = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
+function ago(iso) {
+  var s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (!(s >= 0)) return "";
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago";
+  var d = Math.round(s / 86400);
+  return d === 1 ? "yesterday" : d + " days ago";
+}
+var I_CLOCK = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+var I_CAL = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+/* Play time, trophy progress and the running game's latest trophy (the trophy only when it is this game's). */
+function renderNowPlaying(r, tr) {
+  var html = "";
+  if (r.play_run != null) {
+    html += '<div class="np-chip">' + I_CLOCK + "<div><span>Playing for</span><b class='num'>" + fmtDur(r.play_run * 60) + "</b></div></div>";
+    html += '<div class="np-chip">' + I_CAL + "<div><span>Today</span><b class='num'>" + fmtDur((r.play_today || 0) * 60) + "</b></div></div>";
+  }
+  if (tr && tr.progress != null && r.game_running) {
+    var c = 2 * Math.PI * 24, f = Math.max(0, Math.min(1, tr.progress / 100));
+    html += '<div class="np-prog"><div class="np-ring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/>' +
+      '<circle cx="29" cy="29" r="24" fill="none" stroke="url(#npg)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - f)).toFixed(1) + '"/>' +
+      '<defs><linearGradient id="npg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5c542"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs></svg>' +
+      '<div class="pct num">' + tr.progress + "%</div></div><div><span style=\"color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase\">Trophies</span>" +
+      "<div><b class='num' style='font-size:20px'>" + tr.earned + "</b><span style='color:var(--muted)'> / " + tr.trophies + "</span></div>" +
+      '<div class="np-grades">' + ["platinum", "gold", "silver", "bronze"].map(function (g) {
+        return "<span><i class='g-" + g + "'></i><b class='num'>" + (tr["earned_" + g] || 0) + "</b><span style='color:var(--faint)'>/" + (tr[g] || 0) + "</span></span>";
+      }).join("") + "</div></div></div>";
+  }
+  $("npRow").innerHTML = html;
+  var t = "";
+  if (tr && r.game_running && tr.last_trophy) {
+    var col = GRADE_COLOR[tr.last_grade] || "#f5c542";
+    t = '<div class="np-trophy"><img src="api/trophy-icon/' + encodeURIComponent(tr.trophy_set) + "/" + tr.last_trophy_id + '" alt="">' +
+      '<div style="min-width:0"><div class="lbl">Latest trophy · ' + esc(ago(tr.last_earned)) + '</div><div class="nm">' + esc(tr.last_trophy) + "</div>" +
+      '<div class="ds">' + esc(tr.last_description || "") + "</div></div>" +
+      '<span class="gr" style="background:' + col + ';box-shadow:0 0 14px ' + col + '">' + esc(tr.last_grade || "") + "</span></div>";
+  }
+  /* Only redrawn when the trophy changed, so the entrance animation runs once. */
+  if ($("npTrophy").getAttribute("data-k") !== t) { $("npTrophy").innerHTML = t; $("npTrophy").setAttribute("data-k", t); }
+}
+
+/* ?demo=gta6: the page acts as if GTA VI ran, with its real trophy data from the console; play time and frame
+   rate are made up. Nothing is sent anywhere. */
+var DEMO = /[?&]demo=gta6\b/.test(location.search), demoTrophies = null, demoStart = Date.now();
+function applyDemo(s) {
+  if (!DEMO) return s;
+  var r = s.readings = s.readings || {};
+  var minutes = (Date.now() - demoStart) / 60000;
+  r.game_running = true; r.game = "Grand Theft Auto VI"; r.game_id = "PPSA38500";
+  r.fps = 57 + Math.random() * 3; r.play_run = 72.4 + minutes; r.play_today = 186.2 + minutes;
+  if (demoTrophies) s.trophies = demoTrophies;
+  return s;
+}
+if (DEMO) getJSON("api/game-trophies/PPSA38500").then(function (t) { demoTrophies = t; }).catch(function () {});
+
 function getJSON(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
 var firstState = true;
 function tick() {
   getJSON("api/state").then(function (s) {
-    state = s; var r = s.readings || {};
+    state = s = applyDemo(s); var r = s.readings || {};
     push("temperature", r.temperature); push("power", r.power); push("cpu", r.cpu_load); push("fan", r.fan); push("gpu", r.gpu_clock); push("gpupw", r.gpu_power); if (r.game_running) push("fps", r.fps); else hist.fps = [];
     renderHeader(); renderTiles(); foldMqtt(s);
     if (firstState) { fillForm(true); renderMeasures(true); firstState = false; }

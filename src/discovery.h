@@ -58,9 +58,10 @@ bool discovery_detail_message(const detail* d, const char* id, const readings* r
    count, total > 0)} for
    ps5/<id>/last_trophy. */
 void discovery_last_trophy(const notification_row* trophy, int total, Buf* payload);
-/* The running game's trophies for ps5/<id>/game_trophies: {"progress": 12, "earned", "trophies", earned_<grade>,
-   <grade>, "trophy_set", "last_earned"}; {"progress": null} for a NULL summary (no game, or no trophies). */
-void discovery_game_trophies(const char* set, const trophy_summary* summary, Buf* payload);
+/* A game's trophies for ps5/<id>/game_trophies and the web page: {"progress": 12, "earned", "trophies",
+   earned_<grade>, <grade>, "trophy_set", "game", "running", and of its newest earned trophy "last_earned",
+   "last_trophy_id", "last_trophy", "last_description", "last_grade"}; {"progress": null} for NULL. */
+void discovery_game_trophies(const trophy_game* game, bool running, Buf* payload);
 /* One game of the trophy list: {"name", "progress", "earned", "trophies", "platinum_earned",
    "last_earned", "last_trophy", "set", "entity"}; full adds per grade and "changed". */
 void discovery_trophy_game(const trophy_game* g, bool full, Buf* payload);

@@ -1,3 +1,12 @@
+## ps5-ha 0.18.0
+
+- Now playing on the web page: play time (this run, today), trophy progress with a ring and the count per grade,
+  and the running game's latest trophy with its icon. `?demo=gta6` shows it with GTA VI's real trophy data and
+  made-up play time.
+- Trophy progress keeps its last value when the game ends or the console is off (`running`: false), and carries
+  the game's name and its latest trophy (`last_trophy`, `last_description`, `last_grade`).
+- `GET /api/trophy-icon/<set>/<id>` serves a trophy's icon.
+
 ## ps5-ha 0.17.2
 
 - The notification picture fills the icon by default (its middle square); `"image_fit": "contain"` keeps the

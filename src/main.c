@@ -309,7 +309,7 @@ static void* count_playtime(void* unused)
 	return NULL;
 }
 
-static bool game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out);
+static bool game_trophies(const char* title_id, trophy_game* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b);
 
 static void web_state(char* out, size_t cap)
@@ -334,11 +334,10 @@ static void web_state(char* out, size_t cap)
 	add_json_text(&b, r.firmware);
 	buf_addf(&b, "\",\"id\":\"%s\"},\"readings\":", g_id);
 	discovery_state(&r, &b);
-	char set[16];
-	trophy_summary t;
-	bool have = r.game_running && game_trophies(r.game_id, set, sizeof(set), &t);
+	static trophy_game tg;
+	bool have = r.game_running && game_trophies(r.game_id, &tg);
 	buf_addf(&b, ",\"trophies\":");
-	discovery_game_trophies(set, have ? &t : NULL, &b);
+	discovery_game_trophies(have ? &tg : NULL, true, &b);
 	buf_addf(&b, "}");
 }
 
@@ -525,14 +524,40 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		trophy_games_json(true, false, chosen, &b);
 		return;
 	}
+	if (strncmp(path, "/api/trophy-icon/", 17) == 0 && strcmp(method, "GET") == 0) {
+		/* A trophy's icon for the web page: /api/trophy-icon/<set>/<id>, a JPEG from the set's TROPHY.UCP. */
+		static unsigned char jpeg[60 * 1024];
+		char set[16] = "", name[32];
+		const char* slash = strchr(path + 17, '/');
+		size_t size = 0;
+		if (slash && (size_t)(slash - (path + 17)) < sizeof(set)) {
+			memcpy(set, path + 17, (size_t)(slash - (path + 17)));
+			set[slash - (path + 17)] = 0;
+			bool digits = slash[1] != 0 && strlen(slash + 1) <= 4;
+			for (const char* c = slash + 1; digits && *c; c++) digits = *c >= '0' && *c <= '9';
+			size_t len = 0;
+			snprintf(name, sizeof(name), "trop%04d.png", digits ? atoi(slash + 1) : 0);
+			unsigned char* png = digits ? ucp_read(set, name, &len, NULL) : NULL;
+			if (png) size = art_jpeg_width(png, len, 256, jpeg, sizeof(jpeg));
+			free(png);
+		}
+		out->code = size ? 200 : 404;
+		if (size) {
+			out->type = "image/jpeg";
+			out->data = (const char*)jpeg;
+			out->length = size;
+		} else {
+			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
+		}
+		return;
+	}
 	if (strncmp(path, "/api/game-trophies/", 19) == 0 && strcmp(method, "GET") == 0) {
 		/* A game's trophy progress as MQTT sends it, by title ID. */
-		char set[16];
-		trophy_summary t;
+		static trophy_game tg;
 		Buf b;
 		buf_init(&b, scratch, cap);
-		bool have = game_trophies(path + 19, set, sizeof(set), &t);
-		discovery_game_trophies(set, have ? &t : NULL, &b);
+		bool have = game_trophies(path + 19, &tg);
+		discovery_game_trophies(have ? &tg : NULL, false, &b);
 		out->code = have ? 200 : 404;
 		return;
 	}
@@ -923,7 +948,8 @@ static int publish_art(mqtt* m, const readings* r)
 static long long g_trophy_sent;  /* the notification id sent last */
 
 /* The newest TRPTITLE.DAT of this trophy set among the console's users (the one that played last). */
-static bool read_game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out);
+static bool read_game_trophies(const char* title_id, trophy_game* out);
+static void trophy_game_names(trophy_game* g);
 
 /* The folder under /user/home of the user in front of the console; "" when the system does not say, and then
    every user's files count (the newest wins). */
@@ -935,17 +961,33 @@ static void foreground_home(char* out, size_t cap)
 }
 
 /* The web interface and the MQTT loop both ask; the read shares one buffer. */
-static bool game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out)
+static bool game_trophies(const char* title_id, trophy_game* out)
 {
+	/* The web page asks every few seconds: the same title's answer is kept for a while (a trophy event shows up
+	   within that time, which is enough). */
+	enum { KEEP_MS = 15000 };
 	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+	static char cached_id[16];
+	static long long cached_at;
+	static bool cached_ok;
+	static trophy_game cached;
 	pthread_mutex_lock(&lock);
-	bool ok = read_game_trophies(title_id, set, set_cap, out);
+	if (strcmp(cached_id, title_id) != 0 || now_ms() - cached_at > KEEP_MS) {
+		cached_ok = read_game_trophies(title_id, &cached);
+		snprintf(cached_id, sizeof(cached_id), "%s", title_id);
+		cached_at = now_ms();
+	}
+	bool ok = cached_ok;
+	if (ok) *out = cached;
 	pthread_mutex_unlock(&lock);
 	return ok;
 }
 
-static bool read_game_trophies(const char* title_id, char* set, size_t set_cap, trophy_summary* out)
+static bool read_game_trophies(const char* title_id, trophy_game* out)
 {
+	memset(out, 0, sizeof(*out));
+	char* set = out->set;
+	const size_t set_cap = sizeof(out->set);
 	bool valid = title_id[0] && strlen(title_id) <= 12;
 	for (const char* c = title_id; valid && *c; c++) valid = (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9');
 	if (!valid) return false;
@@ -977,7 +1019,9 @@ static bool read_game_trophies(const char* title_id, char* set, size_t set_cap, 
 	if (!best[0] || !(f = fopen(best, "rb"))) return false;
 	n = fread(buffer, 1, sizeof(buffer), f);
 	fclose(f);
-	return trophies_summary(buffer, n, out);
+	if (!trophies_summary(buffer, n, &out->s)) return false;
+	trophy_game_names(out);
+	return true;
 }
 
 /* ---- every game with trophy progress on the console ---- */
@@ -1008,7 +1052,9 @@ static void trophy_game_names(trophy_game* g)
 		char* json = (char*)ucp_read(g->set, LANGUAGES[i], &len, NULL);
 		if (!json) continue;
 		bool named = trophies_meta_title(json, len, g->name, sizeof(g->name));
-		if (g->s.last_id >= 0) trophies_meta_trophy(json, len, g->s.last_id, g->last_trophy, sizeof(g->last_trophy), NULL, 0);
+		if (g->s.last_id >= 0 && !g->last_trophy[0])
+			trophies_meta_trophy(json, len, g->s.last_id, g->last_trophy, sizeof(g->last_trophy), g->last_detail,
+			                     sizeof(g->last_detail));
 		free(json);
 		if (named) return;
 	}
@@ -1306,13 +1352,17 @@ static int publish_trophy_history(mqtt* m, const readings* r, const config* c, b
 /* ps5/<id>/game_trophies for the running game, when it changed. */
 static int publish_game_trophies(mqtt* m, const readings* r, bool force)
 {
-	static char last[1024];
-	char storage[1024], set[16];
-	trophy_summary t;
+	static char last[1536];
+	static trophy_game tg, previous;
+	static bool had;
+	char storage[1536];
 	Buf b;
 	buf_init(&b, storage, sizeof(storage));
-	bool have = r->game_running && game_trophies(r->game_id, set, sizeof(set), &t);
-	discovery_game_trophies(set, have ? &t : NULL, &b);
+	/* No game: the last game's progress stays, with "running": false; nothing yet sends nothing. */
+	bool have = r->game_running && game_trophies(r->game_id, &tg);
+	if (have) previous = tg, had = true;
+	if (!had) return 0;
+	discovery_game_trophies(&previous, have, &b);
 	if (b.truncated || (!force && strcmp(storage, last) == 0)) return 0;
 	snprintf(last, sizeof(last), "%s", storage);
 	return publish_text(m, topic("game_trophies"), storage, 1);

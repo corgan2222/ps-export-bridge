@@ -870,13 +870,23 @@ static void test_trophies(void)
 	static char text[1024];
 	Buf b;
 	buf_init(&b, text, sizeof(text));
-	trophies_summary(file, sizeof(file), &s);
-	discovery_game_trophies("NPWR49679_00", &s, &b);
+	{
+		trophy_game tg;
+		memset(&tg, 0, sizeof(tg));
+		trophies_summary(file, sizeof(file), &tg.s);
+		snprintf(tg.set, sizeof(tg.set), "NPWR49679_00");
+		snprintf(tg.name, sizeof(tg.name), "Days Gone");
+		snprintf(tg.last_trophy, sizeof(tg.last_trophy), "Gold one");
+		snprintf(tg.last_detail, sizeof(tg.last_detail), "Do \"it\"");
+		discovery_game_trophies(&tg, false, &b);
+	}
 	ok("trophies: the state message", strstr(text, "\"progress\":35,\"earned\":2,\"trophies\":4") &&
 	                                      strstr(text, "\"earned_bronze\":1,\"bronze\":2") &&
+	                                      strstr(text, "\"game\":\"Days Gone\",\"running\":false") &&
+	                                      strstr(text, "\"last_trophy\":\"Gold one\",\"last_description\":\"Do \\\"it\\\"\",\"last_grade\":\"gold\"") &&
 	                                      strstr(text, "\"last_earned\":\"2027-01-15T08:01:00Z\""));
 	buf_init(&b, text, sizeof(text));
-	discovery_game_trophies("", NULL, &b);
+	discovery_game_trophies(NULL, false, &b);
 	ok("trophies: none is a null progress", strcmp(text, "{\"progress\":null}") == 0);
 
 	const char meta[] = "{\"schemaVersion\":\"0.90\",\"metadata\":{\"titleMetadata\":{\"name\":\"EA SPORTS\\u2122 \\\"UFC\\\" 6\"},"

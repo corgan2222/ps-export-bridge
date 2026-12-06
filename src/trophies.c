@@ -70,6 +70,7 @@ static bool parse(const unsigned char* data, size_t len, trophy_summary* out, tr
 		if (when > last) {
 			last = when;
 			out->last_id = (int)id;
+			out->last_grade = grade[id];
 		}
 	}
 	free(s);
