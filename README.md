@@ -118,8 +118,9 @@ The folder `homeassistant/` holds what you need in Home Assistant itself. Nothin
 
 Each card has a visual editor. `device` picks the console from the ps5-ha devices; without it `prefix` (default
 `ps5`), the start of the entity IDs, applies. The cards show English or German, as Home Assistant's language is set.
-The curves come from Home Assistant's recorder. The dashboard card shows what Home Assistant has entities for: single
-CPU cores, power rails and the 16 SoC sensors are not in it, and storage shows free space only.
+The curves come from Home Assistant's recorder. The dashboard card shows what Home Assistant has entities for: the CPU
+cores, the power rails and the single SoC sensors appear once **Extended values** is on, and storage shows free space
+only.
 
 To install, copy `ps5-cards.js` to `/config/www/`, then add it under Settings, Dashboards, Resources as
 `/local/ps5-cards.js?v=0.2.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
