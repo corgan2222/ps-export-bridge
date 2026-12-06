@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.2.0";
+const PS5_VERSION = "0.3.0";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -55,7 +55,7 @@ function ago(iso, t, l) {
   else if (s < 86400) v = Math.round(s / 3600) + " " + t.h;
   else if (s < 172800) return t.yesterday;
   else if (s < 30 * 86400) v = Math.round(s / 86400) + " " + t.days;
-  else return new Date(iso).toLocaleDateString(l);
+  else return fmtDate(iso);
   return l === "de" ? "vor " + v : v;
 }
 const ok = (st) => st && st.state !== "unavailable" && st.state !== "unknown";
@@ -91,6 +91,7 @@ class Ps5Card extends HTMLElement {
     this._hass = hass;
     if (!this._config) return;
     this._prefix = devicePrefix(hass, this._config);
+    setLocale(hass);
     /* Draw again only when one of the card's entities changed, so animations and images stay calm. */
     const sig = this._ids().map((id) => { const s = hass.states[id]; return s ? s.last_updated : "-"; }).join("|") + lang(hass);
     if (sig === this._sig) return;
@@ -151,7 +152,7 @@ class Ps5NowPlayingCard extends Ps5Card {
 .tro img{width:58px;height:58px;border-radius:12px;object-fit:cover;flex-shrink:0;box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}
 .tro .l{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#f5c542}
 .tro .n{font-size:16px;font-weight:800;margin:1px 0}
-.tro .d{color:#8e9bc4;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tro .d{color:#8e9bc4;font-size:13px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .tro .g{margin-left:auto;align-self:flex-start;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;padding:4px 9px;border-radius:999px;color:#0b1020}
 .fps{display:flex;align-items:flex-end;gap:12px;margin-top:10px}
 .fps .big{font-size:52px;font-weight:800;line-height:.9;color:#a5f3fc;text-shadow:0 0 24px rgba(56,225,255,.55),0 0 60px rgba(139,92,246,.45)}
@@ -404,11 +405,28 @@ async function history(hass, ids, minutes) {
 function heat(t) { return t >= 85 ? "#f87171" : t >= 70 ? "#fbbf24" : t >= 55 ? "#a78bfa" : "#38e1ff"; }
 function fix(v, d) { return v == null ? "–" : v.toFixed(d); }
 
+/* Dates as the user set them in Home Assistant's profile: by language, by the browser ("system") or in a fixed
+   order of day, month and year; in the server's time zone when that is chosen. */
+let LOCALE = null;
+function setLocale(hass) {
+  LOCALE = hass && hass.locale ? Object.assign({ server_tz: hass.config && hass.config.time_zone }, hass.locale) : null;
+}
+function fmtDate(iso) {
+  if (!iso) return "";
+  const lc = LOCALE || {}, how = lc.date_format || "language", opt = { year: "numeric", month: "numeric", day: "numeric" };
+  if (lc.time_zone === "server" && lc.server_tz) opt.timeZone = lc.server_tz;
+  const fmt = new Intl.DateTimeFormat(how === "system" ? undefined : lc.language || "en", opt), d = new Date(iso);
+  const order = { DMY: ["day", "month", "year"], MDY: ["month", "day", "year"], YMD: ["year", "month", "day"] }[how];
+  if (!order) return fmt.format(d);
+  const parts = fmt.formatToParts(d), sep = (parts.find((p) => p.type === "literal") || { value: "/" }).value;
+  return order.map((k) => (parts.find((p) => p.type === k) || {}).value).join(sep);
+}
+
 Object.assign(TEXT.en, {
   live: "Live", temps: "Temperatures", storage: "Storage", playtime: "Play time", free: "free", absent: "not connected",
   game: "Game", playedH: "Played", sessions: "Sessions", per: "Per session", lastp: "Last played", progress: "Progress",
   earned: "Earned", lasttr: "Last trophy", changed: "Changed", up: "up", firmware: "firmware", page: "Console page",
-  level: "Level", total: "in total", ngames: "games", offline: "offline", last3h: "last 3 hours", rails: "Power rails", cores: "logical cores",
+  level: "Level", total: "in total", ngames: "games", offline: "offline", last3h: "last 3 hours", rails: "Power rails", cores: "logical cores", of: "of",
   tile: { temperature: "Temperature", power: "Power", cpu_load: "CPU load", fan: "Fan", gpu_clock: "GPU clock", gpu_power: "GPU power" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC hottest", temp_soc_avg: "SoC average" },
   disk: { free_space: "Internal", free_ext: "Extended storage", free_usb: "USB" },
@@ -423,7 +441,7 @@ Object.assign(TEXT.de, {
   live: "Live", temps: "Temperaturen", storage: "Speicher", playtime: "Spielzeit", free: "frei", absent: "nicht angesteckt",
   game: "Spiel", playedH: "Gespielt", sessions: "Sitzungen", per: "Je Sitzung", lastp: "Zuletzt gespielt", progress: "Fortschritt",
   earned: "Erhalten", lasttr: "Letzte Trophäe", changed: "Geändert", up: "läuft seit", firmware: "Firmware", page: "Seite der Konsole",
-  level: "Level", total: "insgesamt", ngames: "Spiele", offline: "aus", last3h: "letzte 3 Stunden", rails: "Stromschienen", cores: "logische Kerne",
+  level: "Level", total: "insgesamt", ngames: "Spiele", offline: "aus", last3h: "letzte 3 Stunden", rails: "Stromschienen", cores: "logische Kerne", of: "von",
   tile: { temperature: "Temperatur", power: "Leistung", cpu_load: "CPU-Last", fan: "Lüfter", gpu_clock: "GPU-Takt", gpu_power: "GPU-Leistung" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC heißester", temp_soc_avg: "SoC Mittel" },
   disk: { free_space: "Intern", free_ext: "Erweiterter Speicher", free_usb: "USB" },
@@ -473,7 +491,7 @@ const TEMPS = [["temp_cpu", "#f472b6"], ["temp_soc_max", "#fbbf24"], ["temp_soc_
 
 const DASH_CSS = `
 ha-card{cursor:default;background:#060914;background-image:radial-gradient(60% 50% at 5% 0%,rgba(37,72,170,.42),transparent 70%),radial-gradient(55% 45% at 100% 15%,rgba(91,33,182,.40),transparent 70%),radial-gradient(50% 40% at 45% 110%,rgba(14,116,144,.32),transparent 70%)}
-.wrap{max-width:1360px;margin:0 auto;padding:24px 22px 10px;container-type:inline-size}
+.wrap{max-width:1360px;margin:0 auto;padding:24px 22px 10px}
 header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
 .logo{width:52px;height:52px;border-radius:16px;background:#0b1020;display:grid;place-items:center;color:#7dd3fc;box-shadow:0 0 0 1px rgba(148,163,255,.12),0 10px 40px -10px rgba(56,225,255,.45)}
 .brand b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em}
@@ -550,6 +568,41 @@ tr[data-e]:hover td{background:rgba(255,255,255,.025)}
 .solo .disks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .solo .disks .disk{margin-bottom:0}
 @container (max-width:700px){.solo .disks{grid-template-columns:1fr}}
+ha-card{container-type:inline-size}
+.pill{flex-wrap:wrap}
+.pill .num{white-space:nowrap}
+.heat,.cores{grid-template-columns:repeat(8,minmax(0,1fr))}
+.disk.full{display:block}
+.disk.full .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.disk .tk{height:10px;border-radius:10px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:9px}
+.disk .tk i{display:block;height:100%;border-radius:10px;background:linear-gradient(135deg,#38e1ff,#8b5cf6)}
+.bare{padding:0;max-width:none}
+.bare .card{margin:0;border:0;border-radius:0;background:none;box-shadow:none}
+.bare .g2{margin:0}
+@container (max-width:560px){
+.wrap{padding:16px 10px 4px}
+.wrap.bare{padding:0}
+.card{padding:16px 14px;border-radius:18px}
+.tile{grid-template-columns:44px 1fr;gap:10px;padding:12px 10px 8px}
+.ring{width:44px;height:44px}
+.tile .lb{white-space:normal;font-size:11px}
+.tile .vl{font-size:18px}
+.tsum b{font-size:17px}
+.tsum div{padding:10px 8px}
+.heat div{font-size:11px;padding:6px 2px}
+.heat small{font-size:9px}
+.core{height:60px}
+.core span{font-size:10px}
+}
+@container (max-width:700px){
+table,tbody,tr,td{display:block}
+tr:first-child{display:none}
+tr{border-top:1px solid rgba(148,163,255,.12);padding:10px 0}
+td{border:0;padding:3px 4px;white-space:normal}
+td.r{text-align:left;display:inline-block;margin-right:10px}
+td[data-l]::before{content:attr(data-l) " ";color:#5c6890;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.bar{min-width:0}
+}
 #now:empty,#history:empty{display:none}`;
 
 /* The whole page in one card, for a view of type "panel". `sections` chooses the boxes, `games` the game
@@ -568,6 +621,7 @@ class Ps5DashboardCard extends Ps5Card {
     this._hass = hass;
     if (!this._config) return;
     this._prefix = devicePrefix(hass, this._config);
+    setLocale(hass);
     const L = lang(hass);
     /* The CPU box needs the per-core or per-rail sensors, which ps5-ha only sends with extended values. */
     const ext = this._has("cpu") && !!(this._list("cpu_core_").length || this._list("power_rail_").length);
@@ -607,7 +661,7 @@ class Ps5DashboardCard extends Ps5Card {
     const cpu = this._ext ? box("cpu", "cpu_load", "CPU") : "", disks = box("storage", "storage", t.storage);
     const mid = [box("temps", "temperature", t.temps), cpu || disks].filter(Boolean);
     const row = (cells, id) => cells.length ? `<div class="g2${cells.length < 2 ? " solo" : ""}" id="${id}">${cells.join("")}</div>` : "";
-    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${DASH_CSS}</style><ha-card><div class="wrap"><header></header>` +
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${DASH_CSS}</style><ha-card><div class="wrap${c.bare ? " bare" : ""}">${c.bare ? "" : "<header></header>"}` +
       row(hero, "hero") + row(mid, "mid") + (cpu && disks ? row([disks], "low") : "") + box("playtime", "playtime", t.playtime) + box("trophies", "trophies", t.trophies) +
       (this._has("history") ? `<div id="history"></div>` : "") + `</div></ha-card>`;
     this._kids = [];
@@ -653,7 +707,7 @@ class Ps5DashboardCard extends Ps5Card {
   }
   _fill() {
     const hass = this._hass, c = this._config, L = this._L, t = TEXT[L], e = (k) => "sensor." + this._e(k);
-    const date = (iso) => iso ? new Date(iso).toLocaleDateString(L) : "";
+    const date = fmtDate;
     const running = (this._st("binary_sensor." + this._e("game_running")) || {}).state === "on";
 
     /* header: the console, its page, the account */
@@ -697,7 +751,9 @@ class Ps5DashboardCard extends Ps5Card {
         return `<div data-e="${e(k)}"><span><i class="gdot" style="background:${col}"></i>${t.temp[k]}</span><b class="num" style="color:${v == null ? "#8e9bc4" : heat(v)}">${v == null ? "–" : v.toFixed(0) + " °C"}</b></div>`; }).join("") + `</div>` + (grid ? `<div class="heat">${grid}</div>` : "") + chart);
     }
     if (this._has("storage")) {
-      this._set("#storage .bd", `<div class="disks">` + ["free_space", "free_ext", "free_usb"].map((k) => { const v = this._num(k);
+      this._set("#storage .bd", `<div class="disks">` + ["free_space", "free_ext", "free_usb"].map((k) => { const v = this._num(k), tot = num(((this._st(e(k)) || {}).attributes || {}).total), gb = (n) => n >= 1000 ? (n / 1000).toFixed(2) + " TB" : n.toFixed(0) + " GB";
+        /* ps5-ha 0.29.0 sends the drive's size as the attribute "total"; with it, how full the drive is. */
+        if (v != null && tot) return `<div class="disk full" data-e="${e(k)}"><div class="top"><b style="font-size:14px">${t.disk[k]}</b><span>${gb(v)} ${t.free} ${t.of} ${gb(tot)}</span></div><div class="tk"><i style="width:${Math.max(0, Math.min(100, 100 * (1 - v / tot))).toFixed(1)}%"></i></div></div>`;
         return `<div class="disk" data-e="${e(k)}"><div><b style="font-size:14px">${t.disk[k]}</b><br><span>${v == null ? t.absent : t.free}</span></div><b class="num">${v == null ? "–" : v >= 1000 ? (v / 1000).toFixed(2) + " TB" : v.toFixed(0) + " GB"}</b></div>`; }).join("") + `</div>`);
     }
     if (this._ext) {
@@ -719,7 +775,7 @@ class Ps5DashboardCard extends Ps5Card {
       this._set("#playtime .bd", `<div class="scroll"><table><tr><th>${t.game}</th><th>${t.playedH}</th><th class="r">${t.sessions}</th><th class="r">${t.per}</th><th class="r">${t.lastp}</th></tr>` +
         list.map((s) => { const a = s.attributes;
           return `<tr data-e="${esc(s.entity_id)}"><td>${cell(s, a.title_id)}</td><td><div class="bar"><div class="tk"><i style="width:${(100 * a.played_hours / max).toFixed(1)}%"></i></div><b class="num">${dur(a.played_hours * 60)}</b></div></td>` +
-            `<td class="r num">${a.sessions || ""}</td><td class="r num">${a.sessions ? dur(a.played_hours * 60 / a.sessions) : ""}</td><td class="r num">${esc(date(a.last_played))}</td></tr>`; }).join("") + `</table></div>`);
+            `<td class="r num" data-l="${t.sessions}">${a.sessions || ""}</td><td class="r num" data-l="${t.per}">${a.sessions ? dur(a.played_hours * 60 / a.sessions) : ""}</td><td class="r num" data-l="${t.lastp}">${esc(date(a.last_played))}</td></tr>`; }).join("") + `</table></div>`);
     }
     if (this._has("trophies")) {
       const sorts = { progress: (x, y) => (y.attributes.progress || 0) - (x.attributes.progress || 0),
@@ -731,8 +787,8 @@ class Ps5DashboardCard extends Ps5Card {
       this._set("#trophies .bd", `<div class="scroll"><table><tr><th>${t.game}</th><th>${t.progress}</th><th class="r">${t.earned}</th><th class="r">P / G / S / B</th><th>${t.lasttr}</th><th class="r">${t.changed}</th></tr>` +
         list.map((s) => { const a = s.attributes, pic = a.last_trophy && Ps5NowPlayingCard.prototype._trophyPic.call(this, a.set, a.last_id);
           return `<tr data-e="${esc(s.entity_id)}"><td>${cell(s, a.set)}</td><td><div class="bar"><div class="tk"><i style="width:${Math.max(0, Math.min(100, a.progress || 0))}%"></i></div><b class="num">${a.progress || 0} %</b></div></td>` +
-            `<td class="r num">${a.earned || 0} / ${a.trophies}</td><td class="r num">${GRADES.map((g) => (a["earned_" + g] || 0) + "/" + (a[g] || 0)).join(" · ")}</td>` +
-            `<td><div class="tc">${pic ? `<img loading="lazy" src="${esc(pic)}" alt="">` : ""}<div>${esc((en && a.last_trophy_en) || a.last_trophy || "")}<small>${esc(date(a.last_earned))}</small></div></div></td><td class="r num">${esc(date(a.changed))}</td></tr>`; }).join("") + `</table></div>`);
+            `<td class="r num" data-l="${t.earned}">${a.earned || 0} / ${a.trophies}</td><td class="r num" data-l="P/G/S/B">${GRADES.map((g) => (a["earned_" + g] || 0) + "/" + (a[g] || 0)).join(" · ")}</td>` +
+            `<td><div class="tc">${pic ? `<img loading="lazy" src="${esc(pic)}" alt="">` : ""}<div>${esc((en && a.last_trophy_en) || a.last_trophy || "")}<small>${esc(date(a.last_earned))}</small></div></div></td><td class="r num" data-l="${t.changed}">${esc(date(a.changed))}</td></tr>`; }).join("") + `</table></div>`);
     }
   }
 }
@@ -741,7 +797,75 @@ Ps5DashboardCard.getConfigForm = form(() => [F_DEVICE,
   pick("sections", SECTIONS, { multiple: true, mode: "list" }), F_GAMES,
   pick("trophy_sort", ["progress", "recent", "name"]), F_IDLE(), F_FPS()]);
 
+/* One box of the page as a card of its own. */
+const part = (section, size) => class extends Ps5DashboardCard {
+  setConfig(config) { super.setConfig(Object.assign({}, config, { sections: [section], bare: true })); }
+  getCardSize() { return size; }
+  getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
+};
+const Ps5LiveCard = part("live", 5), Ps5TemperaturesCard = part("temps", 5), Ps5CpuCard = part("cpu", 5),
+  Ps5StorageCard = part("storage", 4), Ps5PlayTimeCard = part("playtime", 6), Ps5TrophiesCard = part("trophies", 8);
+[Ps5LiveCard, Ps5TemperaturesCard, Ps5CpuCard, Ps5StorageCard].forEach((c) => { c.getConfigForm = form(() => [F_DEVICE]); });
+Ps5PlayTimeCard.getConfigForm = form(() => [F_DEVICE, F_GAMES]);
+Ps5TrophiesCard.getConfigForm = form(() => [F_DEVICE, F_GAMES, pick("trophy_sort", ["progress", "recent", "name"])]);
+
+/* The running game in one row, with gauges for frame rate, GPU power, CPU load and total power: small enough
+   to sit among other cards. While no game runs: the game played last, the gauges of the console as it is. */
+class Ps5CompactCard extends Ps5Card {
+  static getStubConfig() { return {}; }
+  getCardSize() { return 2; }
+  getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
+  _ids() {
+    const s = (k) => "sensor." + this._e(k);
+    return ["binary_sensor." + this._e("game_running"), "image." + this._e("game_art"), s("game"), s("fps"), s("gpu_power"),
+      s("cpu_load"), s("power")].concat(this._gameIds());
+  }
+  _css() {
+    return `
+.art{position:absolute;inset:0;background-size:cover;background-position:center 30%;opacity:.5}
+.art.icon{filter:blur(18px) saturate(1.3);transform:scale(1.2);opacity:.4}
+.art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,9,20,.35),rgba(6,9,20,.8))}
+.c{display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap;padding:14px 18px}
+.l{flex:1 1 170px;min-width:0;cursor:pointer}
+.title{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:6px 0 8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.gs{display:flex;gap:10px;flex:0 0 auto}
+.ga{width:60px;text-align:center;cursor:pointer}
+.rg{position:relative;width:52px;height:52px;margin:0 auto 3px}
+.rg svg{width:52px;height:52px;transform:rotate(-90deg)}
+.rg b{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:800}
+.ga span{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#8e9bc4;white-space:nowrap}`;
+  }
+  _html(hass, t) {
+    const run = this._st("binary_sensor." + this._e("game_running")), on = ok(run), running = on && run.state === "on";
+    const game = this._st("sensor." + this._e("game")), art = this._st("image." + this._e("game_art"));
+    const last = running ? null : this._gameIds().map((id) => this._st(id)).filter((s) => s && s.attributes.last_played)
+      .sort((x, y) => Date.parse(y.attributes.last_played) - Date.parse(x.attributes.last_played))[0];
+    const name = running ? (ok(game) ? game.state : "—") : last ? last.attributes.name : "—";
+    const bg = running ? art && art.attributes.entity_picture : last && last.attributes.entity_picture;
+    const gauge = (key, label, unit, full, color) => {
+      const id = "sensor." + this._e(key), v = on ? num((this._st(id) || {}).state) : null, c = 2 * Math.PI * 21, f = Math.max(0, Math.min(1, (v || 0) / full));
+      return `<div class="ga" data-e="${id}"><div class="rg"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="26" cy="26" r="21" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}"/></svg><b class="num">${v == null ? "–" : Math.round(v)}</b></div><span>${label}${unit ? " " + unit : ""}</span></div>`;
+    };
+    const fps = num((this._st("sensor." + this._e("fps")) || {}).state) || 0;
+    return `<ha-card>${bg ? `<div class="art${running ? "" : " icon"}" style="background-image:url('${esc(bg)}')"></div>` : ""}<div class="in c"><div class="l" data-e="${running ? "sensor." + this._e("game") : last ? last.entity_id : ""}"><div class="head">${PAD}${running ? t.now : t.last}</div><div class="title">${esc(name)}</div>` +
+      `<span class="badge${running ? " on" : ""}"><i></i>${running ? t.ingame : on ? t.idle : t.off}</span></div><div class="gs">` +
+      gauge("fps", "FPS", "", fps > 60 ? 120 : 60, "#38e1ff") + gauge("gpu_power", "GPU", "W", 200, "#fbbf24") +
+      gauge("cpu_load", "CPU", "%", 100, "#34d399") + gauge("power", t.tile.power, "W", 250, "#f472b6") + `</div></div></ha-card>`;
+  }
+  _after() {
+    this.shadowRoot.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => el.dataset.e && this._moreInfo(el.dataset.e)));
+  }
+}
+Ps5CompactCard.getConfigForm = form(() => [F_DEVICE]);
+
 const CARDS = [
+  ["ps5-compact-card", Ps5CompactCard, "PS5 compact", "The running game in one row with gauges for frame rate, GPU, CPU and power."],
+  ["ps5-live-card", Ps5LiveCard, "PS5 live values", "Temperature, power, CPU load, fan, GPU clock and GPU power with curves."],
+  ["ps5-temperatures-card", Ps5TemperaturesCard, "PS5 temperatures", "CPU and SoC temperatures with a curve, the single sensors with extended values."],
+  ["ps5-cpu-card", Ps5CpuCard, "PS5 CPU and power rails", "Load per core and power per rail; needs extended values in ps5-ha."],
+  ["ps5-storage-card", Ps5StorageCard, "PS5 storage", "Free space on the internal, extended and USB storage."],
+  ["ps5-play-time-card", Ps5PlayTimeCard, "PS5 play time", "Play time, sessions and the last day played per game."],
+  ["ps5-trophies-card", Ps5TrophiesCard, "PS5 trophies", "Trophy progress per game with the latest trophy."],
   ["ps5-dashboard-card", Ps5DashboardCard, "PS5 dashboard", "The whole page: now playing, live values, temperatures, storage, play time and trophies."],
   ["ps5-now-playing-card", Ps5NowPlayingCard, "PS5 now playing", "The running game with art, play time, trophies and frame rate; the last game when none runs."],
   ["ps5-trophy-history-card", Ps5TrophyHistoryCard, "PS5 trophy history", "The latest trophies with icons, also while the console is off."],

@@ -1,3 +1,11 @@
+## homeassistant/ 0.3.0
+
+- `custom:ps5-compact-card`: the running game in one row with gauges for frame rate, GPU power, CPU load and power.
+- Every box of the dashboard card is a card of its own as well: live, temperatures, CPU, storage, play time, trophies.
+- Storage shows how full a drive is, from the attribute `total` of ps5-ha 0.29.0.
+- Dates follow the date format of the Home Assistant profile.
+- Narrow screens: nothing runs over; tables become stacked rows.
+
 ## ps5-ha 0.29.0
 
 - The three free space sensors carry the drive's size in GB as the attribute `total` (`size_space`, `size_ext`,

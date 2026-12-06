@@ -107,10 +107,12 @@ so it is not shipped with the payload. When that fails, the notification shows w
 
 The folder `homeassistant/` holds what you need in Home Assistant itself. Nothing there runs on the console.
 
-**Cards.** `ps5-cards.js` is one file with four cards and needs no other card:
+**Cards.** `ps5-cards.js` is one file and needs no other card:
 
 | Card | Shows |
 | --- | --- |
+| `custom:ps5-compact-card` | The running game in one row with four gauges: frame rate, GPU power, CPU load and total power. Small enough to sit among other cards. |
+| `custom:ps5-live-card`, `ps5-temperatures-card`, `ps5-cpu-card`, `ps5-storage-card`, `ps5-play-time-card`, `ps5-trophies-card` | One box of the dashboard card each, as a card of its own. |
 | `custom:ps5-dashboard-card` | The whole page in one card, laid out like ps5-ha's own web page: header, now playing, live values with curves, temperatures, storage, play time and trophies. For a view of type `panel`. `sections` picks the boxes, `games` the games, `psn_device` adds a PlayStation Network account (Home Assistant's own integration) to the header: avatar, trophy level, trophy totals. |
 | `custom:ps5-now-playing-card` | The running game with its art, play time, trophy progress, its latest trophy and the frame rate of the last 30 minutes. While no game runs or the console sleeps: the game played last. |
 | `custom:ps5-trophy-history-card` | The latest trophies with their icons and games, also while the console sleeps. `count`: 1 to 10. |
@@ -119,11 +121,11 @@ The folder `homeassistant/` holds what you need in Home Assistant itself. Nothin
 Each card has a visual editor. `device` picks the console from the ps5-ha devices; without it `prefix` (default
 `ps5`), the start of the entity IDs, applies. The cards show English or German, as Home Assistant's language is set.
 The curves come from Home Assistant's recorder. The dashboard card shows what Home Assistant has entities for: the CPU
-cores, the power rails and the single SoC sensors appear once **Extended values** is on, and storage shows free space
-only.
+cores, the power rails and the single SoC sensors appear once **Extended values** is on. Dates follow the date format of your Home Assistant profile. On a narrow
+screen the tables turn into stacked rows.
 
 To install, copy `ps5-cards.js` to `/config/www/`, then add it under Settings, Dashboards, Resources as
-`/local/ps5-cards.js?v=0.2.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
+`/local/ps5-cards.js?v=0.3.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
 keeps the old one.
 
 **Dashboard.** `dashboard.json` is a dashboard with two views: the dashboard card, and the
