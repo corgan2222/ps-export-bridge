@@ -1060,7 +1060,7 @@ function pgSave() {
     if (j.error) throw new Error(j.error);
     psnState.config = j; if (state) state.config = j;
     pg.pending = {};
-    pgRender(); pg.sending = Date.now(); $("psnSend").hidden = false; $("psnSendText").textContent = "Starting…"; $("psnSendBar").style.width = "0%"; setTimeout(psnProgress, 400);
+    pgRender(); pg.sending = Date.now(); $("psnSend").hidden = false; $("psnSendText").textContent = "Starting…"; $("psnSendBar").style.width = "0%"; psnProgressIn(400);
     getJSON("api/trophy-games").then(renderTrophyGames).catch(function () {});
   }).catch(function (e) { $("psnTicked").textContent = "Could not save: " + e.message; });
 }
@@ -1093,6 +1093,7 @@ function pgTrophies(set) {
   pg.open[set] = "Loading…"; pgRender();
   var ask = function (url) { return fetch(url).then(function (r) { return r.json(); }).catch(function () { return null; }); };
   Promise.all([ask("api/trophies/" + set), ask("api/psn/trophies/" + set)]).then(function (both) {
+    if (pg.open[set] !== "Loading…") return; /* the row was closed while this loaded */
     var c = both[0] && both[0].trophies, p = both[1] && both[1].ok ? both[1].trophies : null;
     pg.open[set] = (!c && !p ? "<div class='pg-legend' style='grid-column:1/-1;margin:0'>" + esc(both[1] && both[1].error || "no answer") + "</div>" : "") +
       pgMerge(set, c, p).map(function (t) {
@@ -1110,15 +1111,18 @@ function psnGames() {
   }).catch(function (e) { $("psnGamesMsg").textContent = e.message; });
 }
 /* How far ps5-ha is with sending the ticked games to Home Assistant; shown while it is not through. */
+/* One timer chain: a new request replaces a waiting one instead of starting a second chain. */
+function psnProgressIn(ms) { clearTimeout(pg.timer); pg.timer = setTimeout(psnProgress, ms); }
 function psnProgress() {
+  clearTimeout(pg.timer);
   getJSON("api/psn/progress").then(function (p) {
     /* After a save the games go out within seconds: the bar stays for a moment so it can be seen at all. */
     var fresh = pg.sending && Date.now() - pg.sending < 6000, busy = p.total > 0 && p.sent < p.total;
     $("psnSend").hidden = !busy && !fresh;
     $("psnSendBar").style.width = (p.total ? 100 * p.sent / p.total : 0) + "%";
     $("psnSendText").textContent = busy ? p.sent + " of " + p.total + " games" : p.total + " games sent";
-    if (busy || fresh) setTimeout(psnProgress, 700);
-  }).catch(function () { if (pg.sending && Date.now() - pg.sending < 20000) setTimeout(psnProgress, 1000); else $("psnSend").hidden = true; });
+    if (busy || fresh) psnProgressIn(700);
+  }).catch(function () { if (pg.sending && Date.now() - pg.sending < 20000) psnProgressIn(1000); else $("psnSend").hidden = true; });
 }
 /* Which parts show: without "Trophies" in the MQTT settings nothing of this box; with the account in use and
    its lists read, this box's table decides and the Trophies table further down goes. */
@@ -1153,6 +1157,7 @@ function psnConnect() {
   var say = function (text) { $("psnMsg").textContent = text; };
   if (!value && !s.npsso_set) { say("Paste the NPSSO first"); return; }
   $("psnConnect").disabled = true;
+  pg.asked = true; /* this chain reads the account and the lists; a tick must not start them again */
   $("psnReadOut").innerHTML = "";
   say(value ? "Saving…" : "Signing in…");
   (value ? psnCall("PUT", "api/psn/npsso", { npsso: value }).then(function (r) { if (r.npsso_set === undefined) throw new Error(r.error || "saving failed"); $("psnNpsso").value = ""; }) : Promise.resolve())
