@@ -152,9 +152,8 @@ Below it, the temperatures with every sensor and the CPU with its cores and powe
 
 <p align="center"><img src="./docs/screenshots/temperatures-cpu.png" width="900" alt="Temperatures and CPU" /></p>
 
-Play time per game, and the trophies of every game the console knows:
+The trophies of every game the console knows:
 
-<p align="center"><img src="./docs/screenshots/play-time.png" width="900" alt="Play time per game" /></p>
 <p align="center"><img src="./docs/screenshots/trophies.png" width="900" alt="Trophies per game" /></p>
 
 The settings sit on the same page: what Home Assistant gets, and which measurements run.

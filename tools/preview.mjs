@@ -31,7 +31,7 @@ function metrics() {
   const fs = [['/user', 'bfs', 825e9, 299e9], ['/mnt/ext1', 'bfs', 1000e9, 357e9], ['/mnt/usb0', 'exfatfs', 500e9, 74e9]]
   g('ps5_filesystem_size_bytes', 'Filesystem size.', fs.map(([m, t, s]) => [`mountpoint="${m}",fstype="${t}"`, s]))
   g('ps5_filesystem_avail_bytes', 'Filesystem space available to unprivileged users.', fs.map(([m, t, s, a]) => [`mountpoint="${m}",fstype="${t}"`, a]))
-  g('ps5_network_info', 'Network interfaces with an IPv4 address.', [['device="eth0",address="192.0.2.165",mac="aa:bb:cc:dd:ee:ff",mtu="1500"', 1]])
+  g('ps5_network_info', 'Network interfaces with an IPv4 address.', [['device="eth0",address="192.0.2.165",mac="00:00:5e:00:53:01",mtu="1500"', 1]])
   g('ps5_network_receive_bytes_total', 'Bytes received per interface.', [['device="eth0"', rx.toFixed(0)]])
   g('ps5_network_transmit_bytes_total', 'Bytes sent per interface.', [['device="eth0"', tx.toFixed(0)]])
   g('ps5_direct_memory_bytes', 'Size of the direct memory pool (games, GPU).', [['', 13.5e9]])
@@ -73,7 +73,8 @@ http.createServer((req, res) => {
   if (path === '/api/config' && req.method === 'PUT') {
     if (req.headers['x-ps5-ha'] !== '1') return send(403, 'application/json', '{"error":"changes are only accepted from the page itself"}')
     let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
-      const j = JSON.parse(b || '{}'); if (j.host !== undefined && !/^[A-Za-z0-9.-]{1,253}$/.test(j.host)) return send(400, 'application/json', '{"error":"host: a name or IPv4 address"}')
+      let j; try { j = JSON.parse(b || '{}') } catch { return send(400, 'application/json', '{"error":"not JSON"}') }
+      if (j.host !== undefined && !/^[A-Za-z0-9.-]{1,253}$/.test(j.host)) return send(400, 'application/json', '{"error":"host: a name or IPv4 address"}')
       Object.assign(config, j); if (j.password !== undefined) { config.password_set = j.password !== ''; delete config.password }
       send(200, 'application/json', JSON.stringify(config))
     }); return

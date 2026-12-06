@@ -1,7 +1,7 @@
 # Prometheus and Grafana for ps5-ha's /metrics, on this computer.
 #   1. cp prometheus/targets.example.json prometheus/targets.json and put the console's address in it.
-#   2. docker compose up -d
-#   3. Grafana: http://localhost:3000 (admin / admin on first login), dashboard "PS5".
+#   2. export GRAFANA_ADMIN_PASSWORD=<a password of your own>, then docker compose up -d
+#   3. Grafana: http://localhost:3000 (admin; the password is GRAFANA_ADMIN_PASSWORD, "admin" when unset), dashboard "PS5".
 name: ps5-ha-monitoring
 
 services:
@@ -14,12 +14,13 @@ services:
       - ./prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     restart: unless-stopped
 
   grafana:
     image: grafana/grafana-oss:latest
     environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ps5.json
@@ -28,7 +29,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
     restart: unless-stopped
