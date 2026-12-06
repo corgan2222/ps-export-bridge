@@ -57,6 +57,8 @@ static const entity ENTITIES[] = {
 	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"min\",\"suggested_display_precision\":0,\"icon\":\"mdi:timer-play\"," VALUE("play_run"), false, false },
 	{ "sensor", "play_today", "Played today",
 	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"min\",\"suggested_display_precision\":0,\"icon\":\"mdi:calendar-clock\"," VALUE("play_today"), false, false },
+	{ "sensor", "play_total", "Played in total",
+	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"h\",\"suggested_display_precision\":1,\"icon\":\"mdi:history\"," VALUE("play_total"), false, false },
 	{ "sensor", "game_id", "Game title ID", "\"icon\":\"mdi:identifier\",\"entity_category\":\"diagnostic\"," VALUE("game_id"), false, false },
 	{ "sensor", "uptime", "Uptime",
 	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"s\",\"entity_category\":\"diagnostic\"," VALUE("uptime"), false, false },
@@ -512,11 +514,13 @@ void discovery_state(const readings* r, Buf* b)
 	add_reading(b, "gpu_clock", &r->gpu_clock, 0);
 	add_reading(b, "fps", &r->fps, 0);
 	add_reading(b, "uptime", &r->uptime, 0);
-	reading run = r->play_run, played = r->play_today; /* minutes, as Home Assistant shows them */
+	reading run = r->play_run, played = r->play_today, total = r->play_total; /* minutes and hours */
 	run.value /= 60;
 	played.value /= 60;
+	total.value /= 3600;
 	add_reading(b, "play_run", &run, 1);
 	add_reading(b, "play_today", &played, 1);
+	add_reading(b, "play_total", &total, 2);
 	const struct {
 		const char* key;
 		const reading* bytes;
