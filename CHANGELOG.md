@@ -1,3 +1,12 @@
+## ps5-ha 0.28.0
+
+- Demo mode for any game: `?demo=<title ID or trophy set>` (`gta6` and `yotei` stay as short names); in demo mode a
+  choice next to the language switches between the installed games (`/api/games`). The demo shows only the chosen
+  game's trophies, none when it has no trophy data.
+- PS4 titles find their trophy set in the app's own `npbind.dat` as well.
+- `node tools/readme-shots.mjs <page> <folder> games` takes the Now playing box of every installed game, without the
+  demo badge.
+
 ## ps5-ha 0.27.2
 
 - Demo mode also with Ghost of Yōtei (`?demo=yotei`); a game that is not installed shows its trophy set's icon as
