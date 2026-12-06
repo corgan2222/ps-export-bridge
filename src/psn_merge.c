@@ -57,7 +57,8 @@ static int played_for(const char* set, const char* title_id, const char* name, c
 		for (int i = 0; i < count; i++)
 			if (!(taken && taken[i]) && (strcmp(played[i].title_id, title_id) == 0 || strstr(played[i].ids, title_id))) return i;
 	for (int i = 0; i < count; i++)
-		if (!(taken && taken[i]) && (same_name(played[i].name, name) || same_name(played[i].alias, name))) return i;
+		/* The name only while Sony has not said which set the title has: once it has, the name proves nothing. */
+		if (!(taken && taken[i]) && !played[i].asked && (same_name(played[i].name, name) || same_name(played[i].alias, name))) return i;
 	return -1;
 }
 
