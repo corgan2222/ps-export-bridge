@@ -568,7 +568,8 @@ command discovery_command(const char* id, const char* topic, size_t topic_len, c
 	size_t action_len = topic_len - (size_t)n;
 #define ACTION(text) (action_len == strlen(text) && strncmp(action, text, action_len) == 0)
 	if (ACTION("notify")) {
-		/* {"title": ..., "message": ...} from Home Assistant's command template, or plain text. */
+		/* {"title": ..., "message": ..., "image": "http://..."} through mqtt.publish, or plain text (the notify
+		   entity). */
 		if (payload_len > 0 && payload[0] == '{') {
 			static json_document doc;
 			if (!json_parse(&doc, (const char*)payload, payload_len) || doc.nodes[0].type != JSON_OBJECT) return c;
@@ -576,6 +577,10 @@ command discovery_command(const char* id, const char* topic, size_t topic_len, c
 			const json_node* title = json_member(&doc, &doc.nodes[0], "title");
 			if (message == NULL || !take_text(message, c.text, sizeof(c.text))) return c;
 			if (title != NULL && title->type == JSON_STRING && !take_text(title, c.title, sizeof(c.title))) return c;
+			const json_node* image = json_member(&doc, &doc.nodes[0], "image");
+			if (image != NULL && image->type == JSON_STRING &&
+			    (!take_text(image, c.image, sizeof(c.image)) || strncmp(c.image, "http://", 7) != 0))
+				return c;
 		} else {
 			if (payload_len == 0 || payload_len >= sizeof(c.text) || !valid_text(payload, payload_len)) return c;
 			memcpy(c.text, payload, payload_len);

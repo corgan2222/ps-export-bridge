@@ -37,6 +37,10 @@ int http_header(const char* head, const char* name, char* out, size_t cap);
 int http_request(int port, const char* method, const char* path, const char* body, char* out, size_t out_cap,
                  int timeout_ms);
 
+/* Splits http://host[:port]/path (port 80 when left out). False for anything else: https, no host, a host with
+   other than letters, digits, dots and hyphens, or parts that do not fit. */
+int http_parse_url(const char* url, char* host, size_t host_cap, int* port, char* path, size_t path_cap);
+
 /* Fetches http://host:port/path into a file (written through a temporary file). 0, or -1 when it fails or the
    answer is not 200 or larger than max_bytes. */
 int http_download(const char* host, int port, const char* path, const char* file, size_t max_bytes, int timeout_ms);

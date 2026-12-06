@@ -1444,6 +1444,56 @@ typedef struct {
 	const config* conf;
 } session_context;
 
+/* ---- a picture for a notification's icon ---- */
+
+#define NOTIFY_IMAGE_DIR CONFIG_DIRECTORY "/notify"
+#define NOTIFY_IMAGE_SIDE 512             /* the longer side of the stored PNG */
+#define NOTIFY_IMAGE_MAX (2L * 1024 * 1024) /* the largest picture fetched */
+
+/* Fetches the picture at url, stores it as a PNG the system UI can read, and gives the address the UI knows it by
+   (/user/data/...), or NULL when anything fails: the notification then shows Home Assistant's icon. Each picture
+   gets a new name, so the UI cannot show an older one it remembered; the ones before are removed. */
+static const char* notify_image(const char* url)
+{
+	static char address[160];
+	char host[128], path[512], file[160];
+	int port = 0;
+	if (!http_parse_url(url, host, sizeof(host), &port, path, sizeof(path))) return NULL;
+	mkdir(CONFIG_DIRECTORY, 0755);
+	mkdir(NOTIFY_IMAGE_DIR, 0755);
+	chmod(NOTIFY_IMAGE_DIR, 0755);
+	snprintf(file, sizeof(file), "%s/download.tmp", NOTIFY_IMAGE_DIR);
+	if (http_download(host, port, path, file, NOTIFY_IMAGE_MAX, 8000) != 0) return NULL;
+	FILE* f = fopen(file, "rb");
+	static unsigned char data[NOTIFY_IMAGE_MAX];
+	size_t len = f ? fread(data, 1, sizeof(data), f) : 0;
+	if (f) fclose(f);
+	unlink(file);
+	int png_len = 0;
+	unsigned char* png = art_png(data, len, NOTIFY_IMAGE_SIDE, &png_len);
+	if (!png) return NULL;
+	/* The ones before go first. */
+	DIR* d = opendir(NOTIFY_IMAGE_DIR);
+	struct dirent* e;
+	while (d && (e = readdir(d)) != NULL) {
+		if (strncmp(e->d_name, "image-", 6) != 0) continue;
+		snprintf(file, sizeof(file), "%s/%s", NOTIFY_IMAGE_DIR, e->d_name);
+		unlink(file);
+	}
+	if (d) closedir(d);
+	const long long stamp = now_ms();
+	snprintf(file, sizeof(file), "%s/image-%lld.png", NOTIFY_IMAGE_DIR, stamp);
+	f = fopen(file, "wb");
+	bool ok = f && fwrite(png, 1, (size_t)png_len, f) == (size_t)png_len;
+	if (f && fclose(f) != 0) ok = false;
+	free(png);
+	if (!ok) return NULL;
+	chmod(file, 0644);
+	/* /data is the payload's name for /user/data; the system UI only knows the latter (see ICON_URL). */
+	snprintf(address, sizeof(address), "/user%s/image-%lld.png", NOTIFY_IMAGE_DIR, stamp);
+	return address;
+}
+
 /* Carries out a command. Notifications at most one per 2 seconds. */
 static void run(const command* c, const session_context* s)
 {
@@ -1452,7 +1502,11 @@ static void run(const command* c, const session_context* s)
 	case COMMAND_NOTIFY:
 		if (now_ms() - last_notify < 2000) return;
 		last_notify = now_ms();
-		notify_rich(c->title[0] ? c->title : "Home Assistant", c->text, access(ICON_PATH, R_OK) == 0 ? ICON_URL : NULL);
+		{
+			const char* icon = c->image[0] ? notify_image(c->image) : NULL;
+			if (!icon && access(ICON_PATH, R_OK) == 0) icon = ICON_URL;
+			notify_rich(c->title[0] ? c->title : "Home Assistant", c->text, icon);
+		}
 		break;
 	case COMMAND_REST:
 	case COMMAND_POWER_OFF:

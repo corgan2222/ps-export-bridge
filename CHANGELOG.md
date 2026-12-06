@@ -1,3 +1,9 @@
+## ps5-ha 0.17.0
+
+- A picture in a notification: `"image": "http://..."` in the JSON on `ps5/<id>/command/notify`. ps5-ha fetches
+  it (PNG or JPEG, up to 2 MB, http only), stores it as a PNG of at most 512 pixels and shows it as the
+  notification's icon; when that fails, Home Assistant's icon.
+
 ## ps5-ha 0.16.2
 
 - Notifications from Home Assistant work again: the notify entity sent a template with `title`, which an MQTT
