@@ -374,7 +374,10 @@ static void* listener(void* unused)
 			/* A reader that stops reading lets a send wait at most this long. */
 			struct timeval tv = { 15, 0 };
 			setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-			setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+			/* Only the request head is received: a client that sends nothing gives its slot back within a few
+			   seconds (serve_one's deadline plus one wait), so idle connections cannot hold both slots. */
+			struct timeval head_wait = { 2, 0 };
+			setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &head_wait, sizeof(head_wait));
 			pthread_mutex_lock(&g_busy_lock);
 			const bool room = g_busy < MEDIA_STREAMS;
 			if (room) g_busy++;
