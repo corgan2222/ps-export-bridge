@@ -90,6 +90,26 @@ No broker. The [ha_ps5](https://github.com/corgan2222/ha_ps5) integration asks p
 
 <p align="center"><img src="./docs/screenshots/connect-ha_ps5.png" width="800" alt="The ha_ps5 way on ps5-ha's web page, with the pairing code" /></p>
 
+## 📟 In Home Assistant
+
+Either way the PS5 becomes one device with its sensors, buttons and events:
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/device.jpg" alt="The PS5 device in Home Assistant" /></td>
+    <td><img src="./docs/screenshots/device-sensors.jpg" alt="The device's sensors and activity" /></td>
+  </tr>
+</table>
+
+With the ha_ps5 integration the console's screenshots and videos sit in the media browser, sorted by game:
+
+<table>
+  <tr>
+    <td><img src="./docs/screenshots/media-screenshots.jpg" alt="Screenshots by game in the media browser" /></td>
+    <td><img src="./docs/screenshots/media-videos.jpg" alt="Videos by game in the media browser" /></td>
+  </tr>
+</table>
+
 ## 🏆 Trophies from the PS5 and from PlayStation Network
 
 The console knows the trophies earned on it, also those not yet synced. Your PlayStation Network account knows every
