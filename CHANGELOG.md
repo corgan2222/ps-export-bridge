@@ -1,3 +1,10 @@
+## ps5-ha 0.20.0
+
+- The web page in German and English: the device's language by default, a selector at the top (kept in the
+  browser).
+- An optional password for the web page (`web_password`): set, every request on port 9161 needs it (HTTP Basic,
+  any user name), `/metrics` too. Empty leaves the page open, as before.
+
 ## ps5-ha 0.19.0
 
 - A switch "Trophies" (`"trophies"`, on by default): off, ps5-ha sends no trophy data and removes the trophy

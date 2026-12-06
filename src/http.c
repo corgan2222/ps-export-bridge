@@ -56,7 +56,10 @@ static const char* reason(int code)
 {
 	switch (code) {
 	case 200: return "OK";
+	case 202: return "Accepted";
 	case 400: return "Bad Request";
+	case 401: return "Unauthorized";
+	case 409: return "Conflict";
 	case 404: return "Not Found";
 	case 405: return "Method Not Allowed";
 	case 403: return "Forbidden";
@@ -205,6 +208,35 @@ int http_request(int port, const char* method, const char* path, const char* bod
 	return status;
 }
 
+int http_basic_password(const char* head, char* out, size_t cap)
+{
+	char value[512];
+	if (cap == 0 || !http_header(head, "Authorization", value, sizeof(value))) return 0;
+	if (strncasecmp(value, "Basic ", 6) != 0) return 0;
+	static const char ALPHABET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	unsigned char plain[384];
+	size_t n = 0;
+	unsigned bits = 0;
+	int have = 0;
+	for (const char* p = value + 6; *p && *p != '='; p++) {
+		if (*p == ' ') continue;
+		const char* at = strchr(ALPHABET, *p);
+		if (!at || !*p) return 0;
+		bits = bits << 6 | (unsigned)(at - ALPHABET);
+		have += 6;
+		if (have >= 8) {
+			have -= 8;
+			if (n + 1 >= sizeof(plain)) return 0;
+			plain[n++] = (unsigned char)(bits >> have);
+		}
+	}
+	plain[n] = 0;
+	const char* colon = memchr(plain, ':', n);
+	if (!colon || strlen(colon + 1) >= cap) return 0;
+	snprintf(out, cap, "%s", colon + 1);
+	return 1;
+}
+
 int http_parse_url(const char* url, char* host, size_t host_cap, int* port, char* path, size_t path_cap)
 {
 	if (strncmp(url, "http://", 7) != 0) return 0;
@@ -342,7 +374,7 @@ int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile i
 		failures = 0;
 		set_timeout(fd, SOCKET_TIMEOUT_MS);
 		char* request_body = NULL;
-		http_response r = { 400, "application/json", scratch, 0, NULL };
+		http_response r = { 400, "application/json", scratch, 0, NULL, NULL };
 		int code = read_request(fd, req, sizeof(req), &request_body);
 		char method[8] = { 0 }, path[160] = { 0 };
 		if (code != 0 || sscanf(req, "%7s %159s", method, path) != 2) {
@@ -372,8 +404,9 @@ int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile i
 		if (file < 0 && r.data == scratch) r.length = strlen(scratch);
 		int hlen = snprintf(head, sizeof(head),
 		                    "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: %s\r\n"
-		                    "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
-		                    r.code, reason(r.code), r.type, r.length, file >= 0 ? "max-age=3600" : "no-store");
+		                    "X-Content-Type-Options: nosniff\r\n%sConnection: close\r\n\r\n",
+		                    r.code, reason(r.code), r.type, r.length, file >= 0 ? "max-age=3600" : "no-store",
+		                    r.header ? r.header : "");
 		/* Files (game art) may take a few MB: a longer deadline, sent in pieces. */
 		long long deadline = now_ms() + (file >= 0 ? 20000 : RESPONSE_DEADLINE_MS);
 		if (hlen > 0 && send_all(fd, head, (size_t)hlen, deadline) == 0 && strcmp(method, "HEAD") != 0) {

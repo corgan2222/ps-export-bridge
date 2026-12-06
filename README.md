@@ -13,8 +13,9 @@ changes:
   login. `http://<console-ip>:9161/metrics` serves the Prometheus text, so a Prometheus scrape works too.
 
 Changes from the page need the `X-PS5-HA` header and, when the browser sends one, an `Origin` matching the page;
-the stored password is never sent back. The page has no login: anyone on your network can open it and change the
-broker settings.
+the stored passwords are never sent back. Without a web page password anyone on your network can open the page and
+change the broker settings; with one (`web_password`, set on the page) every request needs it (HTTP Basic, any user
+name, sent unencrypted like everything on port 9161).
 
 The config lives in `/data/ps5-ha/config.json`; the first start copies an existing `/data/ps5-homeassistant/`.
 Do not run the original payload at the same time: both use the local API port 9160 and the same MQTT client ID.
