@@ -146,3 +146,29 @@ class PsnClient:
                     "earned": sum(int(v or 0) for v in earned.values()), "trophies": sum(int(v or 0) for v in defined.values()),
                 })
         return out
+
+    async def post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        """A data request with a JSON body below https://m.np.playstation.com/api; an empty answer is {}."""
+        await self._ready()
+        headers = {"Authorization": f"Bearer {self._access}", "Accept-Language": "en-US"}
+        try:
+            async with self._session.post(f"{DATA}{path}", json=body, headers=headers, timeout=TIMEOUT) as answer:
+                if answer.status not in (200, 201, 202, 204):
+                    raise PsnError(f"{path}: HTTP {answer.status}: {(await answer.text())[:200]}")
+                text = await answer.text()
+                return await answer.json(content_type=None) if text.strip() else {}
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise PsnError(f"{path}: {err}") from err
+
+    async def consoles(self) -> list[dict[str, Any]]:
+        """The account's PS5 consoles as the PlayStation App knows them: [{"duid", "device": {...}}]."""
+        data = await self.get("/cloudAssistedNavigation/v2/users/me/clients?platform=PS5&includeFields=device,systemData")
+        return [c for c in data.get("clients") or [] if c.get("duid")]
+
+    async def command(self, duid: str, command: str, parameters: dict[str, Any] | None = None) -> None:
+        """A command the PlayStation App sends through Sony's cloud: enterWorkingMode (wake), enterRestMode,
+        launchTitle. Works without pairing and from anywhere, as long as the console is online in rest mode."""
+        detail: dict[str, Any] = {"platform": "PS5", "duid": duid, "commandType": command}
+        if parameters:
+            detail["parameters"] = parameters
+        await self.post("/cloudAssistedNavigation/v2/users/me/commands", {"commandDetail": detail})

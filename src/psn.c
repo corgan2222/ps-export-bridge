@@ -508,6 +508,8 @@ static bool fetch(const char* path, char* body, size_t cap)
 
 /* The last answer of do_overview that read the account, "" for none; under g_lists_lock. */
 static char g_account[1024];
+static long long g_me; /* the account's number, from the overview */
+static void social_fields(Buf* b);
 
 static void do_overview(Buf* b)
 {
@@ -519,6 +521,7 @@ static void do_overview(Buf* b)
 	const char* earned = strstr(body, "\"earnedTrophies\"");
 	/* The profile is asked for by the account's number, which this answer carries. */
 	const long long account = psn_number(body, "accountId", 0);
+	if (account > 0) g_me = account;
 	char profile[96];
 	snprintf(profile, sizeof(profile), "/userProfile/v1/internal/users/%lld/profiles", account);
 	buf_addf(b, "{\"ok\":true,\"level\":%lld,\"progress\":%lld,\"platinum\":%lld,\"gold\":%lld,\"silver\":%lld,\"bronze\":%lld",
@@ -547,6 +550,12 @@ static void do_overview(Buf* b)
 	if (!b->truncated && b->len < sizeof(g_account)) {
 		pthread_mutex_lock(&g_lists_lock);
 		memcpy(g_account, b->data, b->len + 1);
+		/* The answer carries the presence as well; the kept account does not, psn_account adds the current one. */
+		if (b->len && b->data[b->len - 1] == '}') {
+			b->len--;
+			social_fields(b);
+			buf_addf(b, "}");
+		}
 		pthread_mutex_unlock(&g_lists_lock);
 	}
 }
@@ -777,11 +786,175 @@ static bool kept_is_stale(int slot, long long now)
 	return !g_kept[slot].at || strcmp(g_kept[slot].updated, set_updated(g_kept[slot].set)) != 0 || now - g_kept[slot].at > 86400;
 }
 
+/* ---- presence, friends and chats: read every PSN_SOCIAL_S while signed in ---- */
+
+#define PSN_SOCIAL_S 300
+#define PSN_FRIENDS_MAX 200
+#define PSN_BATCH 20 /* account numbers per request: the address must fit psn_request's 512 characters */
+#define PSN_GROUPS_MAX 64
+#define PSN_SOCIAL_EVENTS 16
+
+static struct {
+	bool read;                    /* read at least once */
+	bool online;
+	char platform[8], title_id[16], game[96];
+	int friends, friends_online, friends_playing, new_messages;
+	long long at;
+} g_social;                      /* under g_lists_lock */
+static long long g_online_before[PSN_FRIENDS_MAX];
+static int g_online_before_count = -1; /* -1: nothing read yet, no "came online" events for the first look */
+static psn_group g_groups_before[PSN_GROUPS_MAX];
+static int g_groups_before_count = -1;
+static char g_social_events[PSN_SOCIAL_EVENTS][320]; /* event payloads for the ring, under g_lists_lock */
+static int g_social_event_count;
+
+/* Copies text into a JSON string body: quotes, backslashes and control characters left out. */
+static void add_plain(Buf* b, const char* text)
+{
+	for (const char* c = text; *c; c++)
+		if (*c != '"' && *c != '\\' && (unsigned char)*c >= 32) buf_addf(b, "%c", *c);
+}
+
+static void social_event(const char* type, const char* field, const char* value, const char* game)
+{
+	if (g_social_event_count >= PSN_SOCIAL_EVENTS) return;
+	Buf b;
+	buf_init(&b, g_social_events[g_social_event_count], sizeof(g_social_events[0]));
+	buf_addf(&b, "{\"event_type\":\"%s\",\"%s\":\"", type, field);
+	add_plain(&b, value);
+	buf_addf(&b, "\"");
+	if (game && game[0]) {
+		buf_addf(&b, ",\"game\":\"");
+		add_plain(&b, game);
+		buf_addf(&b, "\"");
+	}
+	buf_addf(&b, "}");
+	if (!b.truncated) g_social_event_count++;
+}
+
+/* Reads it all; called with g_psn held. */
+static void read_social(void)
+{
+	static char body[96 * 1024];
+	static long long friends[PSN_FRIENDS_MAX], online_now[PSN_FRIENDS_MAX], came[PSN_FRIENDS_MAX];
+	static psn_presence p[PSN_BATCH];
+	static psn_group groups[PSN_GROUPS_MAX];
+	char path[480];
+	if (!g_me) return;
+	snprintf(path, sizeof(path), "/userProfile/v1/internal/users/%lld/friends?limit=1000", g_me);
+	const int friend_count = fetch(path, body, sizeof(body)) ? psn_friends_from_json(body, friends, PSN_FRIENDS_MAX) : -1;
+	/* The account itself first, then the friends, PSN_BATCH at a time. */
+	int online = 0, playing = 0, came_count = 0;
+	bool me_online = false;
+	char me_platform[8] = "", me_title[16] = "", me_game[96] = "";
+	static char came_games[PSN_FRIENDS_MAX][96];
+	for (int start = -1; start < (friend_count > 0 ? friend_count : 0); start += PSN_BATCH) {
+		int len = snprintf(path, sizeof(path), "/userProfile/v1/internal/users/basicPresences?type=primary&accountIds=");
+		int asked = 0;
+		for (int i = start; i < start + PSN_BATCH && i < (friend_count > 0 ? friend_count : 0); i++, asked++)
+			len += snprintf(path + len, sizeof(path) - (size_t)len, "%s%lld", asked ? "," : "", i < 0 ? g_me : friends[i]);
+		if (!asked || !fetch(path, body, sizeof(body))) continue;
+		const int n = psn_presences_from_json(body, p, PSN_BATCH);
+		for (int k = 0; k < n; k++) {
+			if (p[k].account == g_me) {
+				me_online = p[k].online;
+				snprintf(me_platform, sizeof(me_platform), "%s", p[k].platform);
+				snprintf(me_title, sizeof(me_title), "%.9s", p[k].title_id);
+				snprintf(me_game, sizeof(me_game), "%s", p[k].game);
+				continue;
+			}
+			if (!p[k].online) continue;
+			if (online < PSN_FRIENDS_MAX) online_now[online] = p[k].account;
+			online++;
+			if (p[k].game[0]) playing++;
+			bool before = g_online_before_count < 0;
+			for (int j = 0; j < g_online_before_count && !before; j++) before = g_online_before[j] == p[k].account;
+			if (!before && came_count < PSN_FRIENDS_MAX) {
+				snprintf(came_games[came_count], sizeof(came_games[0]), "%s", p[k].game);
+				came[came_count++] = p[k].account;
+			}
+		}
+	}
+	/* Names only for those who just came online, so a list of friends costs no more than one request. */
+	static char names[PSN_BATCH][32];
+	for (int start = 0; start < came_count && start < PSN_SOCIAL_EVENTS; start += PSN_BATCH) {
+		int len = snprintf(path, sizeof(path), "/userProfile/v1/internal/users/profiles?accountIds=");
+		int asked = 0;
+		for (int i = start; i < came_count && i < start + PSN_BATCH; i++, asked++)
+			len += snprintf(path + len, sizeof(path) - (size_t)len, "%s%lld", asked ? "," : "", came[i]);
+		const int n = fetch(path, body, sizeof(body)) ? psn_online_ids_from_json(body, names, PSN_BATCH) : 0;
+		pthread_mutex_lock(&g_lists_lock);
+		for (int i = 0; i < n && start + i < came_count; i++) social_event("friend_online", "online_id", names[i], came_games[start + i]);
+		pthread_mutex_unlock(&g_lists_lock);
+	}
+	g_online_before_count = online < PSN_FRIENDS_MAX ? online : PSN_FRIENDS_MAX;
+	memcpy(g_online_before, online_now, sizeof(long long) * (size_t)g_online_before_count);
+	/* Chats: only whether something is unread; a chat counts as new when it changed since the last look. */
+	int unread = 0;
+	const int group_count = fetch("/gamingLoungeGroups/v1/members/me/groups?includeFields=groupName,modifiedTimestamp,existsNewArrival",
+	                              body, sizeof(body)) ? psn_groups_from_json(body, groups, PSN_GROUPS_MAX) : -1;
+	pthread_mutex_lock(&g_lists_lock);
+	for (int i = 0; i < group_count; i++) {
+		if (!groups[i].new_arrival) continue;
+		unread++;
+		bool known = g_groups_before_count < 0;
+		for (int j = 0; j < g_groups_before_count && !known; j++)
+			known = strcmp(g_groups_before[j].id, groups[i].id) == 0 && strcmp(g_groups_before[j].modified, groups[i].modified) == 0;
+		if (!known) social_event("message", "chat", groups[i].name[0] ? groups[i].name : "Chat", NULL);
+	}
+	if (group_count >= 0) {
+		memcpy(g_groups_before, groups, sizeof(psn_group) * (size_t)group_count);
+		g_groups_before_count = group_count;
+	}
+	g_social.read = true;
+	g_social.online = me_online;
+	snprintf(g_social.platform, sizeof(g_social.platform), "%s", me_platform);
+	snprintf(g_social.title_id, sizeof(g_social.title_id), "%s", me_title);
+	snprintf(g_social.game, sizeof(g_social.game), "%s", me_game);
+	g_social.friends = friend_count > 0 ? friend_count : 0;
+	g_social.friends_online = online;
+	g_social.friends_playing = playing;
+	g_social.new_messages = unread;
+	g_social.at = (long long)time(NULL);
+	pthread_mutex_unlock(&g_lists_lock);
+	g.error[0] = 0; /* presence is an extra: a refusal here does not mark the account as broken */
+}
+
+/* The presence fields for the account's JSON, starting with a comma; nothing before the first read. Under
+   g_lists_lock. */
+static void social_fields(Buf* b)
+{
+	if (!g_social.read) return;
+	buf_addf(b, ",\"online\":%s,\"online_platform\":\"%s\",\"online_title_id\":\"%s\",\"online_game\":\"",
+	         g_social.online ? "true" : "false", g_social.platform, g_social.title_id);
+	add_plain(b, g_social.game);
+	buf_addf(b, "\",\"friends\":%d,\"friends_online\":%d,\"friends_playing\":%d,\"new_messages\":%d,\"presence_at\":%lld",
+	         g_social.friends, g_social.friends_online, g_social.friends_playing, g_social.new_messages, g_social.at);
+}
+
+int psn_take_events(char (*out)[320], int cap)
+{
+	pthread_mutex_lock(&g_lists_lock);
+	const int n = g_social_event_count < cap ? g_social_event_count : cap;
+	memcpy(out, g_social_events, sizeof(g_social_events[0]) * (size_t)n);
+	g_social_event_count = 0;
+	pthread_mutex_unlock(&g_lists_lock);
+	return n;
+}
+
 bool psn_account(char* out, size_t cap)
 {
 	pthread_mutex_lock(&g_lists_lock);
-	const bool have = g_account[0] != 0 && strlen(g_account) < cap;
-	if (have) snprintf(out, cap, "%s", g_account);
+	bool have = g_account[0] != 0 && strlen(g_account) < cap;
+	if (have) {
+		/* The kept account, with the presence read since, before its closing brace. */
+		Buf b;
+		buf_init(&b, out, cap);
+		buf_addf(&b, "%.*s", (int)strlen(g_account) - 1, g_account);
+		social_fields(&b);
+		buf_addf(&b, "}");
+		have = !b.truncated;
+	}
 	pthread_mutex_unlock(&g_lists_lock);
 	return have;
 }
@@ -825,6 +998,12 @@ void* psn_keep_fresh(void* unused)
 				buf_init(&account, scratch, sizeof(scratch));
 				do_overview(&account);
 			}
+		}
+		/* Presence, friends and chats, every PSN_SOCIAL_S once the account is known. */
+		static long long social_tried;
+		if (g.npsso[0] && g_me && now - social_tried >= PSN_SOCIAL_S) {
+			social_tried = now;
+			read_social();
 		}
 		/* The trophies of the wanted sets, when a set is new here or an hour old; one set every five seconds at most: two requests, far below the 300 in 15 minutes Sony allows. */
 		char set[16] = "";

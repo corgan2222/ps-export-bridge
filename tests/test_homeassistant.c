@@ -335,7 +335,7 @@ static void test_discovery(void)
 			       strstr(storage, "command_topic") == NULL);
 		events_found += strncmp(topic, "homeassistant/event/", 20) == 0;
 	}
-	ok("discovery: four event entities", events_found == 4);
+	ok("discovery: five event entities (trophy, download, game, storage, psn)", events_found == 5);
 	{
 		/* Trophies off: their entities get empty configs (removed), the trophy event stays. */
 		int emptied = 0, kept_event = 0;
@@ -1559,6 +1559,33 @@ static void test_captures(void)
 	rmdir(root);
 }
 
+static void test_psn_social(void)
+{
+	long long ids[4];
+	ok("social: friends' numbers", psn_friends_from_json("{\"friends\":[\"111\",\"222\", \"333\"]}", ids, 4) == 3 &&
+	                                  ids[0] == 111 && ids[2] == 333);
+	ok("social: no friends", psn_friends_from_json("{\"friends\":[]}", ids, 4) == 0 && psn_friends_from_json(NULL, ids, 4) == 0);
+	psn_presence p[3];
+	const char* presences =
+		"{\"basicPresences\":[{\"accountId\":\"111\",\"availability\":\"availableToPlay\","
+		"\"primaryPlatformInfo\":{\"onlineStatus\":\"online\",\"platform\":\"ps5\"},"
+		"\"gameTitleInfoList\":[{\"npTitleId\":\"PPSA38500_00\",\"titleName\":\"Grand Theft Auto VI\"}]},"
+		"{\"accountId\":\"222\",\"primaryPlatformInfo\":{\"onlineStatus\":\"offline\",\"platform\":\"PS4\"}}]}";
+	const int n = psn_presences_from_json(presences, p, 3);
+	ok("social: presences read", n == 2 && p[0].account == 111 && p[0].online && strcmp(p[0].platform, "PS5") == 0);
+	ok("social: what a friend plays", strcmp(p[0].game, "Grand Theft Auto VI") == 0 && strncmp(p[0].title_id, "PPSA38500", 9) == 0);
+	ok("social: offline, no game", !p[1].online && p[1].game[0] == 0 && strcmp(p[1].platform, "PS4") == 0);
+	char names[2][32];
+	ok("social: names in the order asked",
+	   psn_online_ids_from_json("{\"profiles\":[{\"onlineId\":\"alpha\"},{\"onlineId\":\"beta\"}]}", names, 2) == 2 &&
+	       strcmp(names[1], "beta") == 0);
+	psn_group g[2];
+	const char* groups = "{\"groups\":[{\"groupId\":\"g1\",\"groupName\":{\"value\":\"Squad\"},\"modifiedTimestamp\":\"1796000000000\","
+	                     "\"existsNewArrival\":true},{\"groupId\":\"g2\",\"modifiedTimestamp\":1795000000000,\"existsNewArrival\":false}]}";
+	ok("social: chats with something new", psn_groups_from_json(groups, g, 2) == 2 && g[0].new_arrival && !g[1].new_arrival &&
+	                                           strcmp(g[0].name, "Squad") == 0 && strcmp(g[1].modified, "1795000000000") == 0);
+}
+
 static void test_psn_lists(void)
 {
 	/* Shaped like Sony's answers of 2026-12-06, with invented games. */
@@ -1734,6 +1761,7 @@ int main(void)
 {
 	test_nanodns();
 	test_psn();
+	test_psn_social();
 	test_psn_lists();
 	test_pair();
 	test_mdns();

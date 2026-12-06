@@ -3,7 +3,8 @@
 - event.ha_ps5_game: "started" or "stopped" when "game running" changes;
 - event.ha_ps5_trophy: the grade ("bronze" ... "platinum") when the newest trophy changes;
 - event.ha_ps5_download and event.ha_ps5_storage: what ps5-ha keeps of the console's notifications and of
-  ShadowMountPlus' storage jobs (/api/ha/events), with MQTT's event types and payloads.
+  ShadowMountPlus' storage jobs (/api/ha/events), with MQTT's event types and payloads;
+- event.ha_ps5_psn: a friend came online, a chat has something new (ps5-ha reads the presence every 5 minutes).
 """
 
 from __future__ import annotations
@@ -26,7 +27,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry, add: Add
     if data.events is not None:
         add([KeptEvent(data.events, entry, "download", "Download", "mdi:download",
                        ["installed", "ready", "addon_ready", "update_added", "other"]),
-             KeptEvent(data.events, entry, "storage", "Storage job", "mdi:harddisk", ["completed", "failed", "cancelled"])])
+             KeptEvent(data.events, entry, "storage", "Storage job", "mdi:harddisk", ["completed", "failed", "cancelled"]),
+             KeptEvent(data.events, entry, "psn", "PlayStation Network", "mdi:account-multiple", ["friend_online", "message"])])
 
 
 class GameEvent(Ps5Entity, EventEntity):

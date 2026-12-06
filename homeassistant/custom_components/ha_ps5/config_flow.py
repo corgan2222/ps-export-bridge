@@ -14,8 +14,9 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .const import CONF_CONSOLE_ID, CONF_DIRECT, CONF_NPSSO, CONF_TOKEN, DOMAIN, WEB_PORT
+from .const import CONF_CONSOLE_ID, CONF_CREDENTIAL, CONF_DIRECT, CONF_NPSSO, CONF_TOKEN, DOMAIN, WEB_PORT
 from .psn import PsnClient, PsnError, npsso_valid
+from .titles import wake_credential
 
 CONF_CODE = "code"
 
@@ -125,13 +126,18 @@ class Ps5OptionsFlow(OptionsFlow):
                 except PsnError as err:
                     errors[CONF_NPSSO] = "npsso_refused"
                     placeholders["error"] = str(err)
+            credential = (user_input.get(CONF_CREDENTIAL) or "").strip()
+            if credential and not wake_credential(credential):
+                errors[CONF_CREDENTIAL] = "credential_format"
             if not errors:
-                return self.async_create_entry(data={CONF_DIRECT: user_input.get(CONF_DIRECT, True), CONF_NPSSO: npsso})
+                return self.async_create_entry(data={CONF_DIRECT: user_input.get(CONF_DIRECT, True), CONF_NPSSO: npsso,
+                                                     CONF_CREDENTIAL: credential})
         direct = options.get(CONF_DIRECT, self.config_entry.data.get(CONF_DIRECT, True))
         schema = vol.Schema(
             {
                 vol.Optional(CONF_DIRECT, default=direct): bool,
                 vol.Optional(CONF_NPSSO, default=options.get(CONF_NPSSO, "")): str,
+                vol.Optional(CONF_CREDENTIAL, default=options.get(CONF_CREDENTIAL, "")): str,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors, description_placeholders=placeholders)

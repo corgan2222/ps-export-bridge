@@ -17,12 +17,15 @@ from datetime import timedelta
 from pathlib import Path
 
 import aiohttp
+import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
@@ -33,6 +36,7 @@ from .console import Console
 from .const import CONF_CONSOLE_ID, CONF_DIRECT, CONF_NPSSO, CONF_TOKEN, DOMAIN, WEB_PORT
 from .coordinator import (TOKENS, CapturesCoordinator, EventsCoordinator, ExtrasCoordinator, GamesCoordinator,
                           Ps5Coordinator, get_json, headers)
+from .cloud import Cloud, start_title
 from .views import MediaProxyView, RelayView
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,7 +44,7 @@ CARDS = Path(__file__).parent / "frontend" / "ps5-cards.js"
 CARDS_URL = "/ha_ps5/ps5-cards.js"
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.IMAGE, Platform.BUTTON, Platform.NOTIFY,
-             Platform.SELECT, Platform.EVENT]
+             Platform.SELECT, Platform.EVENT, Platform.MEDIA_PLAYER]
 
 
 @dataclass
@@ -55,6 +59,7 @@ class Ps5Data:
     account: AccountCoordinator | None  # with the direct way or an NPSSO of its own
     captures: CapturesCoordinator
     events: EventsCoordinator | None  # the direct way's download and storage events
+    cloud: Cloud  # waking and starting through Sony's cloud
 
 
 type Ps5ConfigEntry = ConfigEntry[Ps5Data]
@@ -96,12 +101,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry) -> bool:
         entry.async_create_background_task(hass, hand_to_console(hass, host, borrowed), f"{DOMAIN} hand over the account")
     captures = CapturesCoordinator(hass, console)
     await captures.async_refresh()
-    entry.runtime_data = Ps5Data(console, direct, coordinator, extras, games, account, captures, events)
+    entry.runtime_data = Ps5Data(console, direct, coordinator, extras, games, account, captures, events, Cloud(hass, entry))
     # One view of each serves every console; it finds the console by the config entry in its path.
     if not hass.data.get(f"{DOMAIN}_view"):
         hass.http.register_view(MediaProxyView(hass))
         hass.http.register_view(RelayView(hass))
         await _serve_cards(hass)
+        _register_actions(hass)
         hass.data[f"{DOMAIN}_view"] = True
     # Tell ps5-ha where the relay is, now and every two minutes: ps5-ha forgets it when it starts again, and its web
     # page shows Home Assistant as connected while it knows the relay.
@@ -153,3 +159,23 @@ async def _serve_cards(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths([StaticPathConfig(CARDS_URL, str(CARDS), True)])
     version = (await hass.async_add_executor_job(CARDS.stat)).st_mtime_ns
     add_extra_js_url(hass, f"{CARDS_URL}?v={version}")
+
+
+def _register_actions(hass: HomeAssistant) -> None:
+    """ha_ps5.start_game: a game or app by name or title ID, on one console or the only one."""
+
+    async def start_game(call: ServiceCall) -> ServiceResponse:
+        entries = [e for e in hass.config_entries.async_loaded_entries(DOMAIN)]
+        wanted = call.data.get("console")
+        if wanted:
+            entries = [e for e in entries if wanted in (e.entry_id, e.data.get(CONF_HOST), e.title)]
+        if len(entries) != 1:
+            raise HomeAssistantError("Name the console (its address) when ha_ps5 has none or several.")
+        title_id = await start_title(hass, entries[0], call.data["title"])
+        return {"title_id": title_id}
+
+    hass.services.async_register(
+        DOMAIN, "start_game", start_game,
+        schema=vol.Schema({vol.Required("title"): cv.string, vol.Optional("console"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )

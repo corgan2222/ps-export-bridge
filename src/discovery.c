@@ -91,6 +91,9 @@ static const entity ENTITIES[] = {
 	  "\"icon\":\"mdi:gamepad-variant\",\"event_types\":[\"started\",\"stopped\"]", false, false },
 	{ "event", "storage", "Storage job",
 	  "\"icon\":\"mdi:harddisk\",\"event_types\":[\"completed\",\"failed\",\"cancelled\"]", false, false },
+	/* The account's presence (psn.c): a friend came online, a chat has something new. */
+	{ "event", "psn", "PlayStation Network",
+	  "\"icon\":\"mdi:account-multiple\",\"event_types\":[\"friend_online\",\"message\"]", false, false },
 };
 #define ENTITY_COUNT ((int)(sizeof(ENTITIES) / sizeof(ENTITIES[0])))
 

@@ -1,3 +1,18 @@
+## ps5-ha 0.47.0 · integration ha_ps5 0.5.1
+
+- The account's presence, every five minutes while signed in: online or not, on which platform, the game Sony
+  sees, friends, friends online and playing, chats with something unread. They are attributes of the account
+  sensor in both ways (`online`, `online_platform`, `online_title_id`, `online_game`, `friends`, `friends_online`,
+  `friends_playing`, `new_messages`, `presence_at`), next to `plus`.
+- Event `psn` in both ways (`event.ps5_psn`, `event.ha_ps5_psn`): `friend_online` with the friend's online ID and
+  game, `message` with the chat's name.
+- ha_ps5: `media_player.ha_ps5_console` with the running game, its picture and the titles as sources. Off sends the
+  console to rest mode; rest mode and off are told apart by the console's own DDP answer.
+- ha_ps5: action `ha_ps5.start_game` with a name, a part of it or a title ID; through ps5-ha, or through Sony's
+  cloud when ps5-ha does not answer.
+- ha_ps5: waking. With a Remote Play credential in the options (decimal, or the 16-character RegistKey) over the
+  LAN (DDP), else through Sony's cloud, which knows only consoles signed in to the PlayStation Network.
+
 ## ps5-ha 0.46.2 · integration ha_ps5 0.4.2
 
 - A test switch for the relay: `POST /api/psn/block` with `{"seconds": n}` (at most 3600, 0 ends it) makes Sony

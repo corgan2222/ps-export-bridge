@@ -1298,8 +1298,17 @@ static void check_events(void)
 static void* watch_events(void* unused)
 {
 	(void)unused;
+	static char social[16][320];
 	while (!g_quit) {
 		check_events();
+		/* The PlayStation Network's presence events (psn.c) go the same way, as event/psn. */
+		const int n = psn_take_events(social, 16);
+		for (int i = 0; i < n; i++) {
+			console_event e;
+			snprintf(e.object, sizeof(e.object), "psn");
+			snprintf(e.payload, sizeof(e.payload), "%s", social[i]);
+			ring_add(&e, 1);
+		}
 		usleep(EVENTS_TICK_MS * 1000);
 	}
 	return NULL;
