@@ -19,6 +19,7 @@ typedef struct {
 	const char* data;       /* the body: static content, or the scratch buffer the handler filled */
 	size_t length;
 	const char* file;       /* instead of data: a file sent as it is (images); NULL for none */
+	const char* header;     /* one more header line with its \r\n (WWW-Authenticate); NULL for none */
 } http_response;
 
 /* head is the request line and headers (up to the blank line); body is NUL-terminated, "" when there is none.
@@ -28,6 +29,10 @@ typedef void (*http_handler_ex)(const char* method, const char* path, const char
 
 /* Like http_serve, with http_handler_ex. */
 int http_serve_ex(int port, int any_address, http_handler_ex handler, volatile int* stop);
+
+/* The password of an "Authorization: Basic" header (base64 of user:password) into out; the user is ignored.
+   False when there is no such header or it does not decode. */
+int http_basic_password(const char* head, char* out, size_t cap);
 
 /* The value of header name (case-insensitive) in a request head into out; false when it is not there. */
 int http_header(const char* head, const char* name, char* out, size_t cap);

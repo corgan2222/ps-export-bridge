@@ -369,6 +369,16 @@ static void test_commands(void)
 	       !cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"http://a/b\",\"image_fit\":\"contain\"}").image_cover);
 	ok("notify: only http pictures", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"https://a/b.png\"}").kind == COMMAND_NONE &&
 	                                     cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"file:///etc\"}").kind == COMMAND_NONE);
+	char pw[64];
+	/* "any:s3cret pass" and "ps5:" in base64 */
+	ok("basic auth: the password, the user ignored",
+	   http_basic_password("GET / HTTP/1.1\r\nHost: x\r\nAuthorization: Basic YW55OnMzY3JldCBwYXNz\r\n\r\n", pw, sizeof(pw)) &&
+	       strcmp(pw, "s3cret pass") == 0);
+	ok("basic auth: an empty password", http_basic_password("GET / HTTP/1.1\r\nauthorization: basic cHM1Og==\r\n\r\n", pw, sizeof(pw)) &&
+	                                        pw[0] == 0);
+	ok("basic auth: none, or not Basic", !http_basic_password("GET / HTTP/1.1\r\nHost: x\r\n\r\n", pw, sizeof(pw)) &&
+	                                         !http_basic_password("GET / HTTP/1.1\r\nAuthorization: Bearer abc\r\n\r\n", pw, sizeof(pw)) &&
+	                                         !http_basic_password("GET / HTTP/1.1\r\nAuthorization: Basic bm9jb2xvbg==\r\n\r\n", pw, sizeof(pw)));
 	char host[64], path[128];
 	int port = 0;
 	ok("url: host, port and path", http_parse_url("http://ha.local:8123/api/x?t=1", host, sizeof(host), &port, path, sizeof(path)) &&
@@ -408,6 +418,7 @@ static void test_config(void)
 	ok("config: 60 s between messages without a game", c.interval_idle == 60);
 	ok("config: the device is called PS5", strcmp(c.device_name, "PS5") == 0);
 	ok("config: trophies are sent by default", c.trophies);
+	ok("config: the web page is open by default", c.web_password[0] == 0);
 	const char* good = "{\"host\":\"192.168.1.10\",\"username\":\"ps5\",\"password\":\"s3cret!\",\"interval\":15}";
 	ok("config: a valid config", config_parse(good, strlen(good), &c, error, sizeof(error)) && config_ready(&c) &&
 	                                 c.interval == 15 && strcmp(c.password, "s3cret!") == 0);
@@ -440,6 +451,8 @@ static void test_config(void)
 	const char* idle = "{\"interval_idle\":120}";
 	ok("config: the rate without a game", config_parse(idle, strlen(idle), &c, error, sizeof(error)) &&
 	                                          c.interval_idle == 120 && c.interval == 15);
+	const char* web = "{\"web_password\":\"geheim 1\"}";
+	ok("config: a web page password", config_parse(web, strlen(web), &c, error, sizeof(error)) && strcmp(c.web_password, "geheim 1") == 0);
 	const char* no_trophies = "{\"trophies\":false}";
 	ok("config: trophies switched off", config_parse(no_trophies, strlen(no_trophies), &c, error, sizeof(error)) && !c.trophies);
 	const char* extended = "{\"detail\":\"extended\"}";
@@ -472,6 +485,7 @@ static void test_config(void)
 	char text[512];
 	config_public_json(&c, text, sizeof(text));
 	ok("config: the public view hides the password", strstr(text, "s3cret") == NULL && strstr(text, "\"password_set\":true"));
+	ok("config: the public view hides the web password", strstr(text, "geheim") == NULL && strstr(text, "\"web_password_set\":true"));
 	ok("config: the public view says whether power actions are on", strstr(text, "\"power_actions\":true") != NULL);
 	ok("config: the public view lists the measurements", strstr(text, "\"measure\":\"info,cpu_load,fps\"") != NULL);
 	ok("config: the public view says the detail", strstr(text, "\"detail\":\"extended\"") != NULL);

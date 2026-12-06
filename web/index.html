@@ -199,6 +199,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
     <div class="brand"><h1>PS5 <span>Home Assistant</span> <small id="verTop" class="mono" style="font-size:13px;font-weight:500;color:var(--muted)"></small></h1><p id="subtitle">Connecting to the console…</p></div>
     <div class="spacer"></div>
     <div class="chips" id="chips"></div>
+    <select id="langSel" aria-label="Language" style="padding:6px 10px;border-radius:10px;width:auto"><option value="en">EN</option><option value="de">DE</option></select>
     <div class="pill off" id="mqttPill"><span class="dot"></span><span id="mqttText">MQTT</span></div>
   </header>
 
@@ -242,6 +243,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <label class="f">Publish every, in a game <b id="intVal" style="color:var(--text)">10 s</b><input type="range" id="interval" min="5" max="300" step="5" value="10"></label>
         <label class="f">Publish every, without a game <b id="idleVal" style="color:var(--text)">60 s</b><input type="range" id="intervalIdle" min="5" max="600" step="5" value="60"></label>
         <div class="switch"><div><b>Extended values</b><small>Off: Live, Now playing, the three temperatures, the CPU as a whole and storage. On: also every SoC sensor, CPU core, power rail and memory pool</small></div><input type="checkbox" id="extended"></div>
+        <label class="f">Web page password <small style="color:var(--faint)">Optional: the page asks for it, any user name</small><div class="pw"><input type="password" id="webpass" autocomplete="new-password"><button type="button" id="webpassRemove">Remove</button></div></label>
         <div class="switch"><div><b>Trophies</b><small>Trophy progress, the latest trophy, the trophy games and their history in Home Assistant</small></div><input type="checkbox" id="trophies"></div>
         <div class="switch"><div><b>Power actions</b><small>Rest mode and power off buttons in Home Assistant</small></div><input type="checkbox" id="power"></div>
         <div class="actions"><button class="primary" id="save" type="submit">Save &amp; connect</button><span class="msg" id="saveMsg"></span></div>
@@ -523,6 +525,8 @@ function fillForm(force) {
   $("intervalIdle").value = c.interval_idle || 60; $("idleVal").textContent = (c.interval_idle || 60) + " s";
   $("power").checked = !!c.power_actions;
   $("trophies").checked = c.trophies !== false;
+  $("webpass").value = ""; $("webpass").placeholder = c.web_password_set ? "•••••••• stored — leave empty to keep" : "optional";
+  $("webpassRemove").style.display = c.web_password_set ? "" : "none";
   $("extended").checked = c.detail === "extended";
 }
 
@@ -621,7 +625,7 @@ function tick() {
   if (trophyTick++ % 20 === 0) getJSON("api/trophy-games").then(renderTrophyGames).catch(function () {});
 }
 
-["host", "devname", "port", "user", "pass", "interval", "intervalIdle", "power", "trophies", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
+["host", "devname", "port", "user", "pass", "webpass", "interval", "intervalIdle", "power", "trophies", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
 $("interval").addEventListener("input", function () { $("intVal").textContent = this.value + " s"; });
 $("intervalIdle").addEventListener("input", function () { $("idleVal").textContent = this.value + " s"; });
 $("peek").addEventListener("click", function () { var p = $("pass"); p.type = p.type === "password" ? "text" : "password"; this.textContent = p.type === "password" ? "SHOW" : "HIDE"; });
@@ -632,6 +636,7 @@ $("cfg").addEventListener("submit", function (e) {
   if (DEMO) { $("saveMsg").className = "msg"; $("saveMsg").textContent = "Demo: nothing is saved"; return; }
   var body = { host: $("host").value.trim(), device_name: $("devname").value.trim() || "PS5", port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), interval_idle: Number($("intervalIdle").value), power_actions: $("power").checked, trophies: $("trophies").checked, detail: $("extended").checked ? "extended" : "basic" };
   if ($("pass").value) body.password = $("pass").value;
+  if ($("webpass").value) body.web_password = $("webpass").value;
   var msg = $("saveMsg"), btn = $("save"); btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
   fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify(body) })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -727,6 +732,123 @@ function saveChosen() {
     .then(function (r) { if (!r.ok) throw new Error(r.status); return getJSON("api/trophy-games"); }).then(renderTrophyGames)
     .catch(function () { $("tgSub").textContent = "Could not save the selection"; });
 }
+
+
+$("webpassRemove").addEventListener("click", function () {
+  if (DEMO) { $("saveMsg").className = "msg"; $("saveMsg").textContent = "Demo: nothing is saved"; return; }
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ web_password: "" }) })
+    .then(function (r) { return r.json(); }).then(function (j) { if (state) state.config = j; fillForm(true); $("saveMsg").className = "msg ok"; $("saveMsg").textContent = "Password removed"; })
+    .catch(function () {});
+});
+
+/* ---- language: English as written, German from this table; the device's language by default ---- */
+var DE = {
+  "Now playing": "Läuft gerade", "In game": "Im Spiel", "Idle": "Leerlauf", "Nothing running": "Nichts läuft",
+  "Start a game to see it here": "Starte ein Spiel, um es hier zu sehen", "Playing for": "Spielzeit", "Today": "Heute",
+  "Trophies": "Trophäen", "frames per second": "Bilder pro Sekunde", "avg": "Ø", "Live": "Live",
+  "Temperature": "Temperatur", "Power": "Leistung", "CPU load": "CPU-Last", "Fan": "Lüfter", "GPU clock": "GPU-Takt",
+  "GPU power": "GPU-Leistung", "Temperatures": "Temperaturen", "the CPU and 16 sensors on the SoC": "die CPU und 16 Sensoren im SoC",
+  "SoC hottest": "SoC heißester", "SoC average": "SoC Mittel", "Power rails": "Stromschienen", "Storage": "Speicher",
+  "Network": "Netzwerk", "Memory": "Arbeitsspeicher", "MQTT broker": "MQTT-Broker", "Home Assistant connection": "Verbindung zu Home Assistant",
+  "Broker host": "Broker-Host", "Device name in Home Assistant": "Gerätename in Home Assistant", "Username": "Benutzer",
+  "Password": "Passwort", "SHOW": "ZEIGEN", "HIDE": "VERBERGEN", "Publish every, in a game": "Senden alle, im Spiel",
+  "Publish every, without a game": "Senden alle, ohne Spiel", "Extended values": "Erweiterte Werte",
+  "Off: Live, Now playing, the three temperatures, the CPU as a whole and storage. On: also every SoC sensor, CPU core, power rail and memory pool":
+    "Aus: Live, Läuft gerade, die drei Temperaturen, die CPU als Ganzes und Speicher. An: zusätzlich jeder SoC-Sensor, CPU-Kern, jede Stromschiene und jeder Speicherbereich",
+  "Trophy progress, the latest trophy, the trophy games and their history in Home Assistant":
+    "Trophäen-Fortschritt, letzte Trophäe, Trophäen-Spiele und ihr Verlauf in Home Assistant",
+  "Power actions": "Ruhemodus und Ausschalten", "Rest mode and power off buttons in Home Assistant": "Knöpfe für Ruhemodus und Ausschalten in Home Assistant",
+  "Web page password": "Passwort der Webseite", "Optional: the page asks for it, any user name": "Optional: die Seite fragt danach, Benutzername beliebig",
+  "Remove": "Entfernen", "Password removed": "Passwort entfernt",
+  "Save & connect": "Speichern & verbinden", "State": "Zustand", "connected": "verbunden", "connecting": "verbindet",
+  "disconnected": "getrennt", "not configured": "nicht eingerichtet", "Last error": "Letzter Fehler", "Live events": "Live-Ereignisse",
+  "working": "läuft", "not set": "nicht gesetzt", "Game": "Spiel", "Progress": "Fortschritt", "Earned": "Erhalten",
+  "Last trophy": "Letzte Trophäe", "Changed": "Geändert", "Measurements": "Messungen",
+  "what the payload reads on the console": "was der Payload auf der Konsole liest", "Basic": "Grundlegend",
+  "Model and firmware": "Modell und Firmware", "CPU and SoC temperatures": "CPU- und SoC-Temperaturen", "CPU frequency": "CPU-Takt",
+  "Uptime": "Laufzeit", "Direct memory pool": "Direct-Memory-Pool", "Swap and wired memory": "Swap und fester Speicher",
+  "Free space per drive": "Freier Platz je Laufwerk", "Network traffic and addresses": "Netzwerkverkehr und Adressen",
+  "Games from ShadowMountPlus": "Spiele aus ShadowMountPlus", "Untested on this console": "Auf dieser Konsole ungetestet",
+  "Process list (memory, CPU time)": "Prozessliste (Speicher, CPU-Zeit)", "Page table counters": "Seitentabellen-Zähler",
+  "Fan duty": "Lüfterleistung", "GPU and core clocks": "GPU- und Kerntakte", "Risky: hardware controller and drivers": "Riskant: Hardware-Controller und Treiber",
+  "CPU load (reads every thread, every 2 s)": "CPU-Last (liest jeden Thread, alle 2 s)",
+  "Frame rate (display driver, every second)": "Bildrate (Anzeigetreiber, jede Sekunde)",
+  "USB and disc drive power (ICC)": "Strom für USB und Laufwerk (ICC)", "Power-on time and cycles (ICC)": "Betriebszeit und Einschaltzyklen (ICC)",
+  "Apply measurements": "Messungen übernehmen", "Processes": "Prozesse", "Instances": "Instanzen", "CPU time": "CPU-Zeit",
+  "All values": "Alle Werte", "· values from": "· Werte von", "Applied": "Übernommen", "Applying…": "Übernehme…",
+  "Saving…": "Speichere…", "Saved — connecting…": "Gespeichert – verbinde…", "Could not save the selection": "Auswahl nicht gespeichert",
+  "Demo: nothing is saved": "Demo: nichts wird gespeichert", "Send to Home Assistant": "An Home Assistant senden",
+  "Changed in the last 6 months: always sent": "In den letzten 6 Monaten geändert: wird immer gesendet",
+  "Switched off under Measurements": "Unter Messungen abgeschaltet", "No processes": "Keine Prozesse", "Internal": "Intern",
+  "Internal (data)": "Intern (Daten)", "System data": "Systemdaten", "Extended storage": "Erweiterter Speicher",
+  "USB drive": "USB-Laufwerk", "USB drive 2": "USB-Laufwerk 2", "Waiting for values…": "Warte auf Werte…",
+  "No temperature sensors": "Keine Temperatursensoren", "CPU load appears after a few seconds": "CPU-Last erscheint nach ein paar Sekunden",
+  "No power rails": "Keine Stromschienen", "No drives": "Keine Laufwerke", "No network data": "Keine Netzwerkdaten",
+  "No memory data": "Keine Speicherdaten", "No values match": "Keine Werte passen",
+  "No trophy progress on this console": "Kein Trophäen-Fortschritt auf dieser Konsole", "Interface": "Schnittstelle",
+  "Received": "Empfangen", "Sent": "Gesendet", "Address": "Adresse", "console not reachable": "Konsole nicht erreichbar",
+  "Connecting to the console…": "Verbinde mit der Konsole…", "yesterday": "gestern",
+  "platinum": "Platin", "gold": "Gold", "silver": "Silber", "bronze": "Bronze",
+  "192.168.1.10 or homeassistant.local": "192.168.1.10 oder homeassistant.local",
+  "•••••••• stored — leave empty to keep": "•••••••• gespeichert – leer lassen zum Behalten", "no password": "kein Passwort",
+  "optional": "optional", "Filter processes": "Prozesse filtern", "Search metrics, labels, help…": "Metriken, Labels, Hilfe suchen…",
+  "the broker does not answer": "der Broker antwortet nicht", "the broker refused the username or password": "der Broker lehnt Benutzer oder Passwort ab",
+  "the broker refused the connection": "der Broker lehnt die Verbindung ab", "the connection dropped": "die Verbindung ist abgerissen"
+};
+var DE_RULES = [
+  [/^(\d+) processes$/, "$1 Prozesse"], [/^(\d+) of (\d+) values in (\d+) families$/, "$1 von $2 Werten in $3 Familien"],
+  [/^(\d+) logical cores(.*)$/, "$1 logische Kerne$2"], [/^total (.+)$/, "gesamt $1"], [/^updated (.+)$/, "aktualisiert $1"],
+  [/^last ([\d.]+) min$/, "letzte $1 min"], [/^(\d+) min ago$/, "vor $1 Min."], [/^(\d+) h ago$/, "vor $1 Std."],
+  [/^(\d+) days ago$/, "vor $1 Tagen"], [/^Core (\d+)$/, "Kern $1"], [/^(.+) free of (.+)$/, "$1 frei von $2"],
+  [/^(\d+) games · (\d+) sent to Home Assistant \(changed in the last 6 months, or ticked\)$/, "$1 Spiele · $2 an Home Assistant (in den letzten 6 Monaten geändert oder angehakt)"],
+  [/^Latest trophy · (.+)$/, function (m, rest) { return "Letzte Trophäe · " + tr(rest); }],
+  [/^MQTT (.+)$/, function (m, st) { return "MQTT " + tr(st); }]
+];
+var LANG = localStorage.getItem("ps5ha.lang") || ((navigator.languages && navigator.languages[0]) || navigator.language || "en").slice(0, 2).toLowerCase();
+if (LANG !== "de") LANG = "en";
+function tr(text) {
+  if (LANG !== "de") return text;
+  if (Object.prototype.hasOwnProperty.call(DE, text)) return DE[text];
+  for (var i = 0; i < DE_RULES.length; i++) if (DE_RULES[i][0].test(text)) return text.replace(DE_RULES[i][0], DE_RULES[i][1]);
+  return text;
+}
+function translateNode(n) {
+  if (n.nodeType === 3) {
+    var p = n.parentElement;
+    if (!p || p.closest("script,style,#families .lbl,#procs td.mono")) return;
+    if (n.__en === undefined || (n.textContent !== n.__shown)) n.__en = n.textContent;
+    var raw = n.__en, core = raw.trim();
+    if (!core) return;
+    var out = raw.replace(core, tr(core));
+    n.__shown = out;
+    if (n.textContent !== out) n.textContent = out;
+  } else if (n.nodeType === 1) {
+    ["placeholder", "title"].forEach(function (a) {
+      if (!n.hasAttribute(a)) return;
+      var key = "__en_" + a, v = n.getAttribute(a);
+      if (n[key] === undefined || v !== n[key + "_shown"]) n[key] = v;
+      var o = tr(n[key]);
+      n[key + "_shown"] = o;
+      if (v !== o) n.setAttribute(a, o);
+    });
+    for (var c = n.firstChild; c; c = c.nextSibling) translateNode(c);
+  }
+}
+function setLang(l) {
+  LANG = l; localStorage.setItem("ps5ha.lang", l); document.documentElement.lang = l;
+  translateNode(document.body);
+}
+new MutationObserver(function (list) {
+  list.forEach(function (m) {
+    if (m.type === "characterData") translateNode(m.target);
+    else if (m.type === "attributes") translateNode(m.target);
+    else m.addedNodes.forEach(translateNode);
+  });
+}).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title"] });
+document.documentElement.lang = LANG;
+$("langSel").value = LANG;
+$("langSel").addEventListener("change", function () { setLang(this.value); });
+translateNode(document.body);
 
 renderTiles(); tick(); setInterval(tick, 3000);
 </script>

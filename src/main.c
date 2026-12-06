@@ -430,6 +430,19 @@ static size_t trophy_icon_jpeg(const notification_row* t, int* total, unsigned c
 static void handle_web(const char* method, const char* path, const char* head, const char* body, char* scratch,
                        size_t cap, http_response* out)
 {
+	/* With a password set, every request needs it (HTTP Basic; the browser asks, the user name is ignored). */
+	char wanted[sizeof(g_config.web_password)], given[sizeof(g_config.web_password)];
+	pthread_mutex_lock(&g_lock);
+	snprintf(wanted, sizeof(wanted), "%s", g_config.web_password);
+	pthread_mutex_unlock(&g_lock);
+	if (wanted[0] && (!http_basic_password(head, given, sizeof(given)) || strcmp(given, wanted) != 0)) {
+		out->code = 401;
+		out->type = "application/json";
+		out->data = scratch;
+		out->header = "WWW-Authenticate: Basic realm=\"ps5-ha\", charset=\"UTF-8\"\r\n";
+		snprintf(scratch, cap, "{\"error\":\"password required\"}");
+		return;
+	}
 	out->code = 200;
 	out->type = "application/json";
 	out->data = scratch;

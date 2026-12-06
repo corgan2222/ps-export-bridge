@@ -28,6 +28,7 @@ typedef struct {
 	char username[65];
 	char device_name[65]; /* the device's name in Home Assistant, default "PS5" */
 	char password[129];
+	char web_password[129]; /* "web_password": the web page asks for it; "" leaves the page open */
 	int interval;      /* seconds between state messages while a game runs */
 	int interval_idle; /* the same while none runs */
 	bool power_actions;

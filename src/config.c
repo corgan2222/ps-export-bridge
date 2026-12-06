@@ -121,6 +121,10 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 		if (!copy_string(n, c.password, sizeof(c.password)) || !printable(c.password, strlen(c.password)))
 			return fail(error, error_size, "password: text without quotes or backslashes, up to 128 bytes");
 	}
+	if ((n = json_member(&doc, root, "web_password")) != NULL) {
+		if (!copy_string(n, c.web_password, sizeof(c.web_password)) || !printable(c.web_password, strlen(c.web_password)))
+			return fail(error, error_size, "web_password: text without quotes or backslashes, up to 128 bytes");
+	}
 	if ((n = json_member(&doc, root, "interval")) != NULL) {
 		if (n->type != JSON_NUMBER || n->number < 5 || n->number > 300)
 			return fail(error, error_size, "interval: 5-300 seconds");
@@ -193,7 +197,8 @@ static void json_string(char* out, size_t cap, const char* text)
 
 bool config_save(const config* c, char* error, size_t error_size)
 {
-	char host[300], user[150], pass[280], name[150], measure[400];
+	char host[300], user[150], pass[280], web[280], name[150], measure[400];
+	json_string(web, sizeof(web), c->web_password);
 	measure_csv(c->measure, measure, sizeof(measure));
 	json_string(name, sizeof(name), c->device_name);
 	json_string(host, sizeof(host), c->host);
@@ -207,9 +212,9 @@ bool config_save(const config* c, char* error, size_t error_size)
 	char host_line[340] = "";
 	if (c->host[0]) snprintf(host_line, sizeof(host_line), "\n  \"host\": %s,", host);
 	int written = fprintf(f,
-	                      "{%s\n  \"device_name\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
+	                      "{%s\n  \"device_name\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"web_password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
 	                      "  \"power_actions\": %s,\n  \"trophies\": %s,\n  \"detail\": \"%s\",\n  \"trophy_games\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
-	                      host_line, name, c->port, user, pass, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
+	                      host_line, name, c->port, user, pass, web, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
 	                      c->trophies ? "true" : "false",
 	                      c->extended ? "extended" : "basic", c->trophy_games, measure);
 	int closed = fclose(f);
@@ -228,8 +233,8 @@ void config_public_json(const config* c, char* out, size_t cap)
 	json_string(name, sizeof(name), c->device_name);
 	json_string(user, sizeof(user), c->username);
 	measure_csv(c->measure, measure, sizeof(measure));
-	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,\"trophies\":%s,"
+	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"web_password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,\"trophies\":%s,"
 	                   "\"detail\":\"%s\",\"trophy_games\":\"%s\",\"measure\":\"%s\"}",
-	         host, name, c->port, user, c->password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
+	         host, name, c->port, user, c->password[0] ? "true" : "false", c->web_password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
 	         c->trophies ? "true" : "false", c->extended ? "extended" : "basic", c->trophy_games, measure);
 }
