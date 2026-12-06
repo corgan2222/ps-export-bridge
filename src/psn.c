@@ -125,8 +125,119 @@ static CURL* handle(const char* url, bool own_lookup, answer* a)
 	return curl;
 }
 
-/* Sends a request of psn_proto.c as it is. The HTTP status, or 0 with curl's reason in error. */
+/* ---- the relay: a console that cannot reach Sony has Home Assistant ask for it ----
+   ha_ps5 tells ps5-ha where its relay is (psn_set_relay). A request that fails to reach Sony goes there instead,
+   and so does every request for the next PSN_RELAY_HOLD_S; Home Assistant sends it to Sony as it is and answers
+   with Sony's status, Location and body. Signing in, the lists and the joining stay here. */
+#define PSN_RELAY_HOLD_S 3600
+static pthread_mutex_t g_relay_lock = PTHREAD_MUTEX_INITIALIZER;
+static char g_relay_url[256], g_relay_token[40];
+static long long g_relay_since; /* when Sony was last out of reach while a relay was there; 0: never */
+
+void psn_set_relay(const char* url, const char* token)
+{
+	pthread_mutex_lock(&g_relay_lock);
+	snprintf(g_relay_url, sizeof(g_relay_url), "%s", url);
+	snprintf(g_relay_token, sizeof(g_relay_token), "%s", token);
+	if (!url[0]) g_relay_since = 0;
+	pthread_mutex_unlock(&g_relay_lock);
+}
+
+/* "none", "ready" (known, not needed) or "in_use". */
+static const char* relay_state(void)
+{
+	pthread_mutex_lock(&g_relay_lock);
+	const char* s = !g_relay_url[0] ? "none" : g_relay_since && (long long)time(NULL) - g_relay_since < PSN_RELAY_HOLD_S ? "in_use" : "ready";
+	pthread_mutex_unlock(&g_relay_lock);
+	return s;
+}
+
+/* The request through the relay; 0 with a reason when there is none or it does not answer. */
+static long via_relay(const char* url, bool post, const char* body, const char (*forward)[4400], int forward_count, answer* a,
+                      char* error, size_t cap)
+{
+	char relay[256], token[40];
+	pthread_mutex_lock(&g_relay_lock);
+	snprintf(relay, sizeof(relay), "%s", g_relay_url);
+	snprintf(token, sizeof(token), "%s", g_relay_token);
+	pthread_mutex_unlock(&g_relay_lock);
+	if (!relay[0]) {
+		snprintf(error, cap, "Sony is out of reach and no relay is set");
+		return 0;
+	}
+	CURL* curl = ready() ? curl_easy_init() : NULL;
+	if (!curl) {
+		snprintf(error, cap, "HTTP is not available");
+		return 0;
+	}
+	a->len = 0;
+	a->location[0] = 0;
+	if (a->cap) a->text[0] = 0;
+	static char line[4500]; /* under g_psn, which every caller holds */
+	struct curl_slist* headers = NULL;
+	snprintf(line, sizeof(line), "X-PS5-HA-Token: %s", token);
+	headers = curl_slist_append(headers, line);
+	snprintf(line, sizeof(line), "X-Relay-URL: %s", url);
+	headers = curl_slist_append(headers, line);
+	snprintf(line, sizeof(line), "X-Relay-Method: %s", post ? "POST" : "GET");
+	headers = curl_slist_append(headers, line);
+	for (int i = 0; i < forward_count; i++)
+		if (forward[i][0]) {
+			snprintf(line, sizeof(line), "X-Relay-Header: %s", forward[i]);
+			headers = curl_slist_append(headers, line);
+		}
+	curl_easy_setopt(curl, CURLOPT_URL, relay);
+	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8L);
+	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
+	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+	curl_easy_setopt(curl, CURLOPT_POSTFIELDS, post ? body : "");
+	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_body);
+	curl_easy_setopt(curl, CURLOPT_WRITEDATA, a);
+	curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, on_header);
+	curl_easy_setopt(curl, CURLOPT_HEADERDATA, a);
+	long status = 0;
+	const CURLcode result = curl_easy_perform(curl);
+	if (result == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+	else snprintf(error, cap, "relay: %s", curl_easy_strerror(result));
+	curl_slist_free_all(headers);
+	curl_easy_cleanup(curl);
+	return status;
+}
+
+/* Whether to go to the relay first: Sony was out of reach within the last PSN_RELAY_HOLD_S. */
+static bool relay_first(void)
+{
+	pthread_mutex_lock(&g_relay_lock);
+	const bool on = g_relay_url[0] && g_relay_since && (long long)time(NULL) - g_relay_since < PSN_RELAY_HOLD_S;
+	pthread_mutex_unlock(&g_relay_lock);
+	return on;
+}
+
+/* Sony did not answer directly: true when a relay can take over. */
+static bool relay_take_over(void)
+{
+	pthread_mutex_lock(&g_relay_lock);
+	const bool there = g_relay_url[0] != 0;
+	if (there) g_relay_since = (long long)time(NULL);
+	pthread_mutex_unlock(&g_relay_lock);
+	return there;
+}
+
+static long direct_request(const psn_request* r, answer* a, char* error, size_t cap);
+
+/* Sends a request of psn_proto.c as it is, straight to Sony or through the relay. The HTTP status, or 0 with the
+   reason in error. */
 static long send_request(const psn_request* r, answer* a, char* error, size_t cap)
+{
+	if (relay_first()) return via_relay(r->url, r->post, r->body, r->headers, PSN_HEADERS, a, error, cap);
+	const long status = direct_request(r, a, error, cap);
+	if (status == 0 && relay_take_over()) return via_relay(r->url, r->post, r->body, r->headers, PSN_HEADERS, a, error, cap);
+	return status;
+}
+
+static long direct_request(const psn_request* r, answer* a, char* error, size_t cap)
 {
 	a->len = 0;
 	a->location[0] = 0;
@@ -352,9 +463,9 @@ static void do_status(Buf* b)
 	load();
 	const long long now = (long long)time(NULL);
 	const bool access = g.tokens.access[0] && g.access_until > now, refresh = g.tokens.refresh[0] && g.refresh_until > now;
-	buf_addf(b, "{\"npsso_set\":%s,\"signed_in\":%s,\"access_seconds\":%lld,\"refresh_days\":%lld,\"error\":\"%s\"}",
+	buf_addf(b, "{\"npsso_set\":%s,\"signed_in\":%s,\"access_seconds\":%lld,\"refresh_days\":%lld,\"error\":\"%s\",\"relay\":\"%s\"}",
 	         g.npsso[0] ? "true" : "false", access || refresh ? "true" : "false", access ? g.access_until - now : 0,
-	         refresh ? (g.refresh_until - now) / 86400 : 0, g.error);
+	         refresh ? (g.refresh_until - now) / 86400 : 0, g.error, relay_state());
 }
 
 /* A data request's answer into body; false with g.error set. */
@@ -589,12 +700,18 @@ size_t psn_image(const char* url, unsigned char* out, size_t cap)
 	if (strncmp(url, "https://psnobj.prod.dl.playstation.net/", 39) != 0 && strncmp(url, "https://image.api.playstation.com/", 34) != 0) return 0;
 	pthread_mutex_lock(&g_psn);
 	answer a = { (char*)out, cap, 0, "" };
-	CURL* curl = handle(url, true, &a);
 	long status = 0;
-	if (curl) {
-		curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
-		if (curl_easy_perform(curl) == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
-		curl_easy_cleanup(curl);
+	char why[160];
+	if (relay_first()) {
+		status = via_relay(url, false, "", NULL, 0, &a, why, sizeof(why));
+	} else {
+		CURL* curl = handle(url, true, &a);
+		if (curl) {
+			curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
+			if (curl_easy_perform(curl) == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+			curl_easy_cleanup(curl);
+		}
+		if (status == 0 && relay_take_over()) status = via_relay(url, false, "", NULL, 0, &a, why, sizeof(why));
 	}
 	pthread_mutex_unlock(&g_psn);
 	/* A picture that filled the room was cut: no picture. */
