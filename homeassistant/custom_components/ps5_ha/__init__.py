@@ -15,11 +15,12 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 
 from .console import Console
-from .const import CONF_DIRECT, CONF_TOKEN, DOMAIN
+from .account import AccountCoordinator
+from .const import CONF_DIRECT, CONF_NPSSO, CONF_TOKEN, DOMAIN
 from .coordinator import Ps5Coordinator
 from .views import MediaProxyView
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.IMAGE]
 
 
 @dataclass
@@ -28,6 +29,7 @@ class Ps5Data:
 
     console: Console
     coordinator: Ps5Coordinator | None  # None over MQTT
+    account: AccountCoordinator | None  # with the direct way or an NPSSO of its own
 
 
 type Ps5ConfigEntry = ConfigEntry[Ps5Data]
@@ -41,7 +43,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry) -> bool:
         coordinator = Ps5Coordinator(hass, entry.data[CONF_HOST])
         # A console that is off still sets up: its entities start unavailable.
         await coordinator.async_refresh()
-    entry.runtime_data = Ps5Data(console, coordinator)
+    # The account: over MQTT ps5-ha sends it itself; this integration makes it with the direct way, or when it has
+    # an NPSSO of its own because neither ps5-ha nor the PlayStation Network integration has the account.
+    npsso = entry.options.get(CONF_NPSSO) or None
+    account = None
+    if coordinator is not None or npsso:
+        account = AccountCoordinator(hass, entry.data[CONF_HOST], npsso)
+        await account.async_refresh()
+    entry.runtime_data = Ps5Data(console, coordinator, account)
     # One view serves every console; it finds the console by the config entry in its path.
     if not hass.data.get(f"{DOMAIN}_view"):
         hass.http.register_view(MediaProxyView(hass))

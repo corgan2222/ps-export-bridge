@@ -10,6 +10,19 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN, WEB_PORT
 
 
+def device_info(entry, host: str, coordinator) -> DeviceInfo:
+    """The console as the device of every entity of the direct way."""
+    console = ((coordinator.data if coordinator else None) or {}).get("console", {})
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.unique_id or entry.entry_id)},
+        name="PS5",
+        manufacturer="Sony Interactive Entertainment",
+        model=console.get("model"),
+        sw_version=console.get("firmware"),
+        configuration_url=f"http://{host}:{WEB_PORT}/",
+    )
+
+
 class Ps5Entity(CoordinatorEntity):
     """An entity of one console."""
 
@@ -22,15 +35,7 @@ class Ps5Entity(CoordinatorEntity):
         self._attr_name = name
         # sensor.ps5_temperature and so on, as the cards expect; Home Assistant adds _2 when MQTT has it already.
         self.entity_id = f"{domain}.ps5_{key}"
-        console = (coordinator.data or {}).get("console", {})
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, console_id)},
-            name="PS5",
-            manufacturer="Sony Interactive Entertainment",
-            model=console.get("model"),
-            sw_version=console.get("firmware"),
-            configuration_url=f"http://{coordinator.host}:{WEB_PORT}/",
-        )
+        self._attr_device_info = device_info(entry, coordinator.host, coordinator)
 
     @property
     def readings(self) -> dict[str, Any]:
