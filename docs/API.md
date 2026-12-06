@@ -5,7 +5,7 @@ JSON.
 
 | Request | Body | Answer |
 | --- | --- | --- |
-| `GET /status` | | `{"service":"ps5-ha","version":"0.10.0","state":"connected","error":"","events":""}` |
+| `GET /status` | | `{"service":"ps-export-bridge","version":"0.10.0","state":"connected","error":"","events":""}` |
 | `GET /config` | | `{"host":"...","device_name":"PS5","port":1883,"username":"ps5","password_set":true,"interval":10,"interval_idle":60,"power_actions":false}` |
 | `PUT /config` | any of `host`, `device_name`, `port`, `username`, `password`, `interval`, `interval_idle`, `power_actions` | the config as `GET /config` shows it, or `400` with `{"error":"..."}` |
 | `POST /quit` | | stops the payload |
@@ -28,7 +28,7 @@ grade).
 | `interval_idle` | 5-600 seconds between state messages while none runs (default 60); a game starting or stopping is sent within 5 seconds |
 | `power_actions` | `true` or `false` (default `false`): the Rest mode and Power off buttons in Home Assistant |
 
-A `PUT` is saved to `/data/ps5-ha/config.json` (0600) and the payload connects again with it.
+A `PUT` is saved to `/data/ps-export-bridge/config.json` (0600) and the payload connects again with it.
 
 ## Trophies of a set (web port 9161)
 
@@ -54,15 +54,15 @@ either pair is left out when the set lacks it. `404` for a set the console has n
 | `GET /api/psn/overview` | | `{"ok":true,"level":205,"progress":76,"platinum":4,"gold":43,"silver":111,"bronze":609,"trophy_sets":56,"played_games":52,"error":""}` or `{"ok":false,"error":"..."}` |
 | `POST /api/psn/forget` | | deletes the NPSSO and the tokens; the status |
 
-The three that change something need the header `X-PS5-HA: 1`, as the page sends it. No answer carries the NPSSO
+The three that change something need the header `X-PS-Export-Bridge: 1`, as the page sends it. No answer carries the NPSSO
 or a token. Each call asks Sony when it is made and holds the web server until Sony has answered.
 
 ## Reaching the PlayStation Network (experimental)
 
-`GET /api/psn/reach` asks Sony's sign-in server and the trophy server (each with the console's name lookup and with ps5-ha's own, `lookup`) and GitHub once over HTTPS and answers per
+`GET /api/psn/reach` asks Sony's sign-in server and the trophy server (each with the console's name lookup and with PS Export Bridge's own, `lookup`) and GitHub once over HTTPS and answers per
 request `curl` (curl's result, 0 for none), `error`, the HTTP `status`, the `ip` the name resolved to and the
 `seconds` taken. `GET /api/psn/reach/<IPv4>` adds a request to the trophy server at that address. `rule` is the line of nanoDNS'
 configuration that catches the name, when one does; `nanodns` and `lookup` at the top say whether that configuration
-was found and where ps5-ha looks names up itself. A status of 400
+was found and where PS Export Bridge looks names up itself. A status of 400
 or 401 means the server was reached: nothing signs in here. The call holds the web server until the requests are
 through, up to about half a minute.

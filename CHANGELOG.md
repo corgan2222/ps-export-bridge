@@ -1,5 +1,15 @@
-## Unreleased
+## 0.48.0
 
+- ps5-ha is now called PS Export Bridge. The payload file is `ps5-export-bridge.elf`: replace `ps5-ha.elf` with it in
+  your loader or autoload list.
+- The settings live in `/data/ps-export-bridge`. On the first start the payload copies them once from `/data/ps5-ha`,
+  or from `/data/ps5-homeassistant` when that is all there is; the old folder stays as it is.
+- The Home Assistant integration is now `ps_export_bridge` (repository `ha-ps-export-bridge`): remove `ha_ps5` and add
+  PS Export Bridge. MQTT topics and the MQTT entities keep their names.
+- The console announces itself as `_ps-bridge._tcp` (mDNS), and the web API's headers are `X-PS-Export-Bridge` and
+  `X-PS-Export-Bridge-Token`.
+- The Grafana dashboard's uid is `ps-export-bridge`, the monitoring stack's compose project `ps-export-bridge-monitoring`.
+- The process shows as `ps5-export-bridge.e` in the process list and in `/metrics` (process names keep 19 characters).
 - Web page: the web page password has its own Save button and works with the ha_ps5 way chosen; before, it could only be saved with the MQTT form.
 - Web page: the settings and the measurements follow the console's state until you change them; before, they showed the state of the first load.
 - Web page: a hidden tab stops asking the console, and a slow answer is no longer followed by more requests; the console serves the page on one thread.
