@@ -194,14 +194,6 @@ static int refresh_games_cache(int budget_ms)
 	return 1;
 }
 
-void metrics_shadowmount_reset_cache(void)
-{
-	g_games_cache_len = 0;
-	g_games_cache_time = 0;
-	g_games_cache_truncated = false;
-	g_games_count = 0;
-}
-
 void metrics_shadowmount(Buf* b)
 {
 	long long deadline = now_ms() + SM_BUDGET_MS;
