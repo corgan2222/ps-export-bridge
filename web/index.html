@@ -745,9 +745,11 @@ var MEASURES = [
   ["safe", "More values", [["processes", "Process list (memory, CPU time)"], ["page_tables", "Page table counters"], ["fan", "Fan duty"], ["power", "Power rails"], ["clocks", "GPU and core clocks"]]],
   ["safe", "Hardware controller and drivers", [["cpu_load", "CPU load (reads every thread, every 2 s)"], ["fps", "Frame rate (display driver, every second)"], ["device_power", "USB and disc drive power (ICC)"], ["lifetime", "Power-on time and cycles (ICC)"]]]
 ];
-var measureDirty = false;
+var measureDirty = false, measureShown = null;
 function renderMeasures(force) {
   if (!state || !state.config || (measureDirty && !force)) return;
+  if (!force && measureShown === String(state.config.measure || "")) return; /* unchanged: keep the focus */
+  measureShown = String(state.config.measure || "");
   var on = {}; String(state.config.measure || "").split(",").forEach(function (n) { if (n) on[n] = true; });
   $("measure").innerHTML = MEASURES.map(function (g) {
     return '<div class="mgroup ' + g[0] + '"><h3>' + g[1] + "</h3>" + g[2].map(function (m) {
@@ -1208,17 +1210,26 @@ $("psnReach").addEventListener("click", function () {
 });
 
 var firstState = true;
+/* The console serves the page on one thread: no new round while the last one is open, none for a hidden tab. */
+var tickBusy = false;
+function ptVisible() { var c = $("ptime").closest(".card"); return !!c && !c.hidden; }
 function tick() {
-  getJSON("api/state").then(function (s) {
+  if (tickBusy || document.hidden) return;
+  tickBusy = true;
+  var a = getJSON("api/state").then(function (s) {
     state = s = applyDemo(s); var r = s.readings || {};
     push("temperature", r.temperature); push("power", r.power); push("cpu", r.cpu_load); push("fan", r.fan); push("gpu", r.gpu_clock); push("gpupw", r.gpu_power); if (r.game_running) push("fps", r.fps); else hist.fps = [];
     renderHeader(); renderTiles(); foldMqtt(s);
-    if (firstState) { fillForm(true); renderMeasures(true); firstState = false; }
+    /* The forms follow the console's state until the user edits them. */
+    fillForm(firstState); renderMeasures(firstState); firstState = false;
   }).catch(function () { var p = $("mqttPill"); p.className = "pill bad"; $("mqttText").textContent = "console not reachable"; });
-  fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
-  if (trophyTick % 10 === 0) getJSON("api/playtime").then(renderPlaytime).catch(function () {});
+  var b = fetch("metrics", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { parseMetrics(t); renderDetails(); renderFamilies(); }).catch(function () {});
+  /* The Play time card is hidden for now: nothing asks for its data. */
+  if (trophyTick % 10 === 0 && ptVisible()) getJSON("api/playtime").then(renderPlaytime).catch(function () {});
   if (trophyTick++ % 20 === 0) getJSON("api/trophy-games").then(renderTrophyGames).catch(function () {});
+  Promise.all([a, b]).then(function () { tickBusy = false; });
 }
+document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
 
 ["host", "devname", "port", "user", "pass", "interval", "intervalIdle", "power", "trophies", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
 $("interval").addEventListener("input", function () { $("intVal").textContent = this.value + " s"; });
@@ -1375,8 +1386,8 @@ function setGame(id, also, preselected, on) {
   $("tgSub").textContent = "Saving…";
   fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ trophy_games: chosen.join(","), games_off: off.join(",") }) })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(function (j) { if (state) state.config = j; return Promise.all([getJSON("api/trophy-games"), getJSON("api/playtime")]); })
-    .then(function (a) { renderTrophyGames(a[0]); renderPlaytime(a[1]); })
+    .then(function (j) { if (state) state.config = j; return Promise.all([getJSON("api/trophy-games"), ptVisible() ? getJSON("api/playtime") : null]); })
+    .then(function (a) { renderTrophyGames(a[0]); if (a[1]) renderPlaytime(a[1]); })
     .catch(function () { $("tgSub").textContent = "Could not save the selection"; });
 }
 
