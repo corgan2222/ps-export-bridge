@@ -103,4 +103,31 @@ bool psn_profile_from_json(const char* json, char* online_id, size_t id_cap, cha
 /* "PT228H56M33S" in seconds, 0 when it is not such a text. */
 long long psn_duration(const char* iso);
 
+/* ---- presence, friends and chats (the PlayStation App's own requests) ---- */
+
+typedef struct {
+	long long account;   /* accountId */
+	bool online;         /* primaryPlatformInfo.onlineStatus "online" */
+	char platform[8];    /* "PS5", "PS4", "" */
+	char title_id[16];   /* the game played now, "" for none */
+	char game[96];
+} psn_presence;
+
+typedef struct {
+	char id[48];         /* groupId */
+	char name[64];       /* groupName.value, "" for a chat without a name */
+	char modified[24];   /* modifiedTimestamp, as Sony writes it */
+	bool new_arrival;    /* existsNewArrival: something unread */
+} psn_group;
+
+/* The friends' account numbers from /userProfile/v1/internal/users/<id>/friends; how many, at most cap. */
+int psn_friends_from_json(const char* json, long long* out, int cap);
+/* Who is online and what they play, from /userProfile/v1/internal/users/basicPresences?type=primary&accountIds=…;
+   how many, at most cap. */
+int psn_presences_from_json(const char* json, psn_presence* out, int cap);
+/* The online IDs from /userProfile/v1/internal/users/profiles?accountIds=…, in the order asked for. */
+int psn_online_ids_from_json(const char* json, char (*out)[32], int cap);
+/* The chats from /gamingLoungeGroups/v1/members/me/groups?includeFields=…; how many, at most cap. */
+int psn_groups_from_json(const char* json, psn_group* out, int cap);
+
 #endif

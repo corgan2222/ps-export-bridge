@@ -29,6 +29,8 @@ void psn_forget(void);
 void psn_set_relay(const char* url, const char* token);
 /* A test: for the next seconds (0 ends it) Sony counts as out of reach, every request goes through the relay. */
 void psn_block_sony(int seconds);
+/* The presence events since the last call (friend_online, message), as event payloads; how many, at most cap. */
+int psn_take_events(char (*out)[320], int cap);
 /* {"npsso_set","signed_in","access_seconds","refresh_days","error"}: never the NPSSO or a token itself. */
 void psn_status(Buf* out);
 /* The account in short, read with the tokens: trophy level, counts, the number of trophy sets and of played

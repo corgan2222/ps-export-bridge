@@ -1,0 +1,12 @@
+start_game:
+  fields:
+    title:
+      required: true
+      example: "Grand Theft Auto VI"
+      selector:
+        text:
+    console:
+      required: false
+      example: "192.168.1.23"
+      selector:
+        text:

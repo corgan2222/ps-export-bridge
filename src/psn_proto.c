@@ -426,3 +426,83 @@ bool psn_profile_from_json(const char* json, char* online_id, size_t id_cap, cha
 		while (next_item(avatars, &item)) text_of(item, "url", avatar, avatar_cap);
 	return online_id[0] != 0;
 }
+
+/* The next text of an array of texts: item->at NULL asks for the first. False at the end. */
+static bool next_text(span array, span* item)
+{
+	const char* s = item->at ? item->at + item->len : (array.at && *array.at == '[' ? array.at + 1 : "");
+	s = blanks(s);
+	if (*s == ',') s = blanks(s + 1);
+	if (*s != '"') return false;
+	const char* end = past_value(s);
+	if (!end) return false;
+	item->at = s;
+	item->len = (size_t)(end - s);
+	return true;
+}
+
+int psn_friends_from_json(const char* json, long long* out, int cap)
+{
+	span root = { json, json ? strlen(json) : 0 }, list, item = { NULL, 0 };
+	int n = 0;
+	if (!json || !member(root, "friends", &list)) return 0;
+	while (n < cap && next_text(list, &item)) {
+		const long long id = strtoll(item.at + 1, NULL, 10);
+		if (id > 0) out[n++] = id;
+	}
+	return n;
+}
+
+int psn_presences_from_json(const char* json, psn_presence* out, int cap)
+{
+	span root = { json, json ? strlen(json) : 0 }, list, item = { NULL, 0 }, info, titles, title = { NULL, 0 };
+	int n = 0;
+	if (!json || !member(root, "basicPresences", &list)) return 0;
+	while (n < cap && next_item(list, &item)) {
+		psn_presence* p = &out[n];
+		memset(p, 0, sizeof(*p));
+		p->account = number_of(item, "accountId");
+		if (member(item, "primaryPlatformInfo", &info)) {
+			char status[16];
+			text_of(info, "onlineStatus", status, sizeof(status));
+			p->online = strcmp(status, "online") == 0;
+			text_of(info, "platform", p->platform, sizeof(p->platform));
+			for (char* c = p->platform; *c; c++)
+				if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);
+		}
+		title.at = NULL;
+		if (member(item, "gameTitleInfoList", &titles) && next_item(titles, &title)) {
+			text_of(title, "npTitleId", p->title_id, sizeof(p->title_id));
+			text_of(title, "titleName", p->game, sizeof(p->game));
+		}
+		if (p->account > 0) n++;
+	}
+	return n;
+}
+
+int psn_online_ids_from_json(const char* json, char (*out)[32], int cap)
+{
+	span root = { json, json ? strlen(json) : 0 }, list, item = { NULL, 0 };
+	int n = 0;
+	if (!json || !member(root, "profiles", &list)) return 0;
+	while (n < cap && next_item(list, &item)) text_of(item, "onlineId", out[n++], 32);
+	return n;
+}
+
+int psn_groups_from_json(const char* json, psn_group* out, int cap)
+{
+	span root = { json, json ? strlen(json) : 0 }, list, item = { NULL, 0 }, name;
+	int n = 0;
+	if (!json || !member(root, "groups", &list)) return 0;
+	while (n < cap && next_item(list, &item)) {
+		psn_group* g = &out[n];
+		memset(g, 0, sizeof(*g));
+		text_of(item, "groupId", g->id, sizeof(g->id));
+		if (member(item, "groupName", &name)) text_of(name, "value", g->name, sizeof(g->name));
+		text_of(item, "modifiedTimestamp", g->modified, sizeof(g->modified));
+		if (!g->modified[0]) snprintf(g->modified, sizeof(g->modified), "%lld", number_of(item, "modifiedTimestamp"));
+		g->new_arrival = flag_of(item, "existsNewArrival");
+		if (g->id[0]) n++;
+	}
+	return n;
+}

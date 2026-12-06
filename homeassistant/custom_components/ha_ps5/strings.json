@@ -34,18 +34,37 @@
         "title": "ha_ps5",
         "data": {
           "direct": "Talk to ps5-ha directly (no MQTT needed)",
-          "npsso": "NPSSO (optional)"
+          "npsso": "NPSSO (optional)",
+          "credential": "Remote Play credential (optional, for waking)"
         },
         "data_description": {
           "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities.",
-          "npsso": "Leave empty when ps5-ha has the account or the PlayStation Network integration runs."
+          "npsso": "Leave empty when ps5-ha has the account or the PlayStation Network integration runs.",
+          "credential": "Wakes the PS5 from rest mode over the network. The decimal user-credential or the 16-character RegistKey of a Remote Play registration with this console. Without it, waking goes through Sony's cloud, which knows only consoles signed in to the PlayStation Network."
         },
         "description": "The PlayStation Network account comes from ps5-ha when its account box is connected, else from Home Assistant's PlayStation Network integration while it runs (its NPSSO is taken over and handed to ps5-ha, nothing to enter here), else from the NPSSO below. To get one: sign in at https://www.playstation.com in your browser, then open https://ca.account.sony.com/api/v1/ssocookie and copy the 64 characters after \"npsso\". It works like a password for the account and stays in this integration's settings."
       }
     },
     "error": {
       "npsso_format": "An NPSSO is 64 letters and digits.",
-      "npsso_refused": "Sony refused the NPSSO: {error}"
+      "npsso_refused": "Sony refused the NPSSO: {error}",
+      "credential_format": "Neither a decimal credential nor a 16-character RegistKey."
+    }
+  },
+  "services": {
+    "start_game": {
+      "name": "Start game",
+      "description": "Starts a game or app on the PS5 by its name or title ID. Through ps5-ha while it answers, else through Sony's cloud.",
+      "fields": {
+        "title": {
+          "name": "Game",
+          "description": "Name (or a part of it) or title ID, such as PPSA38500."
+        },
+        "console": {
+          "name": "Console",
+          "description": "The console's address; only needed with several consoles."
+        }
+      }
     }
   }
 }
