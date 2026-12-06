@@ -1,3 +1,8 @@
+## ps5-ha 0.26.1
+
+- The measurement groups are called "More values" and "Hardware controller and drivers"; all of them have run on
+  a console, so the warnings and the question before switching the driver readings on are gone.
+
 ## ps5-ha 0.26.0
 
 - Every game can be unticked on the web page, the preselected ones too (trophy games of the last six months and
