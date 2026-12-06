@@ -45,10 +45,14 @@ static bool on_platform(const char* platform, const char* wanted)
 	return false;
 }
 
-/* The account's play time for a row: by the title ID (the played game's own, or one of the same game), else by
+/* The account's play time for a row: by the trophy set Sony names for the played title, by the title ID (the played game's own, or one of the same game), else by
    the name; -1 when there is none or it is taken (taken NULL: none is). */
-static int played_for(const char* title_id, const char* name, const psn_played* played, int count, const bool* taken)
+static int played_for(const char* set, const char* title_id, const char* name, const psn_played* played, int count, const bool* taken)
 {
+	/* Sony names the set of a title itself; that beats every guess below. */
+	if (set[0])
+		for (int i = 0; i < count; i++)
+			if (!(taken && taken[i]) && strcmp(played[i].set, set) == 0) return i;
 	if (title_id[0])
 		for (int i = 0; i < count; i++)
 			if (!(taken && taken[i]) && (strcmp(played[i].title_id, title_id) == 0 || strstr(played[i].ids, title_id))) return i;
@@ -80,7 +84,7 @@ static void add_row(const trophy_game* c, const psn_set* s, const psn_played* pl
 	const char* by_title = c ? discovery_platform(c->title_id) : "";
 	/* The network knows the platform of every set; without it a set on the console is a PS5 set. */
 	const char* platform = s && s->platform[0] ? s->platform : by_title[0] ? by_title : "PS5";
-	const int p = played_for(c ? c->title_id : "", name, played, played_count, taken);
+	const int p = played_for(c ? c->set : s->set, c ? c->title_id : "", name, played, played_count, taken);
 	if (p >= 0) taken[p] = true; /* also when the row is left out: it is not a game without trophies */
 	if (!on_platform(platform, platforms)) return;
 	const char* title_id = c && c->title_id[0] ? c->title_id : p >= 0 ? played[p].title_id : "";
@@ -153,9 +157,28 @@ void psn_merge_game(trophy_game* game, const psn_set* sets, int set_count, const
 			game->psn_trophies = sets[k].trophies;
 			break;
 		}
-	const int p = played_for(game->title_id, game->name, played, played_count, NULL);
+	const int p = played_for(game->set, game->title_id, game->name, played, played_count, NULL);
 	if (p >= 0) {
 		game->psn_played_s = (double)played[p].seconds;
 		game->psn_sessions = played[p].sessions;
 	}
+}
+
+void psn_trophies_json(const char* set, const psn_trophy* trophies, int count, Buf* out)
+{
+	buf_addf(out, "{\"ok\":true");
+	add_field(out, "set", set);
+	buf_addf(out, ",\"trophies\":[");
+	for (int i = 0; i < count; i++) {
+		const psn_trophy* t = &trophies[i];
+		buf_addf(out, "%s{\"id\":%d,\"hidden\":%s,\"earned\":%s", i ? "," : "", t->id, t->hidden ? "true" : "false", t->earned ? "true" : "false");
+		add_field(out, "grade", t->grade);
+		add_field(out, "name", t->name);
+		add_field(out, "detail", t->detail);
+		add_field(out, "icon", t->icon);
+		add_field(out, "earned_at", t->earned_at);
+		add_field(out, "rate", t->rate);
+		buf_addf(out, "}");
+	}
+	buf_addf(out, "]}");
 }

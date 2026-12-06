@@ -58,6 +58,8 @@ typedef struct {
 
 typedef struct {
 	char title_id[16]; /* PPSAnnnnn, without Sony's "_00" */
+	char set[16];      /* the game's trophy set as Sony names it for the title, "" when it has none or was not asked */
+	bool asked;        /* whether Sony was asked for the set: a title's set never changes */
 	char ids[160];     /* every title ID of the same game, as Sony lists them: other regions and platforms */
 	char name[96];     /* as the account's language has it */
 	char alias[96];    /* the game's name apart from the language, "" when Sony gives none */
@@ -73,6 +75,28 @@ typedef struct {
 int psn_sets_from_json(const char* json, psn_set* out, int cap);
 /* The played games of an answer to /gamelist/v2/users/me/titles, at most cap; the count. */
 int psn_played_from_json(const char* json, psn_played* out, int cap);
+/* The trophy sets of titles, from an answer to /trophy/v1/users/me/titles/trophyTitles?npTitleIds=...: each
+   played game the answer names gets its set ("" when the title has none) and is marked asked. The number named. */
+int psn_title_sets_from_json(const char* json, psn_played* played, int count);
+
+/* A trophy of a set as the network has it, with what the account earned. */
+typedef struct {
+	int id;
+	char grade[12];     /* "platinum", "gold", "silver", "bronze" */
+	char name[128];
+	char detail[320];
+	char icon[192];
+	bool hidden;
+	bool earned;
+	char earned_at[32]; /* "2023-11-18T13:18:46Z", "" while not earned */
+	char rate[12];      /* percent of players who have it, as Sony writes it: "80.6"; "" when unknown */
+} psn_trophy;
+
+/* A set's trophies from the two answers Sony gives: what the set defines
+   (/trophy/v1/npCommunicationIds/<set>/trophyGroups/all/trophies) and what the account earned
+   (/trophy/v1/users/me/npCommunicationIds/<set>/trophyGroups/all/trophies). Either may be NULL. The count. */
+int psn_trophies_from_json(const char* defined, const char* earned, psn_trophy* out, int cap);
+
 /* "PT228H56M33S" in seconds, 0 when it is not such a text. */
 long long psn_duration(const char* iso);
 

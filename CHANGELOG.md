@@ -1,3 +1,13 @@
+## ps5-ha 0.36.0
+
+- The PlayStation Network box shows every game of the console and the account: a bar for each side, which one is
+  ahead, the play time here and on the account, filters by state and platform. A click on a game opens all its
+  trophies from both sides, with the day each was earned where, how many players have it, and a mark on trophies
+  that are not synced yet. Played games without a trophy set follow in a list of their own.
+- A played game finds its trophy set through Sony, which names the set of a title, instead of through the name:
+  a game the console no longer has, or one Sony names in another language, joins its row all the same.
+- `/api/psn/trophies/<set>` answers a set's trophies as the network has them.
+
 ## ps5-ha 0.35.0
 
 - Home Assistant gets the account's side of each game: the game entities carry `psn_progress`, `psn_earned` and
