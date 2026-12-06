@@ -6,7 +6,7 @@
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-ha
-VERSION := 0.47.3
+VERSION := 0.47.4
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
