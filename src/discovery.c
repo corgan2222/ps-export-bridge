@@ -573,6 +573,29 @@ bool discovery_game_entity(const trophy_game* g, const char* id, const readings*
 	return !b->truncated;
 }
 
+void discovery_screenshot_topics(const char* id, char* config_topic, size_t config_cap, char* base, size_t base_cap)
+{
+	snprintf(config_topic, config_cap, DISCOVERY_PREFIX "/image/ps5_%s/screenshot/config", id);
+	snprintf(base, base_cap, "ps5/%s/screenshot", id);
+}
+
+void discovery_screenshot(const char* id, const readings* r, const char* version, Buf* b)
+{
+	char base[64];
+	snprintf(base, sizeof(base), "ps5/%s/screenshot", id);
+	add_image_entity(b, "Latest screenshot", "screenshot", base, id, r, version);
+}
+
+void discovery_screenshot_state(const char* path, long long taken, Buf* b)
+{
+	const char* name = strrchr(path, '/');
+	buf_addf(b, "{\"file\":\"");
+	add_text(b, name ? name + 1 : path, false);
+	buf_addf(b, "\"");
+	add_utc(b, "taken", taken);
+	buf_addf(b, "}");
+}
+
 void discovery_account_topics(const char* id, char* config_topic, size_t config_cap, char* state, size_t state_cap)
 {
 	snprintf(config_topic, config_cap, DISCOVERY_PREFIX "/sensor/ps5_%s/psn_account/config", id);
