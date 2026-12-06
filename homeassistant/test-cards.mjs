@@ -62,4 +62,10 @@ assert.equal(gameRow({ name: "No cups" }).lastTrophy, null);
 assert.deepEqual(JSON.parse(JSON.stringify(gameRow({ platform: "PS5,PSPC" }).plats)), ["PS5"]);
 assert.equal(gameRow({ platform: "PS5,PSPC" }).platform, "PS5");
 assert.deepEqual(JSON.parse(JSON.stringify(gameRow({ title_id: "CUSA00001" }).plats)), ["PS4"]);
+// Long play times read in weeks and days.
+assert.equal(ctx.span(1096 * 60, "en"), "6w 3d");
+assert.equal(ctx.span(1096 * 60, "de"), "6W 3T");
+assert.equal(ctx.span(90.6 * 60, "en"), "3d 18h");
+assert.equal(ctx.span(5.2 * 60, "en"), "5h 12m");
+assert.equal(ctx.span(null, "en"), "–");
 console.log("ps5-cards: all checks passed");

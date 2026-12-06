@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.6.0";
+const PS5_VERSION = "0.6.1";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -43,6 +43,12 @@ function dur(min) {
   if (min == null) return "–";
   const m = Math.max(0, Math.round(min));
   return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m";
+}
+/* A long play time in weeks, days and hours: "6w 3d", "3d 18h", below a day as dur(); German says W and T. */
+function span(min, l) {
+  if (min == null) return "–";
+  const h = Math.floor(Math.max(0, Math.round(min)) / 60), d = Math.floor(h / 24), w = Math.floor(d / 7), de = l === "de";
+  return w ? w + (de ? "W " : "w ") + (d % 7) + (de ? "T" : "d") : d ? d + (de ? "T " : "d ") + (h % 24) + "h" : dur(min);
 }
 /* An ISO time (UTC) as "12 min ago" or "vor 12 Min.". */
 function ago(iso, t, l) {
@@ -592,9 +598,12 @@ tr[data-g],th[data-s]{cursor:pointer}th[data-s]:hover{color:#e7ecff}
 .fc.on{color:#06101f;background:linear-gradient(135deg,#38e1ff,#8b5cf6);border-color:transparent;font-weight:700}
 .bar.full .tk i{background:linear-gradient(90deg,#a5d8ff,#e0f2ff);box-shadow:0 0 8px #a5d8ff}
 .bar.pl .tk i{background:linear-gradient(90deg,#f5c542,#f472b6)}
-.cups{display:flex;gap:6px}
-.cup{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:12px;min-width:48px;background:color-mix(in srgb,var(--g) 12%,transparent);border:1px solid color-mix(in srgb,var(--g) 35%,transparent)}
-.cup i{width:8px;height:8px;border-radius:50%;background:var(--g);flex-shrink:0}.cup u{text-decoration:none;color:#5c6890}
+.bar.in{min-width:170px}.bar.in .tk{height:20px;border-radius:10px;position:relative}.bar.in .tk i{height:100%;border-radius:10px}
+.bar.in span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.bar.in.full span{color:#0b1020;text-shadow:none}
+.cups{display:flex;gap:4px}
+.cup{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:11px;background:color-mix(in srgb,var(--g) 12%,transparent);border:1px solid color-mix(in srgb,var(--g) 35%,transparent)}
+.cup i{width:6px;height:6px;border-radius:50%;background:var(--g);flex-shrink:0}.cup u{text-decoration:none;color:#5c6890}
 .cup.zero{opacity:.4}.cup.none{visibility:hidden}
 .cup.all{background:color-mix(in srgb,var(--g) 30%,transparent);box-shadow:0 0 8px color-mix(in srgb,var(--g) 45%,transparent)}.cup.all u{color:inherit}
 .pf{font-size:10px;font-weight:900;letter-spacing:.04em;padding:3px 7px;border-radius:6px;font-style:italic;margin-right:4px}
@@ -872,7 +881,7 @@ class Ps5DashboardCard extends Ps5Card {
       const th = (key, label, right) => `<th data-s="${key}"${right ? ' class="r"' : ""}>${label}${gs.key === key ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
       const chip = (kind, value, label, n) => `<button type="button" class="fc${gf[kind] === value ? " on" : ""}" data-f="${kind}:${esc(value)}">${label}${n == null ? "" : " " + n}</button>`;
       const open = this._open || (this._open = {});
-      this._set("#games h2 small", `${rows.length} ${t.ngames} · ${dur(sum * 60)} ${t.total}`);
+      this._set("#games h2 small", `${rows.length} ${t.ngames} · ${span(sum * 60, L)} ${t.total}`);
       this._set("#games .bd", `<div class="fr">${chip("plat", "all", t.fall, all.length)}${Object.keys(plats).sort().reverse().map((p) => chip("plat", p, esc(p), plats[p])).join("")}` +
         `<span class="fs"></span>${["all", "done", "open", "none", "played"].map((k) => chip("state", k, t.fstate[k], k === "all" ? null : all.filter((r) => onPlat(r) && STATES[k](r)).length)).join("")}</div>` +
         `<div class="scroll"><table><tr>${th("name", t.game)}${has("platform") ? th("platform", t.platform) : ""}${has("trophies") ? th("progress", t.trophies) : ""}${has("grades") ? `<th>P · G · S · B</th>` : ""}` +
@@ -880,11 +889,11 @@ class Ps5DashboardCard extends Ps5Card {
         rows.map((r) => { const a = r.a, lt = r.lastTrophy, id = esc(r.s.entity_id);
           let h = `<tr data-g="${id}"><td><div class="gc"><img loading="lazy" src="${esc(a.entity_picture)}" alt=""><div><b>${esc(a.name)}</b><small>${esc(a.title_id || a.set || "")}</small></div></div></td>` +
             (has("platform") ? `<td>${r.plats.map((p) => `<span class="pf ${/^PS[345]$/.test(p) ? p : "o"}">${esc(p)}</span>`).join("")}</td>` : "") +
-            (has("trophies") ? `<td data-l="${t.trophies}">${a.trophies ? `<div class="bar${r.progress >= 100 ? " full" : ""}"><div class="tk"><i style="width:${Math.max(0, Math.min(100, a.progress || 0))}%"></i></div><b class="num">${a.earned || 0} / ${a.trophies} · ${a.progress || 0}%</b></div>` : ""}</td>` : "") +
+            (has("trophies") ? `<td data-l="${t.trophies}">${a.trophies ? `<div class="bar in${r.progress >= 100 ? " full" : ""}"><div class="tk"><i style="width:${Math.max(0, Math.min(100, a.progress || 0))}%"></i><span class="num">${a.earned || 0} / ${a.trophies} · ${a.progress || 0}%</span></div></div>` : ""}</td>` : "") +
             (has("grades") ? `<td data-l="P/G/S/B">${a.trophies ? `<div class="cups">${GRADES.map((g) => { const e = r.grades[g][0], n = r.grades[g][1];
               return n ? `<span class="cup${e >= n ? " all" : e ? "" : " zero"}" style="--g:${GRADE[g]}" title="${g}"><i></i><b class="num">${e}</b><u class="num">/${n}</u></span>` : `<span class="cup none"></span>`; }).join("")}</div>` : ""}</td>` : "") +
             (has("last") ? `<td data-l="${t.lasttr}">${lt ? `<div class="tc">${lt.icon ? `<img loading="lazy" src="${esc(lt.icon)}" alt="">` : ""}<div>${esc((en && a.last_trophy_en && lt.own) ? a.last_trophy_en : lt.name)}<small>${esc(date(lt.at))}${lt.grade ? " · " + esc(lt.grade) : ""}</small></div></div>` : ""}</td>` : "") +
-            (has("played") ? `<td data-l="${t.playedH}">${r.played ? `<div class="bar pl"><div class="tk"><i style="width:${(100 * r.played / top).toFixed(1)}%"></i></div><b class="num">${dur(r.played * 60)}</b></div>` : ""}</td>` : "") +
+            (has("played") ? `<td data-l="${t.playedH}">${r.played ? `<div class="bar pl"><div class="tk"><i style="width:${(100 * r.played / top).toFixed(1)}%"></i></div><b class="num">${span(r.played * 60, L)}</b></div>` : ""}</td>` : "") +
             (has("sessions") ? `<td class="r num" data-l="${t.sessions}">${r.sessions || ""}</td>` : "") +
             (has("lastp") ? `<td class="r num" data-l="${t.lastp}">${esc(date(a.last_played || a.account_last_played))}</td>` : "") + `</tr>`;
           if (open[r.s.entity_id]) h += `<tr class="tl"><td colspan="${count}"><div class="tg">` + (r.list.length ? r.list.map((x) =>
