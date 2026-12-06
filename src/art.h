@@ -13,9 +13,10 @@
 size_t art_jpeg(const unsigned char* png, size_t len, unsigned char* out, size_t cap);
 /* The same at most width pixels wide (an icon needs less than the game art). */
 size_t art_jpeg_width(const unsigned char* png, size_t len, int width, unsigned char* out, size_t cap);
-/* A picture (PNG or JPEG) as a PNG at most max_side pixels on its longer side, for a notification's icon: the
-   PNG (free it) and its size in *out_len, NULL when it can't be read. */
-unsigned char* art_png(const unsigned char* data, size_t len, int max_side, int* out_len);
+/* A picture (PNG or JPEG) as a square PNG of at most max_side pixels, for a notification's icon (the console shows
+   it square and stretches anything else): the whole picture with a black border, or with cover its middle square.
+   The PNG (free it) and its size in *out_len, NULL when it can't be read. */
+unsigned char* art_png(const unsigned char* data, size_t len, int max_side, bool cover, int* out_len);
 
 /* What Home Assistant shows while no game runs: ART_WIDTH x 270 in the web page's background colour. Its size, or
    0 when it does not fit cap. */

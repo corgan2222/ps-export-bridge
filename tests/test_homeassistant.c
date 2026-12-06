@@ -349,6 +349,8 @@ static void test_commands(void)
 	c = cmd("ps5/aabbccddeeff/command/notify", "{\"title\":\"Door\",\"message\":\"Ring\",\"image\":\"http:\\/\\/ha.local:8123\\/api\\/camera_proxy\\/camera.door?token=ab12\"}");
 	ok("notify: a picture for the icon", c.kind == COMMAND_NOTIFY && strcmp(c.image, "http://ha.local:8123/api/camera_proxy/camera.door?token=ab12") == 0);
 	ok("notify: no picture is the default", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\"}").image[0] == 0);
+	ok("notify: cover on request", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"http://a/b\",\"image_fit\":\"cover\"}").image_cover &&
+	                                  !cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"http://a/b\"}").image_cover);
 	ok("notify: only http pictures", cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"https://a/b.png\"}").kind == COMMAND_NONE &&
 	                                     cmd("ps5/aabbccddeeff/command/notify", "{\"message\":\"x\",\"image\":\"file:///etc\"}").kind == COMMAND_NONE);
 	char host[64], path[128];
@@ -1040,20 +1042,25 @@ static void test_art(void)
 		/* A notification's picture: the JPEG made above and the PNG, each as a PNG at most 512 on its longer side. */
 		int out_len = 0, png_len2 = 0;
 		unsigned char* png2 = stbi_write_png_to_mem(pixels, W * 3, W, H, 3, &png_len2);
-		unsigned char* from_png = png2 ? art_png(png2, (size_t)png_len2, 512, &out_len) : NULL;
+		unsigned char* from_png = png2 ? art_png(png2, (size_t)png_len2, 512, false, &out_len) : NULL;
 		/* IHDR: width and height, big-endian, at bytes 16 and 20. */
 		int pw = from_png ? from_png[16] << 24 | from_png[17] << 16 | from_png[18] << 8 | from_png[19] : 0;
 		int ph = from_png ? from_png[20] << 24 | from_png[21] << 16 | from_png[22] << 8 | from_png[23] : 0;
-		ok("notify image: a PNG shrunk to 512 on its longer side", from_png && memcmp(from_png, "\x89PNG", 4) == 0 &&
-		                                                              pw == 512 && ph == 288);
+		ok("notify image: a square of 512, the whole picture inside", from_png && memcmp(from_png, "\x89PNG", 4) == 0 &&
+		                                                                pw == 512 && ph == 512);
+		free(from_png);
+		from_png = png2 ? art_png(png2, (size_t)png_len2, 256, true, &out_len) : NULL;
+		pw = from_png ? from_png[16] << 24 | from_png[17] << 16 | from_png[18] << 8 | from_png[19] : 0;
+		ph = from_png ? from_png[20] << 24 | from_png[21] << 16 | from_png[22] << 8 | from_png[23] : 0;
+		ok("notify image: cover gives the middle square", from_png && pw == 256 && ph == 256);
 		free(from_png);
 		free(png2);
 		int len2 = 0;
 		size_t jsize = art_placeholder(jpeg, sizeof(jpeg)); /* a JPEG to read back */
-		unsigned char* from_jpeg = art_png(jpeg, jsize, 512, &len2);
+		unsigned char* from_jpeg = art_png(jpeg, jsize, 512, false, &len2);
 		ok("notify image: a JPEG becomes a PNG", from_jpeg && memcmp(from_jpeg, "\x89PNG", 4) == 0 && len2 > 0);
 		free(from_jpeg);
-		ok("notify image: not a picture", art_png((const unsigned char*)"nope", 4, 512, &len2) == NULL);
+		ok("notify image: not a picture", art_png((const unsigned char*)"nope", 4, 512, false, &len2) == NULL);
 	}
 	size = art_placeholder(jpeg, sizeof(jpeg));
 	ok("art: the placeholder is a small JPEG", size > 100 && size < 8192 && jpeg[0] == 0xff && jpeg[1] == 0xd8);

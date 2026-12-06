@@ -109,28 +109,48 @@ static void shrink(const unsigned char* pixels, int w, int h, unsigned char* sma
 	}
 }
 
-unsigned char* art_png(const unsigned char* data, size_t len, int max_side, int* out_len)
+unsigned char* art_png(const unsigned char* data, size_t len, int max_side, bool cover, int* out_len)
 {
 	*out_len = 0;
-	if (len == 0 || len > 64u * 1024 * 1024) return NULL;
+	if (len == 0 || len > 64u * 1024 * 1024 || max_side < 1) return NULL;
 	int w, h, channels;
 	unsigned char* pixels = stbi_load_from_memory(data, (int)len, &w, &h, &channels, 3);
 	if (!pixels) return NULL;
-	int longer = w > h ? w : h, nw = w, nh = h;
-	if (longer > max_side) {
-		nw = (int)((long long)w * max_side / longer);
-		nh = (int)((long long)h * max_side / longer);
-		if (nw < 1) nw = 1;
-		if (nh < 1) nh = 1;
+	bool copied = false;
+	if (cover && w != h) {
+		/* The middle square of the picture. */
+		int m = w < h ? w : h, x0 = (w - m) / 2, y0 = (h - m) / 2;
+		unsigned char* square = malloc((size_t)m * (size_t)m * 3);
+		if (!square) {
+			stbi_image_free(pixels);
+			return NULL;
+		}
+		for (int y = 0; y < m; y++)
+			memcpy(square + (size_t)y * (size_t)m * 3, pixels + ((size_t)(y + y0) * (size_t)w + (size_t)x0) * 3, (size_t)m * 3);
+		stbi_image_free(pixels);
+		pixels = square;
+		copied = true;
+		w = h = m;
 	}
+	/* The whole picture, shrunk to fit, in the middle of a square with a black border. */
+	int longer = w > h ? w : h, side = longer < max_side ? longer : max_side;
+	int nw = (int)((long long)w * side / longer), nh = (int)((long long)h * side / longer);
+	if (nw < 1) nw = 1;
+	if (nh < 1) nh = 1;
 	unsigned char* small = malloc((size_t)nw * (size_t)nh * 3);
+	unsigned char* canvas = calloc((size_t)side * (size_t)side, 3);
 	unsigned char* png = NULL;
-	if (small) {
+	if (small && canvas) {
 		shrink(pixels, w, h, small, nw, nh);
-		png = stbi_write_png_to_mem(small, nw * 3, nw, nh, 3, out_len);
-		free(small);
+		int ox = (side - nw) / 2, oy = (side - nh) / 2;
+		for (int y = 0; y < nh; y++)
+			memcpy(canvas + ((size_t)(y + oy) * (size_t)side + (size_t)ox) * 3, small + (size_t)y * (size_t)nw * 3, (size_t)nw * 3);
+		png = stbi_write_png_to_mem(canvas, side * 3, side, side, 3, out_len);
 	}
-	stbi_image_free(pixels);
+	free(small);
+	free(canvas);
+	if (copied) free(pixels); /* the square cut out above, not stb's */
+	else stbi_image_free(pixels);
 	return png;
 }
 

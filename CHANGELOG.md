@@ -1,3 +1,8 @@
+## ps5-ha 0.17.1
+
+- The notification picture is made square (the console shows the icon square and stretched otherwise): the whole
+  picture with a black border, or with `"image_fit": "cover"` its middle square.
+
 ## ps5-ha 0.17.0
 
 - A picture in a notification: `"image": "http://..."` in the JSON on `ps5/<id>/command/notify`. ps5-ha fetches
