@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.9.0";
+const PS5_VERSION = "0.9.1";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -496,7 +496,7 @@ function fmtDate(iso) {
 }
 
 Object.assign(TEXT.en, {
-  live: "Live", temps: "Temperatures", storage: "Storage", playtime: "Play time", games: "Games", offline: "PS5 is off", since: "since", valuesfrom: "values from", platform: "Platform", fall: "All", fmissing: "Only trophies still to earn", allearned: "Every trophy of this game is earned.", fstate: { all: "All", done: "100%", open: "Started", none: "Not started", played: "Played" }, ofplayers: "of players", nolist: "The trophy list comes with \"Use the account\" on ps5-ha’s web page.", free: "free", absent: "not connected",
+  live: "Live", temps: "Temperatures", storage: "Storage", playtime: "Play time", games: "Games", offline: "PS5 is off", since: "since", valuesfrom: "values from", platform: "Platform", fall: "All", fmissing: "Only trophies still to earn", allearned: "Every trophy of this game is earned.", fstate: { all: "All", done: "100%", open: "Started", none: "Not started", played: "Played" }, ofplayers: "of players", nolist: "The trophy list comes with \"Use the account\" on ps5-ha’s web page.", free: "free", absent: "not connected", ext: "Extended",
   game: "Game", playedH: "Played", sessions: "Sessions", per: "Per session", lastp: "Last played", progress: "Progress",
   earned: "Earned", lasttr: "Last trophy", changed: "Changed", up: "up", firmware: "firmware", page: "Console page",
   level: "Level", total: "in total", ngames: "games", offline: "offline", last3h: "last 3 hours", rails: "Power rails", cores: "logical cores", of: "of",
@@ -517,7 +517,7 @@ Object.assign(TEXT.en, {
     last: "Show the last game", hide: "Hide the box", 10: "10 minutes", 30: "30 minutes", 60: "1 hour", 180: "3 hours" },
 });
 Object.assign(TEXT.de, {
-  live: "Live", temps: "Temperaturen", storage: "Speicher", playtime: "Spielzeit", games: "Spiele", offline: "PS5 ist aus", since: "seit", valuesfrom: "Werte von", platform: "Plattform", fall: "Alle", fmissing: "Nur fehlende Trophäen", allearned: "Alle Trophäen dieses Spiels sind geholt.", fstate: { all: "Alle", done: "100 %", open: "Angefangen", none: "Nicht begonnen", played: "Gespielt" }, ofplayers: "der Spieler", nolist: "Die Trophäen-Liste kommt mit \"Use the account\" auf der Webseite von ps5-ha.", free: "frei", absent: "nicht angesteckt",
+  live: "Live", temps: "Temperaturen", storage: "Speicher", playtime: "Spielzeit", games: "Spiele", offline: "PS5 ist aus", since: "seit", valuesfrom: "Werte von", platform: "Plattform", fall: "Alle", fmissing: "Nur fehlende Trophäen", allearned: "Alle Trophäen dieses Spiels sind geholt.", fstate: { all: "Alle", done: "100 %", open: "Angefangen", none: "Nicht begonnen", played: "Gespielt" }, ofplayers: "der Spieler", nolist: "Die Trophäen-Liste kommt mit \"Use the account\" auf der Webseite von ps5-ha.", free: "frei", absent: "nicht angesteckt", ext: "Erweitert",
   game: "Spiel", playedH: "Gespielt", sessions: "Sitzungen", per: "Je Sitzung", lastp: "Zuletzt gespielt", progress: "Fortschritt",
   earned: "Erhalten", lasttr: "Letzte Trophäe", changed: "Geändert", up: "läuft seit", firmware: "Firmware", page: "Seite der Konsole",
   level: "Level", total: "insgesamt", ngames: "Spiele", offline: "aus", last3h: "letzte 3 Stunden", rails: "Stromschienen", cores: "logische Kerne", of: "von",
@@ -1060,9 +1060,9 @@ class Ps5CompactCard extends Ps5Card {
 .art.icon{filter:blur(18px) saturate(1.3);transform:scale(1.2);opacity:.4}
 .art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,9,20,.35),rgba(6,9,20,.8))}
 .c{display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap;padding:14px 18px}
-.l{flex:1 1 170px;min-width:0;cursor:pointer}
-.title{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:6px 0 8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-shadow:0 2px 12px rgba(0,0,0,.6)}
-.gs{display:flex;gap:10px;flex:0 0 auto}
+.l{flex:1 1 220px;min-width:0;cursor:pointer}
+.title{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:6px 0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.gs{display:flex;gap:6px;flex:0 0 auto}
 .ga{width:60px;text-align:center;cursor:pointer}
 .rg{position:relative;width:52px;height:52px;margin:0 auto 3px}
 .rg svg{width:52px;height:52px;transform:rotate(-90deg)}
@@ -1081,7 +1081,7 @@ class Ps5CompactCard extends Ps5Card {
       return `<div class="ga" data-e="${id}"><div class="rg"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="26" cy="26" r="21" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}"/></svg><b class="num">${v == null ? "–" : Math.round(v)}</b></div><span>${label}${unit ? " " + unit : ""}</span></div>`;
     };
     const fps = num((this._st("sensor." + this._e("fps")) || {}).state) || 0;
-    return `<ha-card>${bg ? `<div class="art${running ? "" : " icon"}" style="background-image:url('${esc(bg)}')"></div>` : ""}<div class="in c"><div class="l" data-e="${running ? "sensor." + this._e("game") : last ? last.entity_id : ""}"><div class="head">${PAD}${running ? t.now : t.last}</div><div class="title">${esc(name)}</div>` +
+    return `<ha-card>${bg ? `<div class="art${running ? "" : " icon"}" style="background-image:url('${esc(bg)}')"></div>` : ""}<div class="in c"><div class="l" data-e="${running ? "sensor." + this._e("game") : last ? last.entity_id : ""}"><div class="head">${PAD}${running ? t.now : t.last}</div><div class="title" title="${esc(name)}">${esc(name)}</div>` +
       `<span class="badge${running ? " on" : ""}"><i></i>${running ? t.ingame : on ? t.idle : t.off}</span></div><div class="gs">` +
       gauge("fps", "FPS", "", fps > 60 ? 120 : 60, "#38e1ff") + gauge("gpu_power", "GPU", "W", 200, "#fbbf24") +
       gauge("cpu_load", "CPU", "%", 100, "#34d399") + gauge("power", t.tile.power, "W", 250, "#f472b6") + `</div></div>${this._below(t, on)}</ha-card>`;
@@ -1132,7 +1132,7 @@ ha-card{container-type:inline-size}
       blocks.push(`<div class="bk"><h3>${svg(I.storage, 13)}${t.storage}</h3>` + ["free_space", "free_ext", "free_usb"].map((k) => {
         const st = this._st(id(k)), v = num((st || {}).state), tot = num(((st || {}).attributes || {}).total);
         const used = v != null && tot ? Math.max(0, Math.min(1, 1 - v / tot)) : 0, col = used > 0.9 ? "#f87171" : used > 0.75 ? "#fbbf24" : "";
-        return `<div class="ln" data-e="${id(k)}"><span>${t.disk[k]}</span><div class="tk"><i style="width:${(used * 100).toFixed(0)}%;background:${col || "linear-gradient(90deg,#38e1ff,#8b5cf6)"}"></i></div><b class="num">${v == null ? "–" : gb(v)}<small>${v == null ? "" : unit(v) + " " + t.free}</small></b></div>`;
+        return `<div class="ln" data-e="${id(k)}"><span>${k === "free_ext" ? t.ext : t.disk[k]}</span><div class="tk"><i style="width:${(used * 100).toFixed(0)}%;background:${col || "linear-gradient(90deg,#38e1ff,#8b5cf6)"}"></i></div><b class="num">${v == null ? "–" : gb(v)}<small>${v == null ? "" : unit(v) + " " + t.free}</small></b></div>`;
       }).join("") + `</div>`);
     }
     return blocks.length ? `<div class="in x${blocks.length < 2 ? " one" : ""}">${blocks.join("")}</div>` : "";

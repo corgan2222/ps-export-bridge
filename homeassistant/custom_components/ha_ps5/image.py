@@ -96,13 +96,20 @@ class UrlImage(CoordinatorEntity, ImageEntity):
         self._url: str | None = None
         self._attr_image_last_updated = dt_util.utcnow()
 
-    @property
-    def image_url(self) -> str | None:
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        # A new address is a new picture: the kept bytes go, and the state (the time of the last change) moves, so
+        # the frontend loads it. Done here, before the state is written; image_url alone is read too late for that.
         url = self._url_of(self.coordinator.data or {})
         if url != self._url:
             self._url = url
+            self._cached_image = None
             self._attr_image_last_updated = dt_util.utcnow()
-        return url
+        super()._handle_coordinator_update()
+
+    @property
+    def image_url(self) -> str | None:
+        return self._url_of(self.coordinator.data or {})
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -141,15 +148,26 @@ class GameImage(CoordinatorEntity, ImageEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         return self._attrs
 
-    @property
-    def image_url(self) -> str | None:
+    def _address(self) -> str:
         a = self._attrs
         console_key = (a.get("title_id") or a.get("set") or self._key).upper()
-        url = a.get("icon_url") or f"http://{self.coordinator.host}:{WEB_PORT}/api/game-icon/{console_key}"
+        return a.get("icon_url") or f"http://{self.coordinator.host}:{WEB_PORT}/api/game-icon/{console_key}"
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        url = self._address()
         if url != self._url:
+            if self._url is not None:  # the first address is no change
+                self._cached_image = None
+                self._attr_image_last_updated = dt_util.utcnow()
             self._url = url
-            self._attr_image_last_updated = dt_util.utcnow()
-        return url
+        super()._handle_coordinator_update()
+
+    @property
+    def image_url(self) -> str | None:
+        if self._url is None:
+            self._url = self._address()
+        return self._url
 
 
 class ScreenshotImage(CoordinatorEntity, ImageEntity):
