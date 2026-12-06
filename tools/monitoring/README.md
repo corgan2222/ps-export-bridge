@@ -1,0 +1,17 @@
+# Prometheus and Grafana for ps5-ha
+
+A local stack that scrapes ps5-ha's `/metrics` and shows it on a Grafana dashboard.
+
+1. Copy `prometheus/targets.example.json` to `prometheus/targets.json` and put the console's address in it. `targets.json` is git-ignored.
+2. With a web page password set on ps5-ha, uncomment `basic_auth` in `prometheus/prometheus.yml` and enter it.
+3. `docker compose up -d`
+4. Open http://localhost:3000. The dashboard "PS5" is the home page; anonymous visitors can view it, `admin` / `admin` edits it.
+
+Prometheus keeps 90 days (http://localhost:9090).
+
+The dashboard has two rows:
+
+- Console: temperatures, power, fan, CPU per core, clocks, frame rate, free space, memory, top processes, ps5-ha's own CPU use and play time.
+- Trophies: earned totals, progress per game, grades, last played games and every earned trophy with its date. These come from the trophy files of the user signed in on the console, so they are there even when no game runs.
+
+`grafana/dashboards/ps5.json` is provisioned read-only. To change it, edit it in Grafana, export the JSON and replace the file.
