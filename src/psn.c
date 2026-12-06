@@ -863,6 +863,9 @@ static void read_social(void)
 	if (!g_me) return;
 	snprintf(path, sizeof(path), "/userProfile/v1/internal/users/%lld/friends?limit=1000", g_me);
 	const int friend_count = fetch(path, body, sizeof(body)) ? psn_friends_from_json(body, friends, PSN_FRIENDS_MAX) : -1;
+	/* Who was online counts for the next look only when every list answered: a missing batch would make each of
+	   its friends "come online" next time. */
+	bool complete = friend_count >= 0;
 	/* The account itself first, then the friends, PSN_BATCH at a time. */
 	int online = 0, playing = 0, came_count = 0;
 	bool me_online = false;
@@ -873,7 +876,11 @@ static void read_social(void)
 		int asked = 0;
 		for (int i = start; i < start + PSN_BATCH && i < (friend_count > 0 ? friend_count : 0); i++, asked++)
 			len += snprintf(path + len, sizeof(path) - (size_t)len, "%s%lld", asked ? "," : "", i < 0 ? g_me : friends[i]);
-		if (!asked || !fetch(path, body, sizeof(body))) continue;
+		if (!asked) continue;
+		if (!fetch(path, body, sizeof(body))) {
+			complete = false;
+			continue;
+		}
 		const int n = psn_presences_from_json(body, p, PSN_BATCH);
 		for (int k = 0; k < n; k++) {
 			if (p[k].account == g_me) {
@@ -907,8 +914,18 @@ static void read_social(void)
 		for (int i = 0; i < n && start + i < came_count; i++) social_event("friend_online", "online_id", names[i], came_games[start + i]);
 		pthread_mutex_unlock(&g_lists_lock);
 	}
-	g_online_before_count = online < PSN_FRIENDS_MAX ? online : PSN_FRIENDS_MAX;
-	memcpy(g_online_before, online_now, sizeof(long long) * (size_t)g_online_before_count);
+	const int seen = online < PSN_FRIENDS_MAX ? online : PSN_FRIENDS_MAX;
+	if (complete) {
+		g_online_before_count = seen;
+		memcpy(g_online_before, online_now, sizeof(long long) * (size_t)seen);
+	} else if (g_online_before_count >= 0) {
+		/* Those seen now join the list, so their event does not come twice; nobody leaves it. */
+		for (int i = 0; i < seen && g_online_before_count < PSN_FRIENDS_MAX; i++) {
+			bool known = false;
+			for (int j = 0; j < g_online_before_count && !known; j++) known = g_online_before[j] == online_now[i];
+			if (!known) g_online_before[g_online_before_count++] = online_now[i];
+		}
+	}
 	/* Chats: only whether something is unread; a chat counts as new when it changed since the last look. */
 	int unread = 0;
 	const int group_count = fetch("/gamingLoungeGroups/v1/members/me/groups?includeFields=groupName,modifiedTimestamp,existsNewArrival",
