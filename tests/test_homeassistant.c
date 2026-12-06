@@ -1746,16 +1746,6 @@ static void test_psn_lists(void)
 	       strcmp(online_id, "some_one") == 0 && strcmp(avatar, "https://example.invalid/xl.png") == 0 && plus &&
 	       !psn_profile_from_json("{\"error\":{}}", online_id, sizeof(online_id), avatar, sizeof(avatar), &plus));
 
-	static char config[2048];
-	char config_topic[192];
-	readings none;
-	memset(&none, 0, sizeof(none));
-	buf_init(&b, config, sizeof(config));
-	ok("trophy sensor: discovery", discovery_trophy_sensor(&console[0], "abc", &none, "1.0", config_topic, sizeof(config_topic), &b) &&
-	       strstr(config_topic, "/sensor/ps5_abc/game_ppsa09999_trophies/config") && strstr(config, "\"name\":\"Game Star Run trophies\"") &&
-	       strstr(config, "\"state_topic\":\"ps5/abc/game/ppsa09999/trophies\",\"value_template\":\"{{ value_json.earned }}\","
-	                      "\"json_attributes_topic\":\"ps5/abc/game/ppsa09999/trophies\""));
-
 	psn_merge_game(&console[0], sets, set_count, played, played_count);
 	psn_merge_game(&console[1], sets, set_count, played, played_count);
 	buf_init(&b, text, sizeof(text));

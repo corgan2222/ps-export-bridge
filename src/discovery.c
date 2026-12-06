@@ -629,23 +629,6 @@ void discovery_trophy_sensor_topics(const char* key, const char* id, char* confi
 	snprintf(state, state_cap, "ps5/%s/game/%s/trophies", id, key);
 }
 
-bool discovery_trophy_sensor(const trophy_game* g, const char* id, const readings* r, const char* version, char* topic,
-                             size_t topic_cap, Buf* b)
-{
-	char state[96], key[16], title[sizeof(g->name)];
-	discovery_game_key(g->title_id, g->set, key, sizeof(key));
-	discovery_trophy_sensor_topics(key, id, topic, topic_cap, state, sizeof(state));
-	discovery_clean_title(g->name, title, sizeof(title));
-	buf_addf(b, "{\"name\":\"Game ");
-	add_text(b, title, false);
-	buf_addf(b, " trophies\",\"unique_id\":\"ps5_%s_game_%s_trophies\",\"default_entity_id\":\"sensor.ps5_game_%s_trophies\","
-	            "\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.earned }}\",\"json_attributes_topic\":\"%s\","
-	            "\"icon\":\"mdi:trophy\",",
-	         id, key, key, state, state);
-	add_device(b, id, r, version);
-	return !b->truncated;
-}
-
 void discovery_trophy_sensor_state(const trophy_game* g, const trophy_entry* list, int count, const char* meta,
                                    size_t meta_len, const psn_trophy* psn, int psn_count, Buf* b)
 {

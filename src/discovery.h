@@ -99,15 +99,13 @@ void discovery_screenshot_state(const char* path, long long taken, Buf* b);
    level is the sensor's value, everything else its attributes. */
 void discovery_account_topics(const char* id, char* config_topic, size_t config_cap, char* state, size_t state_cap);
 void discovery_account(const char* id, const readings* r, const char* version, Buf* b);
-/* A game's trophies as a sensor of their own: its state is the number earned, its attributes carry every
-   trophy. The topics, the discovery message, and the state: {"earned","total","set","icon_base","trophies":[{"id",
+/* A game's trophies: the topics of the sensor older versions sent (removed now), and the state, which rides along
+   in the game's attributes: {"earned","total","set","icon_base","trophies":[{"id",
    "grade","name","description","earned","earned_at","rate","icon"}]}. list is the console's side, meta the set's
    tropmeta JSON for the names (may be NULL); psn the network's side (may be none), which adds how rare a trophy is,
    its icon as an address Home Assistant can load (icon_base plus icon), and what only the account has earned. */
 void discovery_trophy_sensor_topics(const char* key, const char* id, char* config_topic, size_t config_cap, char* state,
                                     size_t state_cap);
-bool discovery_trophy_sensor(const trophy_game* g, const char* id, const readings* r, const char* version, char* topic,
-                             size_t topic_cap, Buf* b);
 void discovery_trophy_sensor_state(const trophy_game* g, const trophy_entry* list, int count, const char* meta,
                                    size_t meta_len, const psn_trophy* psn, int psn_count, Buf* b);
 /* The trophy history: TROPHY_HISTORY_SLOTS images (image.ps5_trophy_history_<n>), newest first, each the

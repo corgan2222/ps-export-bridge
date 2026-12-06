@@ -3,7 +3,6 @@
 #   make           ps5-ha.elf      the local API on 127.0.0.1 only, the web interface on the network
 #   make dev       ps5-ha-dev.elf  the API also on the network, for testing from a PC; never release it
 #   make test      host tests with AddressSanitizer and UBSan (gcc, no SDK)
-PS5_HOST ?= 192.0.2.25
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-ha

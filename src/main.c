@@ -1091,7 +1091,6 @@ static void* serve_web(void* unused)
 
 /* ---- MQTT ---- */
 
-static char g_id[16];
 static char g_topic[160];
 
 /* The console's id: the MAC address of its first interface with one, without colons. */
@@ -1974,9 +1973,6 @@ static int played_games(played_game* out)
 	return count;
 }
 
-static void prom_label(Buf* b, const char* text);
-
-static bool chosen_set(const char* list, const char* set);
 static int selected_trophy_games(const char* chosen, const char* off, trophy_game* out, int cap);
 
 /* "chosen": ticked on the web page; "via_trophies": Home Assistant gets it anyway, as a chosen trophy game. */
@@ -2222,7 +2218,7 @@ static size_t account_icon(const char* key, const char* url, unsigned char* out,
 
 /* The newest screenshot as an image for Home Assistant, sent when a newer one appeared; looked for once a minute.
    Not while a game runs: shrinking a 4K picture needs tens of megabytes for a moment. */
-static int publish_screenshot(mqtt* m, const readings* r, const config* c, bool force)
+static int publish_screenshot(mqtt* m, const readings* r, bool force)
 {
 	static char sent_path[512], entity[2048], attributes[600];
 	static long long sent_changed, next_look;
@@ -2231,7 +2227,6 @@ static int publish_screenshot(mqtt* m, const readings* r, const config* c, bool 
 	char config_topic[192], base[64], t[96], path[512];
 	long long changed = 0, size = 0;
 	if (force) known = false, sent_changed = 0, next_look = 0;
-	(void)c;
 	if (r->game_running || now_ms() < next_look) return 0;
 	next_look = now_ms() + 60000;
 	if (!captures_newest(SCREENSHOTS_ROOT, 4, path, sizeof(path), &changed, &size)) return 0;
@@ -2517,7 +2512,7 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	}
 	if (f) fclose(f);
 	g_send_sent = n;
-	if (publish_screenshot(m, r, c, force) != 0) return -1;
+	if (publish_screenshot(m, r, force) != 0) return -1;
 	return publish_account(m, r, c, force);
 }
 
