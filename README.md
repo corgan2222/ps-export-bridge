@@ -1,79 +1,149 @@
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/H5L629ZHNX)
+<p align="center">
+  <img src="./docs/logo.png" width="120" alt="ps5-ha" />
+</p>
+<h1 align="center">ps5-ha</h1>
 
-# ps5-ha
+<p align="center"><b>Your jailbroken PS5 as a device in Home Assistant, measured from inside the console.</b><br>
+Temperatures, power, frame rate, games, trophies, play time, screenshots and videos.<br>
+One payload, a web page of its own, and two ways into Home Assistant.</p>
 
-A local copy of [ps5-homeassistant](https://github.com/Marice/ps5-homeassistant) by Marice (GPL-3.0) with two
-changes:
+<p align="center">
+  <img src="https://img.shields.io/badge/PS5-payload-0070d1?logo=playstation&logoColor=white" alt="PS5 payload" />
+  <img src="https://img.shields.io/badge/Home%20Assistant-MQTT%20or%20integration-18bcf2?logo=homeassistant&logoColor=white" alt="Home Assistant" />
+  <img src="https://img.shields.io/badge/license-GPL--3.0-8b5cf6" alt="GPL-3.0" />
+</p>
 
-- **No ps5-exporter needed.** The measurements of [ps5-exporter](https://github.com/Marice/ps5-exporter) (same
-  author, GPL-3.0, copied from ba8a3fc into `src/collect/`) run inside this payload. Home Assistant gets the same
-  values as before; the "ps5-exporter" health entity is now called "Metrics" and says whether the measurement works.
-- **A web interface** on `http://<console-ip>:9161`: every value live (temperatures, CPU cores, power rails,
-  storage, network, memory, processes, and a searchable list of all metrics), and an editor for the MQTT broker
-  login. The page follows the browser's language (19 languages, a selector at the top). `http://<console-ip>:9161/metrics` serves the Prometheus text; `tools/monitoring/` holds a
-  Prometheus and Grafana stack with a PS5 dashboard for it.
+<p align="center">
+  <img src="./docs/screenshots/gta6-overview.png" width="900" alt="ps5-ha's web page with a running game" />
+</p>
 
-Changes from the page need the `X-PS5-HA` header and, when the browser sends one, an `Origin` matching the page;
-the stored passwords are never sent back. Without a web page password anyone on your network can open the page and
-change the broker settings; with one (`web_password`, set on the page) every request needs it (HTTP Basic, any user
-name, sent unencrypted like everything on port 9161).
+## ✨ What it is
 
-The config lives in `/data/ps5-ha/config.json`; the first start copies an existing `/data/ps5-homeassistant/`.
-Do not run the original payload at the same time: both use the local API port 9160 and the same MQTT client ID.
+ps5-ha is a payload (`ps5-ha.elf`) that runs on the console. It reads what only the console itself knows and hands it
+to [Home Assistant](https://www.home-assistant.io/):
 
-`make` builds `ps5-ha.elf`; `node tools/preview.mjs` shows the web interface with made-up values, without a console.
+- 🌡️ **Live values**: temperatures, power, fan, CPU load, GPU clock and the frame rate of the running game.
+- 🎮 **Games**: what runs, for how long, play time per game, and a button to start a game.
+- 🏆 **Trophies**: progress per game, the latest trophy with its icon, a history, and your PlayStation Network
+  account combined with what is on the console.
+- 📸 **Screenshots and videos** of the console in Home Assistant's media browser.
+- 🔔 **Notifications on the TV**, rest mode, power off, starting payloads.
+- 🖥️ **A web page** on `http://<console-ip>:9161` with every value live, and all settings.
 
----
+Integrations that run on a PC and ask the PlayStation Network know whether the console is on and what it plays.
+ps5-ha runs on the console, so it also knows how hot it is, how many frames it draws and what trophy you earned ten
+seconds ago, with or without an internet connection.
 
-# ps5-ha
+## 🧭 Two ways into Home Assistant
 
-Your jailbroken PS5 as a device in [Home Assistant](https://www.home-assistant.io/), from inside the console.
+Pick one. Both make the same entities; the integration can do a few things more.
 
-A payload that measures the console itself (the collectors of
-[ps5-exporter](https://github.com/Marice/ps5-exporter)). It publishes the console's values over MQTT, with Home
-Assistant's discovery, so a "PS5" device appears by itself. Home Assistant can send a notification to the TV,
-start a game or a payload, and, when you switch it on, put the console in rest mode or turn it
-off.
+```mermaid
+flowchart LR
+  PS5["🎮 PS5<br/>ps5-ha payload"]
+  MQTT["📡 MQTT broker"]
+  HA["🏠 Home Assistant"]
+  INT["🧩 ha_ps5 integration"]
+  PS5 -- "Way 1: publishes" --> MQTT --> HA
+  PS5 <-- "Way 2: asked directly" --> INT --> HA
+```
 
-Other integrations (such as ps5-mqtt) run on a PC and talk to the console over PSN. They know whether it is on and
-what it plays. This one runs on the console: it also reports temperatures, power, the frame rate and the fan, and
-it can show a notification on the screen.
+| | 📡 Way 1: MQTT | 🧩 Way 2: ha_ps5 integration |
+|---|:---:|:---:|
+| Live values, temperatures, storage | ✅ | ✅ |
+| Games, play time, trophies | ✅ | ✅ |
+| Rest mode, power off, start a game, notifications | ✅ | ✅ |
+| Live events (trophy, download, game, storage job) | ✅ | ✅ |
+| Screenshots and videos in the media browser | ➖ | ✅ |
+| Media player entity with the running game | ➖ | ✅ |
+| Wake the PS5 from rest mode | ➖ | ✅ |
+| PlayStation Network data when the PS5 cannot reach Sony | ➖ | ✅ |
+| Dashboard cards brought along | ➖ | ✅ |
+| Works without an MQTT broker | ➖ | ✅ |
+| Works without installing anything in Home Assistant | ✅ | ➖ |
+| Entity names start with | `ps5_` | `ha_ps5_` |
 
-## What Home Assistant gets
+You choose the way on ps5-ha's web page, in the box **Connect to Home Assistant**. "Both at once" is possible and
+makes every entity twice.
 
-| Entity | Type | From |
-| --- | --- | --- |
-| Temperature (hottest sensor), Power (SoC and memory), GPU power, Fan, CPU load, GPU clock, Frame rate | sensor | ps5-exporter 0.3.0 or later |
-| Game (its name from ShadowMountPlus, else the title ID), Game title ID, Game running | sensor, binary_sensor | ps5-exporter |
-| Uptime, Free space (internal storage) | sensor | ps5-exporter |
-| CPU temperature, SoC temperature (hottest), SoC temperature (average), CPU clock | sensor | ps5-exporter |
-| Playing for (the running game without a break), Played today (that game today in total); Unknown while no game runs | sensor | a thread that looks every 5 seconds, today's totals in `/data/ps5-ha/playtime.txt` |
-| Trophy progress of the running game, in percent (attributes: earned and total per grade, trophy set, last earned) | sensor | the console's `TRPTITLE.DAT`, read only |
-| Last trophy (attributes: grade, description, game, progress, trophy set, earned, earned per grade, trophies in the set), Last trophy icon; both keep their value while the console sleeps | sensor, image | the notification database, the trophy set's `TROPHY.UCP` |
-| Game art: the running game's background picture, 480 pixels wide; a dark placeholder while no game runs | image | the console |
-| One per chosen game, `image.ps5_game_<title id>` (the trophy set for a game no longer installed): its icon, with play time and trophy progress as attributes; Trophy games (the list of them) | image, sensor | the console's trophy and play time data |
-| Trophy history 1 to 10: the newest trophies of the chosen games with their icons; they keep their value while the console sleeps | image | the trophy sets' `TROPHY.UCP` |
-| Free space (extended storage, `/mnt/ext1`), Free space (USB, `/mnt/usb0`); Unknown when the drive is not there | sensor | ps5-exporter |
-| One per payload in the boot chain: whether it runs (diagnostic) | binary_sensor | the console's process table |
-| Start <payload> (not for etaHEN, kstuff or ps5-ha itself) | button | the boot chain, the ELF loader |
-| Game to start (every title ShadowMountPlus lists), Start game | select, button | ShadowMountPlus, the console |
-| IP address (diagnostic; keeps its last value while the console sleeps) | sensor | ps5-exporter 0.3.0 or later |
-| Metrics | binary_sensor (diagnostic) | whether the measurement works |
-| Notification | notify | the console |
-| Rest mode, Power off (only when power actions are on) | button | the console |
-| Trophy, Download, Game started or stopped, Storage job | event | the console, ps5-exporter, ShadowMountPlus (see [Live events](#live-events)) |
+### 📡 Way 1: PS5 payload → MQTT → Home Assistant
 
-**Extended values** (`"detail": "extended"` in the config, a switch on the web page; off by default): also a
-diagnostic sensor per SoC temperature sensor, CPU core and power rail, plus direct memory used,
-swap used and the process count. Switched off again, their entities are removed.
+The classic way. ps5-ha publishes everything to your MQTT broker with Home Assistant's discovery, and a "PS5" device
+appears by itself.
 
-A value the console does not report shows as *Unknown*, never as 0. The console keeps no network byte counters,
-so there are no network traffic entities. When the console sleeps (rest mode) or the payload stops, the whole device shows as
-unavailable, and it comes back after waking.
+1. In Home Assistant, install the **Mosquitto broker** add-on and create a user for the console, for example `ps5`.
+2. Load `ps5-ha.elf` on the console (see [Installing](#-installing)).
+3. Open `http://<console-ip>:9161`, choose **MQTT** and enter the broker's address, user and password.
+4. The device shows up under *Settings → Devices & services → MQTT* as "PS5".
 
-## A notification on the TV
+<p align="center"><img src="./docs/screenshots/connect-mqtt.png" width="800" alt="The MQTT way on ps5-ha's web page" /></p>
 
-A notification shows the title, the message and Home Assistant's icon. Emoji work.
+### 🧩 Way 2: PS5 payload → ha_ps5 integration → Home Assistant
+
+No broker. The [ha_ps5](https://github.com/corgan2222/ha_ps5) integration asks ps5-ha itself.
+
+1. Load `ps5-ha.elf` on the console (see [Installing](#-installing)).
+2. Install **ha_ps5** in Home Assistant, from HACS or by copying its folder, and restart Home Assistant.
+3. Home Assistant finds the PS5 by itself (*Settings → Devices & services*, "Discovered"). Click **Add**.
+4. Open `http://<console-ip>:9161`, choose **ha_ps5**, press **Show a code** and type the six digits into Home
+   Assistant. The code works once and for five minutes; no token to copy.
+
+<p align="center"><img src="./docs/screenshots/connect-ha_ps5.png" width="800" alt="The ha_ps5 way on ps5-ha's web page, with the pairing code" /></p>
+
+## 🏆 Trophies from the PS5 and from PlayStation Network
+
+The console knows the trophies earned on it, also those not yet synced. Your PlayStation Network account knows every
+console you own, how rare each trophy is and the play time everywhere. ps5-ha puts both together, one row per game,
+and Home Assistant gets the result, whichever way you chose.
+
+<p align="center"><img src="./docs/screenshots/trophies-psn.png" width="800" alt="Trophies from the console and the account" /></p>
+
+- **Safe to use.** ps5-ha only reads, the way the PlayStation App does. Nothing about the console goes to Sony, and
+  the console's own block of the PlayStation Network stays as it is.
+- **Signing in** takes an NPSSO, the sign-in cookie of your account. With the ha_ps5 integration and Home Assistant's
+  own PlayStation Network integration, the sign-in is taken over by itself.
+- **A console that cannot reach Sony** (normal with PlayStation Network blocked) lets Home Assistant ask: the ha_ps5
+  integration relays ps5-ha's requests. The combining stays on the console.
+- You tick the games that go to Home Assistant on the web page. That one list holds for both ways.
+
+## 🖥️ The web page
+
+`http://<console-ip>:9161` shows everything live and holds every setting: the way to Home Assistant, what is sent,
+which measurements run, the trophy account and the games. It follows the browser's language (19 languages).
+
+<p align="center"><img src="./docs/screenshots/what-home-assistant-gets.png" width="800" alt="What Home Assistant gets, and the measurements" /></p>
+
+<details>
+<summary><b>📜 The whole page, top to bottom</b></summary>
+<p align="center"><img src="./docs/screenshots/page-overview.png" width="900" alt="The whole page" /></p>
+</details>
+
+`http://<console-ip>:9161/metrics` serves the same values as Prometheus text; `tools/monitoring/` holds a Prometheus
+and Grafana stack with a PS5 dashboard. `node tools/preview.mjs` shows the page with made-up values, without a
+console.
+
+## 📦 What Home Assistant gets
+
+| Entity | Type |
+|---|---|
+| Temperature, CPU and SoC temperatures, Power, GPU power, Fan, CPU load, CPU and GPU clock, Frame rate | sensor |
+| Game, Game title ID, Game running | sensor, binary_sensor |
+| Playing for, Played today, Played in total | sensor |
+| Trophy progress of the running game, Last trophy with its icon, Trophy history 1 to 10 | sensor, image |
+| One per chosen game (`image.<prefix>_game_<title id>`): icon, play time, trophy progress, the trophy list | image |
+| PlayStation Network account: level, trophies, PS Plus, online, friends online, unread chats | sensor |
+| Game art of the running game, Latest screenshot | image |
+| Free space on the internal, extended and USB storage, Uptime, IP address | sensor |
+| Game to start, Start game, Start <payload>, Rest mode, Power off | select, button |
+| Notification on the TV | notify |
+| Trophy, Download, Game started or stopped, Storage job, PlayStation Network | event |
+
+With **Extended values** on: also a sensor per SoC temperature sensor, CPU core and power rail. A value the console
+does not report shows as *Unknown*, never as 0. While the console rests, the device is unavailable and comes back
+after waking.
+
+<details>
+<summary><b>🔔 A notification on the TV</b></summary>
 
 ```yaml
 action: notify.send_message
@@ -83,246 +153,124 @@ data:
   message: "🔔 Someone is at the door"
 ```
 
-The title is then "Home Assistant": an MQTT notify entity passes on the message only. For a title of your own,
-publish JSON to the command topic:
+For a title or a picture of your own over MQTT, publish JSON to `ps5/<id>/command/notify`:
+`{"title": "Front door", "message": "…", "image": "http://…"}`. The picture is made square (its middle, or with
+`"image_fit": "contain"` the whole picture). Messages are limited to 256 bytes and one every 2 seconds.
+</details>
 
-```yaml
-action: mqtt.publish
-data:
-  topic: ps5/<id>/command/notify
-  payload: '{"title": "Front door", "message": "🔔 Someone is at the door"}'
-```
+<details>
+<summary><b>⚡ Live events</b></summary>
 
-`<id>` is the console's id, shown on the web page.
+| Entity | `event_type` | Other attributes |
+|---|---|---|
+| Trophy | `bronze`, `silver`, `gold`, `platinum` | `trophy`, `trophy_id`, `trophy_set`, `title_id`, `game` |
+| Download | `installed`, `ready`, `addon_ready`, `update_added`, `other` | `title_id`, `message` |
+| Game started or stopped | `started`, `stopped` | `title_id`, `game` |
+| Storage job | `completed`, `failed`, `cancelled` | `operation`, `title_id`, `destination`, `error` |
+| PlayStation Network | `friend_online`, `message` | `online_id`, `game`, or `chat` |
 
-A picture for the icon: `"image": "http://..."` (PNG or JPEG, up to 2 MB, http only). The console shows the icon
-square, so ps5-ha makes it square: its middle square, or with `"image_fit": "contain"` the whole picture with a black
-border. Messages are limited to 256 bytes, and to one every
-2 seconds.
+Trophies and downloads come from the console's own notification list, read from a copy every 2 seconds; the payload
+never writes or locks it. Nothing fires for what happened before the payload started, or while the console rests.
+</details>
 
-The icon is fetched once from your own Home Assistant (`http://<broker host>:8123/static/icons/favicon-192x192.png`),
-so it is not shipped with the payload. When that fails, the notification shows without it.
+<details>
+<summary><b>🌙 Rest mode, power off and waking</b></summary>
 
-## Dashboard cards and blueprints
+- **Rest mode** puts the console in rest mode, as its power menu does.
+- **Power off** turns the console off. **This ends the jailbreak** until you start the exploit again.
+- Both show a notification first and run at most once per 10 seconds. Switch them off on the web page if you do not
+  want them in Home Assistant.
+- **Waking** needs the ha_ps5 integration: it pairs with the console as a Remote Play device (a PIN from the
+  console's settings) and wakes it over the network. ps5-ha itself sleeps in rest mode, like every payload.
+</details>
 
-The folder `homeassistant/` holds what you need in Home Assistant itself. Nothing there runs on the console.
+<details>
+<summary><b>🚀 Payloads and starting a game</b></summary>
 
-**Cards.** `ps5-cards.js` is one file and needs no other card:
+ps5-ha reads the boot chain of ps5-autoloader and shows for each payload whether it runs. **Start &lt;payload&gt;**
+sends its ELF to the ELF loader on port 9021, only when it does not run. etaHEN and kstuff get no button: sending
+them again can hang the console.
 
-| Card | Shows |
-| --- | --- |
-| `custom:ps5-compact-card` | The running game in one row with four gauges: frame rate, GPU power, CPU load and total power. Small enough to sit among other cards. |
-| `custom:ps5-live-card`, `ps5-temperatures-card`, `ps5-cpu-card`, `ps5-storage-card`, `ps5-play-time-card`, `ps5-trophies-card` | One box of the dashboard card each, as a card of its own. |
-| `custom:ps5-dashboard-card` | The whole page in one card, laid out like ps5-ha's own web page: header, now playing, live values with curves, temperatures, storage, play time and trophies. For a view of type `panel`. `sections` picks the boxes, `games` the games, `psn_device` adds a PlayStation Network account (Home Assistant's own integration) to the header: avatar, trophy level, trophy totals. |
-| `custom:ps5-now-playing-card` | The running game with its art, play time, trophy progress, its latest trophy and the frame rate of the last 30 minutes. While no game runs or the console sleeps: the game played last. |
-| `custom:ps5-trophy-history-card` | The latest trophies with their icons and games, also while the console sleeps. `count`: 1 to 10. |
-| `custom:ps5-games-card` | Every game entity with icon, trophy progress and play time. `sort`: `recent`, `progress` or `played`; `count`: how many. |
+**Starting a game**: choose a title in **Game to start** and press **Start game**. The list is ShadowMountPlus'
+titles, homebrew included. While a game runs nothing starts, so no unsaved progress is lost.
+</details>
 
-Each card has a visual editor. `device` picks the console from the ps5-ha devices; without it `prefix` (default
-`ps5`), the start of the entity IDs, applies. The cards show English or German, as Home Assistant's language is set.
-The curves come from Home Assistant's recorder. The dashboard card shows what Home Assistant has entities for: the CPU
-cores, the power rails and the single SoC sensors appear once **Extended values** is on. Dates follow the date format of your Home Assistant profile. On a narrow
-screen the tables turn into stacked rows.
+## 📥 Installing
 
-To install, copy `ps5-cards.js` to `/config/www/`, then add it under Settings, Dashboards, Resources as
-`/local/ps5-cards.js?v=0.4.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
-keeps the old one.
+1. Load `ps5-ha.elf` with your ELF loader or [Payload Manager NG](https://github.com/corgan2222/ps5-payload-manager),
+   or put it in your autoloader's list.
+2. Open `http://<console-ip>:9161` and choose your way into Home Assistant.
 
-**Dashboard.** `dashboard.json` is a dashboard with two views: the dashboard card, and the
-same data with built-in cards only (picture, tile and markdown cards), for those who want no extra file. Create a
-dashboard, open its raw configuration editor and paste the file. The editor reads JSON as YAML.
+The settings live in `/data/ps5-ha/` on the console. ps5-ha uses port 9161 (web page), 9162 (screenshots and videos,
+with a token) and 9160 (a local API, on the console only).
 
-**Blueprints.** Copy `blueprints/automation/ps5-ha/` to `/config/blueprints/automation/ps5-ha/` and reload
-automations; they appear under Settings, Automations, Blueprints.
+## 🔒 Security
 
-| Blueprint | Does |
-| --- | --- |
-| PS5 - notification on the TV | Shows a notification on the TV, with a camera picture if you like, when an entity changes to a state: a doorbell, a person sensor, the washing machine. |
-| PS5 - light up in the trophy's colour | Turns lights the trophy's colour for a few seconds and puts each back as it was, lights that were off included. Tested with Philips Hue. |
-| PS5 - daily play time limit | Says on the TV when a game was played longer than the limit today; optionally rest mode after a grace period. |
-| PS5 - start payloads when ps5-ha comes up | Presses the chosen "Start <payload>" buttons once the console reports in. |
+- **Your home network only.** Nothing is encrypted on ports 9161 and 9162, as is usual inside a home network. Keep
+  them and the broker off the internet.
+- **A web page password** is optional (set on the page). Without one, anyone on your network can open the page and
+  change its settings.
+- **Pairing** hands the integration a token with a six-digit code that works once, for five minutes, and closes after
+  three wrong guesses. Screenshots and videos are served with that token only.
+- **Passwords and the NPSSO** stay on the console (`/data/ps5-ha/`, readable by its owner only). No request returns
+  them.
+- **Commands** are checked (length, UTF-8), take only what a button sends, and are rate limited.
 
-`node homeassistant/test-cards.mjs` checks the cards' time formatting without a browser.
+## 🧰 For developers
 
-### PSN test page
-
-`tools/psn-demo/` is a test page that puts what the PlayStation Network knows about your account next to what ps5-ha
-reads on the console. It uses [psn-api](https://github.com/achievements-app/psn-api). Both sides name a game by its
-trophy set (`NPWR…_00`), so the rows join without a list of your own. From the network come the trophy list with
-rarity and the day earned, the play time of the whole account and games that are no longer on the console.
-
-```sh
-cd tools/psn-demo
-npm install
-cp config.example.json config.json   # the console's address, and your NPSSO
-npm start                            # http://127.0.0.1:9170
-```
-
-The NPSSO works like a password for the account. It stays in `config.json`, which git ignores, and the server
-listens on your own computer only. `node test.mjs` checks how the two sides are joined.
-
-## Rest mode and power off
-
-Off by default. Switch them on with `"power_actions": true` in the config (the web page, or the local API).
-Two buttons then appear on the device:
-
-- **Rest mode** puts the console in rest mode, as its power menu does. The payloads keep running; Home Assistant
-  shows the device as unavailable until the console wakes.
-- **Power off** turns the console off. **This ends the jailbreak:** nothing of the homebrew runs until you start the
-  exploit again.
-
-The console shows a notification first ("Rest mode", "Turning off"). One power action per 10 seconds. Both use the
-system's own services (`sceSystemStateMgrEnterStandby`, `sceSystemStateMgrTurnOff`), not a raw reboot call.
-
-## Live events
-
-Four event entities fire when something happens on the console. Use them as automation triggers.
-
-| Entity | `event_type` | Other attributes | From |
-| --- | --- | --- | --- |
-| Trophy | `bronze`, `silver`, `gold`, `platinum` | `trophy`, `trophy_id`, `trophy_set`, and `title_id` and `game` of the game that runs | the system's notifications, ps5-exporter |
-| Download | `installed`, `ready`, `addon_ready`, `update_added`, `other` | `title_id`, `message` | the system's notifications |
-| Game started or stopped | `started`, `stopped` | `title_id`, `game` | ps5-exporter, every reading interval |
-| Storage job | `completed`, `failed`, `cancelled` | `operation`, `title_id`, `destination`, `error` | ShadowMountPlus' copy, move, unpack and delete jobs |
-
-How they work:
-
-- Trophies and downloads come from the console's own notification list
-  (`/system_data/priv/mms/notification2.db`). The payload never opens that file in place: when it changed, it reads
-  a copy into memory and looks for new rows. It checks every 2 seconds. Notifications from homebrew (this payload's
-  own included) are not events.
-- Nothing fires for what happened before the payload started. After the connection to the broker was lost, an
-  event older than 10 minutes is not sent.
-- Nothing fires while the console sleeps.
-- The trophy fields are based on one trophy notification seen on a PS5 Pro (13.60). The other grades are expected in
-  the same form.
-
-An automation that flashes the lights for a gold or platinum trophy and shows it on the TV:
-
-```yaml
-automation:
-  - alias: PS5 trophy
-    triggers:
-      - trigger: state
-        entity_id: event.ps5_trophy
-    conditions:
-      - condition: template
-        value_template: "{{ trigger.to_state.attributes.event_type in ['gold', 'platinum'] }}"
-    actions:
-      - action: light.turn_on
-        target:
-          entity_id: light.living_room
-        data:
-          flash: short
-      - action: notify.send_message
-        target:
-          entity_id: notify.ps5_notify
-        data:
-          message: "{{ trigger.to_state.attributes.trophy }}"
-```
-
-Home Assistant names the entities after the device and its area, so `event.ps5_trophy` can be
-`event.living_room_ps5_trophy` on your system. Check the entity ID in Settings > Devices.
-
-## Payloads and starting a game
-
-**Payloads.** ps5-ha reads the boot chain of ps5-autoloader (`autoload.txt` on a USB drive's
-`ps5_autoloader` folder, else `/data/ps5_autoloader`) and shows for each payload whether it runs. It reads the
-console's process table itself, so this also works when ps5-exporter is the payload that stopped. File and process
-names differ (`shadowmountplus_1.7beta5.elf` runs as `shadowmountplus.elf`), so the file name is cut at the first `_`
-or at a `-` before a version number and compared with the start of the process names. When it cannot tell, the sensor
-shows Unknown, not off.
-
-**Start <payload>** sends the payload's ELF to the ELF loader on port 9021, only when it does not run (it does not stop
-and restart a running one), at most once per 10 seconds. etaHEN and kstuff work on the kernel; sending them again can
-hang the console, so they get no button. A notification on the TV says what happened.
-
-**Starting a game.** Choose a title in **Game to start** and press **Start game**. When a game runs, nothing starts
-and the TV says so: close the game first, so no unsaved progress is lost. The list is ShadowMountPlus' titles,
-homebrew included, read every 5 minutes and after a copy, move or delete. Starting uses the system's
-`sceSystemServiceLaunchApp`, in the order websrv (ps5-payload-dev) uses it. Tested with Minecraft on a PS5 Pro
-(13.60); a homebrew title may not start.
-
-## Waking the console
-
-Not possible from Home Assistant on a jailbroken console. The payload sleeps in rest mode too, and Sony's network
-wake needs a Remote Play pairing, which needs the console online with a PSN account. Tested on 13.60: a wake message
-without a pairing did not wake the console, also with Remote Play switched on in the registry. Wake it with the
-controller, or with your TV over HDMI-CEC.
-
-## Installing
-
-1. In Home Assistant, install the **Mosquitto broker** add-on (Settings, Add-ons), and create a user for the console
-   (Settings, People, Users), for example `ps5`.
-2. Load `ps5-ha.elf` with your ELF loader or Payload Manager, or put it in your autoloader's list.
-3. Set the broker on the web page (`http://<console-ip>:9161`), or from a program on the console:
-
-   ```sh
-   curl -X PUT http://127.0.0.1:9160/config \
-     -d '{"host":"192.168.1.10","username":"ps5","password":"..."}'
-   ```
-
-The device appears in Home Assistant under Settings, Devices and services, MQTT, as "PS5".
-
-## Security
-
-- **No TLS.** MQTT to the broker is plain, as is usual inside a home network. Keep the broker off the internet.
-- **The password** is stored in `/data/ps5-ha/config.json`, readable by its owner only (0600). The API
-  never returns it.
-- **The local API** (`127.0.0.1:9160`) answers on the console only.
-- **Commands** come from anyone who may publish on the broker: give the console's user its own password. Messages
-  are checked (length, UTF-8), and notifications are limited to one every 2 seconds.
-- **Power actions** are off unless you switch them on, take only `PRESS`, and run at most once per 10 seconds.
-- **Live events** send the names of trophies and installed games to your broker. The notification database is only
-  read, from a copy; the payload never writes or locks it.
-
-## Topics
+<details>
+<summary><b>MQTT topics</b></summary>
 
 For a console with id `<id>` (its MAC address without colons):
 
 | Topic | |
-| --- | --- |
+|---|---|
 | `ps5/<id>/availability` | `online` / `offline`, retained; `offline` is also the last will |
-| `ps5/<id>/state` | one JSON object with every value: every 10 seconds in a game (5-300, `interval`), every 60 seconds without one (5-600, `interval_idle`); a game starting or stopping is sent within 5 seconds |
+| `ps5/<id>/state` | one JSON object with every value: every 10 s in a game (`interval`), every 60 s without one (`interval_idle`) |
+| `ps5/<id>/details` | the extended values, retained |
 | `ps5/<id>/command/notify` | `{"title": ..., "message": ...}` or plain text |
-| `ps5/<id>/command/rest`, `/power_off` | `PRESS`; only while power actions are on |
-| `ps5/<id>/event/trophy`, `/download`, `/game`, `/storage` | `{"event_type": ..., ...}`, not retained |
-| `ps5/<id>/details` | the extended values, `{"temp_soc0": ..., "cpu_core_0": ..., ...}`, retained; only with `"detail": "extended"` |
-| `ps5/<id>/trophy_games` | `{"games": [{"name", "title_id", "entity", "progress", "earned", "trophies", "platinum_earned", "last_earned", "last_trophy", "set"}, ...]}`: the chosen trophy games (changed in the last six months, or ticked on the web page), newest first; the sensor "Trophy games" |
-| `ps5/<id>/game/<key>`, `.../icon` | a game's details and its icon (JPEG), retained: `image.ps5_game_<key>`, the key being the title ID in lower case (`ppsa38500`), else the trophy set (`npwr22459_00`) for a game that is not installed. Every chosen trophy game and every played game ticked on the web page has one, named "Game <game>"; homebrew never. Attributes: `name`, `title_id`, play time (`played_hours`, `sessions`, `last_played`) and trophies (`progress`, `earned`, `trophies`, per grade, `last_trophy`, `last_earned`, `set`, `changed`) |
-| `ps5/<id>/trophy_history/<n>`, `.../icon` | the n-th newest earned trophy (1-10) of the chosen games and its icon, retained: `image.ps5_trophy_history_<n>` |
-| `ps5/<id>/game_trophies` | the running game's trophy progress, `{"progress": 12, "earned": ..., "trophies": ..., ...}`, retained; `{"progress": null}` without a game |
-| `ps5/<id>/last_trophy` | the newest trophy, `{"trophy": ..., "grade": ..., "description": ..., "game": ..., "progress": ..., "earned": ...}`, retained |
-| `ps5/<id>/trophy_icon` | its icon as a JPEG, retained |
-| `ps5/<id>/game_art` | the running game's art as a JPEG (at most 60 KB), retained, sent at every change; a dark placeholder while no game runs |
-| `ps5/<id>/payloads` | `{"payload_<name>": true/false/null, ...}`, retained, every reading |
-| `ps5/<id>/command/start/payload_<name>`, `/start_game` | `PRESS` |
+| `ps5/<id>/command/rest`, `/power_off`, `/start_game`, `/start/payload_<name>` | `PRESS` |
 | `ps5/<id>/command/game_select` | an option of the select, `Name (TITLEID)` |
-| `homeassistant/<component>/ps5_<id>/<object>/config` | discovery, retained; sent again when Home Assistant restarts |
+| `ps5/<id>/event/trophy`, `/download`, `/game`, `/storage`, `/psn` | `{"event_type": ..., ...}`, not retained |
+| `ps5/<id>/game/<key>`, `.../icon` | a game's details and its icon, retained |
+| `ps5/<id>/trophy_games`, `/trophy_history/<n>`, `/game_trophies`, `/last_trophy`, `/trophy_icon` | the trophy data, retained |
+| `ps5/<id>/game_art`, `/screenshot` | pictures as JPEG, retained |
+| `ps5/<id>/payloads` | `{"payload_<name>": true/false/null, ...}`, retained |
+| `homeassistant/<component>/ps5_<id>/<object>/config` | discovery, retained |
+</details>
 
-[docs/API.md](docs/API.md) describes the local API.
-
-## Tested
-
-On one console: PS5 Pro (CFI-7121), firmware 13.60, with Home Assistant's Mosquitto add-on. Other firmware: likely,
-not verified. Rest mode (with the device back online after waking) and power off were tested on that console.
-
-## Building
+[docs/API.md](docs/API.md) describes the local API. Building:
 
 ```sh
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
 make           # ps5-ha.elf
-make dev       # ps5-ha-dev.elf: the API also on the network, for testing from a PC; never release it
-make test      # host tests with AddressSanitizer and UBSan (gcc, no SDK)
+make test      # host tests with AddressSanitizer and UBSan (no SDK needed)
 ```
 
-## Thanks
+`node tools/readme-shots.mjs http://<console-ip>:9161 docs/screenshots page` takes the screenshots of this page in
+demo mode. `tools/psn-demo/` is a test page that puts the PlayStation Network's data next to the console's.
 
+## 🧪 Tested
+
+On a PS5 (CFI-1216A, firmware 12.20) and a PS5 Pro (CFI-7121, firmware 13.60), with Home Assistant's Mosquitto
+add-on and with the ha_ps5 integration. Other firmware: likely, not verified.
+
+## 🧩 The family
+
+| Project | What it is |
+|---|---|
+| **ps5-ha** (this one) | The payload on the console, with its web page |
+| [ha_ps5](https://github.com/corgan2222/ha_ps5) | The Home Assistant integration: no broker, media browser, media player, waking |
+| [ha_ps5_cards](https://github.com/corgan2222/ha_ps5_cards) | The dashboard cards for both ways |
+
+## 🙏 Thanks
+
+- ps5-ha grew out of [ps5-homeassistant](https://github.com/Marice/ps5-homeassistant) by Marice, and its measurements
+  are the collectors of [ps5-exporter](https://github.com/Marice/ps5-exporter) by the same author (both GPL-3.0).
 - The rich notification follows the payload SDK's `notify` sample by LightningMods, and
   [phantomptr/ps5upload](https://github.com/phantomptr/ps5upload) for showing it in use.
-- The values come from [ps5-exporter](https://github.com/Marice/ps5-exporter).
 - MQTT 3.1.1 is written from the OASIS specification.
 
-## Licence
+## 📄 Licence
 
-GPL-3.0-or-later. See `LICENSE`.
+GPL-3.0-or-later. See [LICENSE](LICENSE).

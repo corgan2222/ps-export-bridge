@@ -71,7 +71,47 @@ try {
       await shot(`now-playing-${file}`, `document.querySelector(".card.game")`);
     }
   }
-  for (const game of mode === "games" ? [] : ["gta6", "yotei"]) {
+  if (mode === "page") {
+    // The whole page top to bottom, and the boxes about Home Assistant: the choice of the way in both positions,
+    // what Home Assistant gets, and the trophy box. Demo mode, so no address of the real network shows.
+    await send("Page.navigate", { url: `${base}/?demo=gta6` });
+    await sleep(1500);
+    await evaluate(`localStorage.setItem("ps5ha.lang", "en"); Object.keys(localStorage).filter(k => k.startsWith("ps5ha.fold")).forEach(k => localStorage.removeItem(k)); location.reload(); true`);
+    await sleep(12000);
+    await evaluate(`document.querySelectorAll("img").forEach(i => i.loading = "eager"); document.querySelectorAll(".card.fold.closed").forEach(c => c.classList.remove("closed")); true`);
+    await sleep(60000); // the Live curves and the frame rate chart fill up
+    // The page's own refresh would put the saved way back and shows the console's real address: after a click the
+    // way is frozen, and the address is the demo's.
+    const way = async (name) => {
+      await evaluate(`(() => { const c = Object.assign({}, state.config, { link: "${name}" }); if (!window.realShowWay) window.realShowWay = showWay;
+        window.realShowWay(c); showWay = function () {}; document.getElementById("wayHost").textContent = "192.168.1.50"; return true; })()`);
+      await sleep(500);
+    };
+    await way("mqtt");
+    await shot("connect-mqtt", `document.getElementById("connectCard")`);
+    await way("integration");
+    await evaluate(`document.getElementById("pairOpen").click(); true`);
+    await sleep(400);
+    await shot("connect-ha_ps5", `document.getElementById("connectCard")`);
+    await shot("what-home-assistant-gets", `document.getElementById("sendCard")`);
+    await shot("trophies-psn", `document.getElementById("psnCard")`);
+    // Full page at scale 1: at scale 2 the picture would be some 3200 px wide and tens of megabytes.
+    await send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await sleep(1500);
+    const size = await evaluate(`(() => { scrollTo(0, 0); return { w: document.documentElement.clientWidth, h: document.documentElement.scrollHeight }; })()`);
+    await sleep(800);
+    const img = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width: size.w, height: size.h, scale: 1 } });
+    writeFileSync(join(outDir, "page-full.png"), Buffer.from(img.data, "base64"));
+    console.log("saved page-full", size.w, "x", size.h);
+    // The same without the two long lists at the end (processes, all values): down to the end of the trophies.
+    const end = await evaluate(`(() => { const r = document.getElementById("tgames").closest(".card").getBoundingClientRect(); return r.bottom + scrollY + 24; })()`);
+    const top = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width: size.w, height: end, scale: 1 } });
+    writeFileSync(join(outDir, "page-overview.png"), Buffer.from(top.data, "base64"));
+    console.log("saved page-overview", size.w, "x", Math.round(end));
+  }
+  for (const game of mode === "games" || mode === "page" ? [] : ["gta6", "yotei"]) {
     await send("Page.navigate", { url: `${base}/?demo=${game}` });
     await sleep(1500);
     await evaluate(`localStorage.setItem("ps5ha.lang", "en"); location.reload(); true`);
