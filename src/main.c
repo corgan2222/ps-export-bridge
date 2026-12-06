@@ -311,6 +311,7 @@ static void* count_playtime(void* unused)
 
 static bool game_trophies(const char* title_id, trophy_game* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b);
+static void append_ps5ha_metrics(Buf* out);
 
 static void web_state(char* out, size_t cap)
 {
@@ -487,10 +488,15 @@ static void handle_web(const char* method, const char* path, const char* head, c
 	if (strcmp(path, "/metrics") == 0 && strcmp(method, "GET") == 0) {
 		/* Prometheus text, as ps5-exporter serves it: the web page lists every value from here. */
 		out->type = "text/plain; version=0.0.4; charset=utf-8";
-		if (collect_snapshot(scratch, cap, 2000) < 0) {
+		long n = collect_snapshot(scratch, cap, 2000);
+		if (n < 0) {
 			out->code = 500;
 			snprintf(scratch, cap, "# the measurement did not work\n");
+			return;
 		}
+		/* ps5-ha's own: the trophies of every game and today's play time. */
+		Buf b = { scratch, cap, (size_t)n, false };
+		append_ps5ha_metrics(&b);
 		return;
 	}
 	if (strcmp(path, "/api/config") == 0 && strcmp(method, "PUT") == 0) {
@@ -1073,6 +1079,8 @@ static void trophy_game_names(trophy_game* g)
 	}
 }
 
+static void build_trophy_metrics(const trophy_game* games, int count);
+
 static void read_trophy_games(void)
 {
 	static trophy_game found[TROPHY_GAMES_MAX];
@@ -1120,6 +1128,7 @@ static void read_trophy_games(void)
 	memcpy(g_tgames, found, sizeof(found[0]) * (size_t)count);
 	g_tgames_count = count;
 	g_tgames_at = now_ms() / 1000;
+	build_trophy_metrics(found, count);
 	pthread_mutex_unlock(&g_tgames_lock);
 }
 
@@ -1142,6 +1151,117 @@ static void refresh_trophy_games(bool stale)
 	pthread_mutex_lock(&reading);
 	if (stale || !g_tgames_at || now_ms() / 1000 - g_tgames_at > TROPHY_GAMES_FRESH_S) read_trophy_games();
 	pthread_mutex_unlock(&reading);
+}
+
+/* ---- trophies and play time as Prometheus text, appended to /metrics ---- */
+
+static char g_trophy_metrics[160 * 1024]; /* built with each read of the trophy games, under g_tgames_lock */
+
+/* A label value: backslash, quote and newline escaped as the text format wants. */
+static void prom_label(Buf* b, const char* text)
+{
+	for (const char* p = text; *p; p++) {
+		if (*p == '\\' || *p == '"') buf_addf(b, "\\%c", *p);
+		else if (*p == '\n') buf_addf(b, "\\n");
+		else buf_addf(b, "%c", *p);
+	}
+}
+
+static void prom_game(Buf* b, const trophy_game* g)
+{
+	buf_addf(b, "set=\"");
+	prom_label(b, g->set);
+	buf_addf(b, "\",game=\"");
+	prom_label(b, g->name);
+	buf_addf(b, "\"");
+}
+
+/* Every game with trophy progress, and every trophy earned in it (the trophy history), for the user in front. */
+static void build_trophy_metrics(const trophy_game* games, int count)
+{
+	static const char* const GRADES[5] = { "", "platinum", "gold", "silver", "bronze" };
+	static char text[sizeof(g_trophy_metrics)];
+	Buf b;
+	buf_init(&b, text, sizeof(text));
+	buf_addf(&b, "# HELP ps5_trophy_progress_ratio Trophy progress of a game (by trophy points), from the console's own files.\n"
+	             "# TYPE ps5_trophy_progress_ratio gauge\n");
+	for (int i = 0; i < count; i++) {
+		buf_addf(&b, "ps5_trophy_progress_ratio{");
+		prom_game(&b, &games[i]);
+		buf_addf(&b, "} %.2f\n", games[i].s.progress / 100.0);
+	}
+	buf_addf(&b, "# HELP ps5_trophies Trophies a game has, by grade.\n# TYPE ps5_trophies gauge\n");
+	for (int i = 0; i < count; i++)
+		for (int g = 1; g <= 4; g++) {
+			buf_addf(&b, "ps5_trophies{");
+			prom_game(&b, &games[i]);
+			buf_addf(&b, ",grade=\"%s\"} %d\n", GRADES[g], games[i].s.grade[g]);
+		}
+	buf_addf(&b, "# HELP ps5_trophies_earned Trophies earned in a game, by grade.\n# TYPE ps5_trophies_earned gauge\n");
+	for (int i = 0; i < count; i++)
+		for (int g = 1; g <= 4; g++) {
+			buf_addf(&b, "ps5_trophies_earned{");
+			prom_game(&b, &games[i]);
+			buf_addf(&b, ",grade=\"%s\"} %d\n", GRADES[g], games[i].s.earned_grade[g]);
+		}
+	buf_addf(&b, "# HELP ps5_trophy_set_changed_timestamp_seconds When a game's trophy progress last changed (it was played).\n"
+	             "# TYPE ps5_trophy_set_changed_timestamp_seconds gauge\n");
+	for (int i = 0; i < count; i++) {
+		buf_addf(&b, "ps5_trophy_set_changed_timestamp_seconds{");
+		prom_game(&b, &games[i]);
+		buf_addf(&b, "} %lld\n", games[i].changed);
+	}
+	buf_addf(&b, "# HELP ps5_trophy_earned_timestamp_seconds When a trophy was earned: the trophy history of every game.\n"
+	             "# TYPE ps5_trophy_earned_timestamp_seconds gauge\n");
+	static unsigned char data[1 << 20];
+	static trophy_earned earned[256];
+	static const char* const LANGUAGES[] = { "tropmeta_de-DE.json", "tropmeta_en-US.json" };
+	for (int i = 0; i < count && !b.truncated; i++) {
+		FILE* f = fopen(games[i].file, "rb");
+		if (!f) continue;
+		size_t len = fread(data, 1, sizeof(data), f);
+		fclose(f);
+		int n = trophies_earned(data, len, earned, (int)(sizeof(earned) / sizeof(earned[0])));
+		if (n <= 0) continue;
+		size_t meta_len = 0;
+		char* meta = NULL;
+		for (size_t l = 0; l < sizeof(LANGUAGES) / sizeof(LANGUAGES[0]) && !meta; l++)
+			meta = (char*)ucp_read(games[i].set, LANGUAGES[l], &meta_len, NULL);
+		for (int k = 0; k < n; k++) {
+			char name[96] = "";
+			if (meta) trophies_meta_trophy(meta, meta_len, earned[k].id, name, sizeof(name), NULL, 0);
+			buf_addf(&b, "ps5_trophy_earned_timestamp_seconds{");
+			prom_game(&b, &games[i]);
+			buf_addf(&b, ",trophy_id=\"%d\",trophy=\"", earned[k].id);
+			prom_label(&b, name);
+			buf_addf(&b, "\",grade=\"%s\"} %lld\n", earned[k].grade >= 1 && earned[k].grade <= 4 ? GRADES[earned[k].grade] : "",
+			         earned[k].when);
+		}
+		free(meta);
+	}
+	/* Cut on a line: a series cut off in the middle would break the whole scrape. */
+	if (b.truncated) {
+		char* last = strrchr(text, '\n');
+		if (last) last[1] = 0;
+	}
+	snprintf(g_trophy_metrics, sizeof(g_trophy_metrics), "%s", text);
+}
+
+/* The trophy text (read again when it is old) and today's play time per title, appended to out. */
+static void append_ps5ha_metrics(Buf* out)
+{
+	refresh_trophy_games(false);
+	pthread_mutex_lock(&g_tgames_lock);
+	buf_addf(out, "%s", g_trophy_metrics);
+	pthread_mutex_unlock(&g_tgames_lock);
+	buf_addf(out, "# HELP ps5_play_today_seconds How long a title ran today (ps5-ha counts while it runs).\n"
+	              "# TYPE ps5_play_today_seconds gauge\n");
+	pthread_mutex_lock(&g_playtime_lock);
+	for (int i = 0; i < g_playtime.count; i++) buf_addf(out, "ps5_play_today_seconds{title_id=\"%s\"} %.0f\n", g_playtime.today[i].id, g_playtime.today[i].s);
+	buf_addf(out, "# HELP ps5_play_run_seconds How long the running title has run without a break; 0 when none runs.\n"
+	              "# TYPE ps5_play_run_seconds gauge\n");
+	buf_addf(out, "ps5_play_run_seconds{title_id=\"%s\"} %.0f\n", g_playtime.game_id, g_playtime.game_id[0] ? g_playtime.run_s : 0.0);
+	pthread_mutex_unlock(&g_playtime_lock);
 }
 
 /* The list as JSON: every game (full, for the web page, with "recent" and "chosen") or the games Home Assistant
