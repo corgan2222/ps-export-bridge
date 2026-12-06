@@ -124,7 +124,7 @@ static const char METRICS[] =
 	"ps5_info{model=\"CFI-7121\",firmware=\"13.60\",system_version=\"13.590.001\"} 1\n"
 	"ps5_exporter_build_info{version=\"0.3.0\"} 1\n"
 	"ps5_network_info{device=\"lo0\",address=\"127.0.0.1\",mac=\"\",mtu=\"16384\"} 1\n"
-	"ps5_network_info{device=\"eth0\",address=\"192.0.2.25\",mac=\"02:00:00:00:00:91\",mtu=\"1500\"} 1\n"
+	"ps5_network_info{device=\"eth0\",address=\"192.0.2.25\",mac=\"02:00:00:00:00:01\",mtu=\"1500\"} 1\n"
 	"ps5_shadowmount_game_info{title_id=\"PPSA00002\",name=\"Other\",platform=\"ps5\",source_type=\"image\"} 1\n"
 	"ps5_shadowmount_game_info{title_id=\"PPSA00001\",name=\"A \\\"quoted\\\" game\",platform=\"ps5\",source_type=\"folder\"} 1\n"
 	"ps5_cpu_frequency_hertz 3500000000\n"
