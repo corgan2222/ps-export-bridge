@@ -9,7 +9,7 @@
  * One file, no build step, no other card needed. Every card has a visual editor; `device` picks the console
  * (else `prefix`, default "ps5", the start of the entity IDs). A missing entity hides its part of the card.
  */
-const PS5_VERSION = "0.6.1";
+const PS5_VERSION = "0.7.0";
 const GRADE = { platinum: "#a5d8ff", gold: "#f5c542", silver: "#d6dbe6", bronze: "#d08b5b" };
 const GRADES = ["platinum", "gold", "silver", "bronze"];
 const TEXT = {
@@ -127,6 +127,8 @@ class Ps5Card extends HTMLElement {
     if (!this._config) return;
     this._prefix = devicePrefix(hass, this._config);
     setLocale(hass);
+    /* `off: hide` takes the card away while the console is off: ps5-ha's sensors are unavailable then. */
+    this.style.display = this._config.off === "hide" && !ok(hass.states["binary_sensor." + this._e("game_running")]) ? "none" : "";
     /* Draw again only when one of the card's entities changed, so animations and images stay calm. */
     const sig = this._ids().map((id) => { const s = hass.states[id]; return s ? s.last_updated : "-"; }).join("|") + lang(hass);
     if (sig === this._sig) return;
@@ -438,11 +440,14 @@ function thin(a) {
   return step > 1 ? a.filter((_, i) => i % step === 0 || i === a.length - 1) : a;
 }
 /* Numeric history of some entities over the last minutes, from the recorder. */
-async function history(hass, ids, minutes) {
+async function history(hass, ids, minutes, end) {
   const out = {};
   try {
-    const r = await hass.callWS({ type: "history/history_during_period", entity_ids: ids, minimal_response: true,
-      no_attributes: true, start_time: new Date(Date.now() - minutes * 60000).toISOString() });
+    /* end: the curves of the minutes before that moment, for a console that is off. */
+    const query = { type: "history/history_during_period", entity_ids: ids, minimal_response: true,
+      no_attributes: true, start_time: new Date((end || Date.now()) - minutes * 60000).toISOString() };
+    if (end) query.end_time = new Date(end).toISOString();
+    const r = await hass.callWS(query);
     ids.forEach((id) => { out[id] = thin((r[id] || []).map((p) => num(p.s)).filter((v) => v != null)); });
   } catch (e) { /* no recorder: the curves stay empty */ }
   return out;
@@ -468,32 +473,36 @@ function fmtDate(iso) {
 }
 
 Object.assign(TEXT.en, {
-  live: "Live", temps: "Temperatures", storage: "Storage", playtime: "Play time", games: "Games", platform: "Platform", fall: "All", fstate: { all: "All", done: "100%", open: "Started", none: "Not started", played: "Played" }, ofplayers: "of players", nolist: "The trophy list comes with \"Use the account\" on ps5-ha’s web page.", free: "free", absent: "not connected",
+  live: "Live", temps: "Temperatures", storage: "Storage", playtime: "Play time", games: "Games", offline: "PS5 is off", since: "since", valuesfrom: "values from", platform: "Platform", fall: "All", fstate: { all: "All", done: "100%", open: "Started", none: "Not started", played: "Played" }, ofplayers: "of players", nolist: "The trophy list comes with \"Use the account\" on ps5-ha’s web page.", free: "free", absent: "not connected",
   game: "Game", playedH: "Played", sessions: "Sessions", per: "Per session", lastp: "Last played", progress: "Progress",
   earned: "Earned", lasttr: "Last trophy", changed: "Changed", up: "up", firmware: "firmware", page: "Console page",
   level: "Level", total: "in total", ngames: "games", offline: "offline", last3h: "last 3 hours", rails: "Power rails", cores: "logical cores", of: "of",
   tile: { temperature: "Temperature", power: "Power", cpu_load: "CPU load", fan: "Fan", gpu_clock: "GPU clock", gpu_power: "GPU power" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC hottest", temp_soc_avg: "SoC average" },
   disk: { free_space: "Internal", free_ext: "Extended storage", free_usb: "USB" },
-  form: { device: "PS5 (ps5-ha)", columns: "Columns of the games table (none ticked: all)", account: "Account in the header from", psn_device: "Device of the PlayStation Network integration", sections: "Boxes (none ticked: all but the trophy history)", games: "Games (empty: all)", platforms: "Platforms (none ticked: all)",
+  col: { platform: "Platform", trophies: "Trophies", grades: "Trophies by grade", last: "Latest trophy", played: "Play time", sessions: "Sessions", lastp: "Last played" },
+  offopt: { keep: "Show the last values", hide: "Hide", shrink: "Shrink to one line" },
+  form: { device: "PS5 (ps5-ha)", off: "While the PS5 is off", columns: "Columns of the games table (none ticked: all)", account: "Account in the header from", psn_device: "Device of the PlayStation Network integration", sections: "Boxes (none ticked: all but the trophy history)", games: "Games (empty: all)", platforms: "Platforms (none ticked: all)",
     trophy_sort: "Sort trophies by", idle: "While no game runs", fps_minutes: "Frame rate curve", count: "Number", sort: "Sort by", title: "Title" },
   help: { account: "ps5-ha sends the account itself once \"Use the account\" is on at its web page.", psn_device: "Only for \"PlayStation Network integration\" above.", games: "The game entities, image.…_game_…" },
-  opt: { platform: "Platform", grades: "Trophies by grade", last: "Latest trophy", sessions: "Sessions", lastp: "Last played", games: "Games (play time and trophies)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation Network integration", none: "Do not show", now: "Now playing", live: "Live", temps: "Temperatures", cpu: "CPU and power rails (extended values)", storage: "Storage", playtime: "Play time", trophies: "Trophies",
+  opt: { games: "Games (play time and trophies)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation Network integration", none: "Do not show", now: "Now playing", live: "Live", temps: "Temperatures", cpu: "CPU and power rails (extended values)", storage: "Storage", playtime: "Play time", trophies: "Trophies",
     history: "Trophy history", progress: "Progress", recent: "Most recent", name: "Name", played: "Play time",
     last: "Show the last game", hide: "Hide the box", 10: "10 minutes", 30: "30 minutes", 60: "1 hour", 180: "3 hours" },
 });
 Object.assign(TEXT.de, {
-  live: "Live", temps: "Temperaturen", storage: "Speicher", playtime: "Spielzeit", games: "Spiele", platform: "Plattform", fall: "Alle", fstate: { all: "Alle", done: "100 %", open: "Angefangen", none: "Nicht begonnen", played: "Gespielt" }, ofplayers: "der Spieler", nolist: "Die Trophäen-Liste kommt mit \"Use the account\" auf der Webseite von ps5-ha.", free: "frei", absent: "nicht angesteckt",
+  live: "Live", temps: "Temperaturen", storage: "Speicher", playtime: "Spielzeit", games: "Spiele", offline: "PS5 ist aus", since: "seit", valuesfrom: "Werte von", platform: "Plattform", fall: "Alle", fstate: { all: "Alle", done: "100 %", open: "Angefangen", none: "Nicht begonnen", played: "Gespielt" }, ofplayers: "der Spieler", nolist: "Die Trophäen-Liste kommt mit \"Use the account\" auf der Webseite von ps5-ha.", free: "frei", absent: "nicht angesteckt",
   game: "Spiel", playedH: "Gespielt", sessions: "Sitzungen", per: "Je Sitzung", lastp: "Zuletzt gespielt", progress: "Fortschritt",
   earned: "Erhalten", lasttr: "Letzte Trophäe", changed: "Geändert", up: "läuft seit", firmware: "Firmware", page: "Seite der Konsole",
   level: "Level", total: "insgesamt", ngames: "Spiele", offline: "aus", last3h: "letzte 3 Stunden", rails: "Stromschienen", cores: "logische Kerne", of: "von",
   tile: { temperature: "Temperatur", power: "Leistung", cpu_load: "CPU-Last", fan: "Lüfter", gpu_clock: "GPU-Takt", gpu_power: "GPU-Leistung" },
   temp: { temp_cpu: "CPU", temp_soc_max: "SoC heißester", temp_soc_avg: "SoC Mittel" },
   disk: { free_space: "Intern", free_ext: "Erweiterter Speicher", free_usb: "USB" },
-  form: { device: "PS5 (ps5-ha)", columns: "Spalten der Spiele-Tabelle (keine angehakt: alle)", account: "Konto in der Kopfzeile aus", psn_device: "Gerät der PlayStation-Network-Integration", sections: "Kästen (keiner angehakt: alle außer Trophäen-Verlauf)", games: "Spiele (leer: alle)", platforms: "Plattformen (keine angehakt: alle)",
+  col: { platform: "Plattform", trophies: "Trophäen", grades: "Trophäen nach Stufe", last: "Neueste Trophäe", played: "Spielzeit", sessions: "Starts", lastp: "Zuletzt gespielt" },
+  offopt: { keep: "Letzte Werte zeigen", hide: "Ausblenden", shrink: "Auf eine Zeile verkleinern" },
+  form: { device: "PS5 (ps5-ha)", off: "Wenn die PS5 aus ist", columns: "Spalten der Spiele-Tabelle (keine angehakt: alle)", account: "Konto in der Kopfzeile aus", psn_device: "Gerät der PlayStation-Network-Integration", sections: "Kästen (keiner angehakt: alle außer Trophäen-Verlauf)", games: "Spiele (leer: alle)", platforms: "Plattformen (keine angehakt: alle)",
     trophy_sort: "Trophäen sortieren nach", idle: "Ohne laufendes Spiel", fps_minutes: "FPS-Kurve", count: "Anzahl", sort: "Sortieren nach", title: "Titel" },
   help: { account: "ps5-ha sendet das Konto selbst, sobald auf seiner Webseite \"Use the account\" an ist.", psn_device: "Nur für \"PlayStation-Network-Integration\" oben.", games: "Die Spiel-Entitäten, image.…_game_…" },
-  opt: { platform: "Plattform", grades: "Trophäen nach Stufe", last: "Neueste Trophäe", sessions: "Starts", lastp: "Zuletzt gespielt", games: "Spiele (Spielzeit und Trophäen)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation-Network-Integration", none: "Nicht anzeigen", now: "Läuft gerade", live: "Live", temps: "Temperaturen", cpu: "CPU und Stromschienen (erweiterte Werte)", storage: "Speicher", playtime: "Spielzeit", trophies: "Trophäen",
+  opt: { games: "Spiele (Spielzeit und Trophäen)", mqtt: "ps5-ha (MQTT)", integration: "PlayStation-Network-Integration", none: "Nicht anzeigen", now: "Läuft gerade", live: "Live", temps: "Temperaturen", cpu: "CPU und Stromschienen (erweiterte Werte)", storage: "Speicher", playtime: "Spielzeit", trophies: "Trophäen",
     history: "Trophäen-Verlauf", progress: "Fortschritt", recent: "Zuletzt", name: "Name", played: "Spielzeit",
     last: "Letztes Spiel zeigen", hide: "Kasten ausblenden", 10: "10 Minuten", 30: "30 Minuten", 60: "1 Stunde", 180: "3 Stunden" },
 });
@@ -502,15 +511,18 @@ Object.assign(TEXT.de, {
 const uiText = () => { const h = document.querySelector("home-assistant"); return TEXT[lang(h && h.hass)]; };
 const F_DEVICE = { name: "device", selector: { device: { filter: [{ integration: "mqtt", manufacturer: "Sony Interactive Entertainment" }] } } };
 const F_GAMES = { name: "games", selector: { entity: { multiple: true, filter: [{ domain: "image", integration: "mqtt" }] } } };
-const pick = (name, values, more) => ({ name, selector: { select: Object.assign({ mode: "dropdown",
-  options: values.map((v) => ({ value: String(v), label: uiText().opt[v] || String(v) })) }, more) } });
+/* labels: the name of another set of labels in TEXT than "opt", where a value means something else there. */
+const pick = (name, values, more, labels) => ({ name, selector: { select: Object.assign({ mode: "dropdown",
+  options: values.map((v) => ({ value: String(v), label: uiText()[labels || "opt"][v] || String(v) })) }, more) } });
 const form = (fields) => () => ({ schema: fields(), computeLabel: (s) => uiText().form[s.name] || s.name,
   computeHelper: (s) => uiText().help[s.name] });
 const F_IDLE = () => pick("idle", ["last", "hide"]);
 const F_FPS = () => pick("fps_minutes", [10, 30, 60, 180]);
 const F_PLATFORMS = () => pick("platforms", ["PS5", "PS4", "PS3"], { multiple: true, mode: "list" });
-const F_COLUMNS = () => pick("columns", GAME_COLUMNS, { multiple: true, mode: "list" });
-Ps5NowPlayingCard.getConfigForm = form(() => [F_DEVICE, F_IDLE(), F_FPS()]);
+const F_COLUMNS = () => pick("columns", GAME_COLUMNS, { multiple: true, mode: "list" }, "col");
+/* What a card does while the console is off; only the boxes of the whole page can shrink to a line. */
+const F_OFF = (shrink) => pick("off", shrink ? ["keep", "hide", "shrink"] : ["keep", "hide"], null, "offopt");
+Ps5NowPlayingCard.getConfigForm = form(() => [F_DEVICE, F_OFF(), F_IDLE(), F_FPS()]);
 Ps5TrophyHistoryCard.getConfigForm = form(() => [F_DEVICE, F_PLATFORMS(), { name: "count", selector: { number: { min: 1, max: 10, mode: "slider" } } },
   { name: "title", selector: { text: {} } }]);
 Ps5GamesCard.getConfigForm = form(() => [F_DEVICE, F_PLATFORMS(), pick("sort", ["recent", "progress", "played"]),
@@ -556,6 +568,13 @@ header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22p
 .pill .on{width:9px;height:9px;border-radius:50%;background:#5c6890}.pill .on.y{background:#34d399;box-shadow:0 0 8px #34d399}
 .g2{display:grid;gap:18px;grid-template-columns:1fr 1fr;margin-bottom:18px}
 .g2.solo{grid-template-columns:1fr}
+.wrap[data-off="hide"] .g2,.wrap[data-off="shrink"] .g2{grid-template-columns:1fr}
+.wrap[data-off="hide"] :is(#live,#temps,#cpu,#storage),.wrap[data-off="shrink"] :is(#live,#temps,#cpu,#storage){display:none}
+.wrap[data-off="hide"] .g2:not(:has(#now)),.wrap[data-off="shrink"] .g2:not(:has(#now)){display:none}
+#offbar{display:flex;align-items:center;gap:10px;padding:10px 16px;margin-bottom:18px;border-radius:14px;background:rgba(18,24,44,.78);border:1px solid rgba(148,163,255,.12);color:#8e9bc4;font-size:13px}
+#offbar:empty{display:none}#offbar b{color:#e7ecff}.bare #offbar{margin:0}
+.od{width:9px;height:9px;border-radius:50%;background:#5c6890}
+.chip.offc{color:#fbbf24;border-color:rgba(251,191,36,.3)}
 .g2>*{min-width:0}
 @container (max-width:1000px){.g2{grid-template-columns:1fr}}
 .card{background:rgba(18,24,44,.78);border:1px solid rgba(148,163,255,.12);border-radius:22px;padding:20px;margin-bottom:18px;box-shadow:0 20px 60px -30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.04)}
@@ -752,7 +771,7 @@ class Ps5DashboardCard extends Ps5Card {
     const cpu = this._ext ? box("cpu", "cpu_load", "CPU") : "", disks = box("storage", "storage", t.storage);
     const mid = [box("temps", "temperature", t.temps), cpu || disks].filter(Boolean);
     const row = (cells, id) => cells.length ? `<div class="g2${cells.length < 2 ? " solo" : ""}" id="${id}">${cells.join("")}</div>` : "";
-    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${DASH_CSS}</style><ha-card><div class="wrap${c.bare ? " bare" : ""}">${c.bare ? "" : "<header></header>"}` +
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${DASH_CSS}</style><ha-card><div class="wrap${c.bare ? " bare" : ""}">${c.bare ? "" : "<header></header>"}<div id="offbar"></div>` +
       row(hero, "hero") + row(mid, "mid") + (cpu && disks ? row([disks], "low") : "") + box("games", "playtime", t.games) +
       (this._has("history") ? `<div id="history"></div>` : "") + `</div></ha-card>`;
     this._kids = [];
@@ -767,6 +786,28 @@ class Ps5DashboardCard extends Ps5Card {
     this._html[sel] = html;
     const el = this.shadowRoot.querySelector(sel);
     if (el) el.innerHTML = html;
+  }
+  /* While the console is off and `off` is "keep" (the default), a sensor reads as it last did before. */
+  _st(id) {
+    const s = this._hass.states[id];
+    return this._keep && s && !ok(s) && this._kept && this._kept[id] ? this._kept[id] : s;
+  }
+  /* The last values before the console went off, from the recorder: the quarter of an hour before its sensors
+     turned unavailable. Without a recorder the tiles stay empty. */
+  async _lastValues(end) {
+    this._kept = {};
+    const mine = "sensor." + this._prefix + "_", ids = Object.keys(this._hass.states).filter((id) => id.startsWith(mine));
+    try {
+      const r = await this._hass.callWS({ type: "history/history_during_period", entity_ids: ids,
+        start_time: new Date(end - 15 * 60000).toISOString(), end_time: new Date(end).toISOString() });
+      ids.forEach((id) => {
+        const good = (r[id] || []).map((p) => ({ state: p.s != null ? p.s : p.state, attributes: p.a || p.attributes || {} }))
+          .filter((p) => p.state != null && p.state !== "unavailable" && p.state !== "unknown").pop();
+        if (good) this._kept[id] = Object.assign({ entity_id: id }, good);
+      });
+    } catch (e) { /* no recorder */ }
+    this._html = {};
+    this._curves();
   }
   _num(key) { return num((this._st("sensor." + this._e(key)) || {}).state); }
   /* The numbered sensors of a family, sensor.<prefix>_<base>0, 1, …, as far as they exist. */
@@ -791,15 +832,27 @@ class Ps5DashboardCard extends Ps5Card {
     this._hAt = Date.now();
     const id = (k) => "sensor." + this._e(k);
     const [a, b] = await Promise.all([
-      this._has("live") ? history(this._hass, TILES.map((x) => id(x[0])), 60) : {},
-      this._has("temps") ? history(this._hass, TEMPS.map((x) => id(x[0])), 180) : {}]);
+      this._has("live") ? history(this._hass, TILES.map((x) => id(x[0])), 60, this._keep && this._offAt) : {},
+      this._has("temps") ? history(this._hass, TEMPS.map((x) => id(x[0])), 180, this._keep && this._offAt) : {}]);
     this._h = Object.assign({}, a, b);
     this._fill();
   }
   _fill() {
     const hass = this._hass, c = this._config, L = this._L, t = TEXT[L], e = (k) => "sensor." + this._e(k);
     const date = fmtDate;
-    const running = (this._st("binary_sensor." + this._e("game_running")) || {}).state === "on";
+    const power = hass.states["binary_sensor." + this._e("game_running")], running = (power || {}).state === "on";
+    /* The console is off when ps5-ha's sensors are unavailable. `off` says what the boxes that need it do then:
+       keep their last values, go, or shrink to one line. Boxes that live on without it (games, history) stay. */
+    const off = !ok(power), offMode = off ? ({ hide: "hide", shrink: "shrink" }[c.off] || "keep") : "";
+    this._offAt = off && power && power.last_changed ? Date.parse(power.last_changed) : 0;
+    this._keep = offMode === "keep";
+    if (this._keep && !this._kept) this._lastValues(this._offAt || Date.now());
+    if (!off) this._kept = null;
+    const wrap = this.shadowRoot.querySelector(".wrap"), since = this._offAt ? fmtDate(new Date(this._offAt).toISOString()) + " " + new Date(this._offAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    if (wrap) wrap.dataset.off = offMode;
+    const needs = ["live", "temps", "cpu", "storage"].some((x) => this._has(x)), lives = ["now", "games", "history"].some((x) => this._has(x));
+    this.style.display = offMode === "hide" && needs && !lives ? "none" : "";
+    this._set("#offbar", offMode === "shrink" && needs ? `<span class="od"></span><b>${t.offline}</b>${since ? `<span>${t.since} ${esc(since)}</span>` : ""}` : "");
 
     /* header: the console, its page, the account */
     const dev = (hass.devices || {})[c.device] || {};
@@ -807,6 +860,7 @@ class Ps5DashboardCard extends Ps5Card {
     const sub = [dev.model, dev.sw_version && t.firmware + " " + dev.sw_version, up != null && t.up + " " + dur(up / 60)].filter(Boolean).join(" · ");
     let hd = `<div class="logo">${svg(I.ps5, 30)}</div><div class="brand"><b>${esc(dev.name_by_user || dev.name || "PS5")}</b><span>${esc(sub)}</span></div><span class="sp"></span>`;
     if (ok(ip)) hd += `<span class="chip">IP <b>${esc(ip.state)}</b></span>`;
+    if (off) hd += `<span class="chip offc">${t.offline}${offMode === "keep" && since ? " · " + t.valuesfrom + " " + esc(since) : ""}</span>`;
     if (dev.configuration_url) hd += `<a class="chip" href="${esc(dev.configuration_url)}" target="_blank" rel="noopener">${t.page} ↗</a>`;
     const p = this._psnIds(), ps = (k) => this._st(p[k]) || { state: "", attributes: {} };
     const mode = c.account || (c.psn_device ? "integration" : "mqtt"), own = this._st("sensor." + this._e("psn_account"));
@@ -906,7 +960,7 @@ class Ps5DashboardCard extends Ps5Card {
 }
 /* The account in the header comes from ps5-ha itself (sensor.<prefix>_psn_account, with "Use the account" on its
    web page) or from Home Assistant's PlayStation Network integration; psn_device only counts for the latter. */
-Ps5DashboardCard.getConfigForm = form(() => [F_DEVICE, pick("account", ["mqtt", "integration", "none"]),
+Ps5DashboardCard.getConfigForm = form(() => [F_DEVICE, F_OFF(true), pick("account", ["mqtt", "integration", "none"]),
   { name: "psn_device", selector: { device: { filter: [{ integration: "playstation_network" }] } } },
   pick("sections", SECTIONS, { multiple: true, mode: "list" }), F_COLUMNS(), F_GAMES, F_PLATFORMS(),
   pick("trophy_sort", ["progress", "recent", "name"]), F_IDLE(), F_FPS()]);
@@ -919,7 +973,7 @@ const part = (section, size) => class extends Ps5DashboardCard {
 };
 const Ps5LiveCard = part("live", 5), Ps5TemperaturesCard = part("temps", 5), Ps5CpuCard = part("cpu", 5),
   Ps5StorageCard = part("storage", 4), Ps5PlayTimeCard = part("playtime", 6), Ps5TrophiesCard = part("trophies", 8);
-[Ps5LiveCard, Ps5TemperaturesCard, Ps5CpuCard, Ps5StorageCard].forEach((c) => { c.getConfigForm = form(() => [F_DEVICE]); });
+[Ps5LiveCard, Ps5TemperaturesCard, Ps5CpuCard, Ps5StorageCard].forEach((c) => { c.getConfigForm = form(() => [F_DEVICE, F_OFF(true)]); });
 Ps5PlayTimeCard.getConfigForm = form(() => [F_DEVICE, F_COLUMNS(), F_GAMES, F_PLATFORMS()]);
 Ps5TrophiesCard.getConfigForm = form(() => [F_DEVICE, F_COLUMNS(), F_GAMES, F_PLATFORMS(), pick("trophy_sort", ["progress", "recent", "name"])]);
 
@@ -970,7 +1024,7 @@ class Ps5CompactCard extends Ps5Card {
     this.shadowRoot.querySelectorAll("[data-e]").forEach((el) => el.addEventListener("click", () => el.dataset.e && this._moreInfo(el.dataset.e)));
   }
 }
-Ps5CompactCard.getConfigForm = form(() => [F_DEVICE]);
+Ps5CompactCard.getConfigForm = form(() => [F_DEVICE, F_OFF()]);
 
 const CARDS = [
   ["ps5-compact-card", Ps5CompactCard, "PS5 compact", "The running game in one row with gauges for frame rate, GPU, CPU and power."],
