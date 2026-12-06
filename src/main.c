@@ -340,6 +340,7 @@ static bool game_trophies(const char* title_id, trophy_game* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
+static void trophy_set_of_title(const char* title_id, char* set, size_t cap);
 
 static void web_state(char* out, size_t cap)
 {
@@ -625,6 +626,35 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			out->type = "image/jpeg";
 			out->data = (const char*)jpeg;
 			out->length = size;
+		} else {
+			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
+		}
+		return;
+	}
+	if (strncmp(path, "/api/game-icon/", 15) == 0 && strcmp(method, "GET") == 0) {
+		/* A game's icon for the web page's lists: /api/game-icon/<title ID or trophy set>, a small JPEG from the
+		   installed app, else from the trophy set (also found by the title ID). */
+		static unsigned char jpeg[24 * 1024];
+		const char* key = path + 15;
+		bool valid = key[0] && strlen(key) < 16;
+		for (const char* c = key; valid && *c; c++) valid = (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_';
+		size_t len = 0, size = 0;
+		unsigned char* png = NULL;
+		if (valid && strncmp(key, "NPWR", 4) != 0) png = read_app_icon(key, &len);
+		char set[16] = "";
+		if (valid && !png) {
+			if (strncmp(key, "NPWR", 4) == 0) snprintf(set, sizeof(set), "%s", key);
+			else trophy_set_of_title(key, set, sizeof(set));
+			if (set[0]) png = ucp_read(set, "icon0*", &len, NULL);
+		}
+		if (png) size = art_jpeg_width(png, len, 96, jpeg, sizeof(jpeg));
+		free(png);
+		out->code = size ? 200 : 404;
+		if (size) {
+			out->type = "image/jpeg";
+			out->data = (const char*)jpeg;
+			out->length = size;
+			out->header = "Cache-Control: max-age=86400\r\n";
 		} else {
 			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
 		}
@@ -1114,6 +1144,16 @@ static int g_tgames_count;
 static long long g_tgames_at; /* monotonic seconds of the last read, 0 for never */
 static pthread_mutex_t g_tgames_lock = PTHREAD_MUTEX_INITIALIZER;
 
+/* The trophy set of an installed title, from the last read of the trophy games; "" when unknown. */
+static void trophy_set_of_title(const char* title_id, char* set, size_t cap)
+{
+	set[0] = 0;
+	pthread_mutex_lock(&g_tgames_lock);
+	for (int i = 0; i < g_tgames_count && !set[0]; i++)
+		if (strcmp(g_tgames[i].title_id, title_id) == 0) snprintf(set, cap, "%s", g_tgames[i].set);
+	pthread_mutex_unlock(&g_tgames_lock);
+}
+
 static int newest_first(const void* a, const void* b)
 {
 	const trophy_game *x = a, *y = b;
@@ -1126,16 +1166,20 @@ static void trophy_game_names(trophy_game* g)
 {
 	static const char* const LANGUAGES[] = { "tropmeta_de-DE.json", "tropmeta_en-US.json" };
 	snprintf(g->name, sizeof(g->name), "%s", g->set);
+	bool named = false;
 	for (size_t i = 0; i < sizeof(LANGUAGES) / sizeof(LANGUAGES[0]); i++) {
 		size_t len = 0;
 		char* json = (char*)ucp_read(g->set, LANGUAGES[i], &len, NULL);
 		if (!json) continue;
-		bool named = trophies_meta_title(json, len, g->name, sizeof(g->name));
+		if (!named) named = trophies_meta_title(json, len, g->name, sizeof(g->name));
 		if (g->s.last_id >= 0 && !g->last_trophy[0])
 			trophies_meta_trophy(json, len, g->s.last_id, g->last_trophy, sizeof(g->last_trophy), g->last_detail,
 			                     sizeof(g->last_detail));
+		/* The web page shows the English name when it runs in another language than German. */
+		if (i == 1 && g->s.last_id >= 0)
+			trophies_meta_trophy(json, len, g->s.last_id, g->last_trophy_en, sizeof(g->last_trophy_en), g->last_detail_en,
+			                     sizeof(g->last_detail_en));
 		free(json);
-		if (named) return;
 	}
 }
 

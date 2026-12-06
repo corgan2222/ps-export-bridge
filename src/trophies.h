@@ -42,6 +42,8 @@ typedef struct {
 	long long last_played; /* unix seconds, 0 when unknown */
 	char name[96];         /* the game's name from the set's metadata, else the set */
 	char last_trophy[96];  /* the newest earned trophy's name, "" when none */
+	char last_trophy_en[96];   /* the same in English, "" when the set has no English metadata */
+	char last_detail_en[192];
 	char last_detail[192]; /* its description, "" when none */
 	long long changed;     /* when the progress file last changed, seconds since the epoch */
 	char file[192];        /* its TRPTITLE.DAT */
