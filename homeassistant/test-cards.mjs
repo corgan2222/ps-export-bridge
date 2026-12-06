@@ -35,4 +35,27 @@ assert.equal(ctx.fmtDate(day), "2026/12/7");
 ctx.setLocale(hass("language", "server"));
 assert.equal(ctx.fmtDate(day), "12/7/2026");
 assert.equal(ctx.fmtDate(""), "");
+// A game only the account has: grades and the latest trophy come from its list of trophies.
+const gameRow = ctx.gameRow;
+const fromAccount = gameRow({ name: "Old Road", platform: "PS4", trophies: 3, earned: 2, account_played_hours: 8.5, account_sessions: 4,
+  trophy_list: { icon_base: "https://example.invalid/set/", trophies: [
+    { id: 0, grade: "platinum", earned: false, name: "All" },
+    { id: 1, grade: "bronze", earned: true, earned_at: "2018-08-27T17:48:54Z", name: "First", icon: "1.png" },
+    { id: 2, grade: "bronze", earned: true, earned_at: "2019-01-02T10:00:00Z", name: "Second", icon: "2.png", rate: 12.5 }] } });
+assert.deepEqual(JSON.parse(JSON.stringify(fromAccount.grades)), { platinum: [0, 1], gold: [0, 0], silver: [0, 0], bronze: [2, 2] });
+assert.equal(fromAccount.lastTrophy.name, "Second");
+assert.equal(fromAccount.lastTrophy.icon, "https://example.invalid/set/2.png");
+assert.equal(fromAccount.played, 8.5);
+assert.equal(fromAccount.sessions, 4);
+assert.equal(fromAccount.platform, "PS4");
+// A game of the console keeps its own numbers and latest trophy; the list adds that trophy's icon.
+const fromConsole = gameRow({ title_id: "PPSA01111", platinum: 1, earned_platinum: 0, gold: 2, earned_gold: 1, silver: 0, bronze: 5, earned_bronze: 3,
+  last_trophy: "Mine", last_id: 2, last_earned: "2026-12-04T10:00:00+00:00", last_grade: "gold", played_hours: 14, account_played_hours: 2,
+  trophy_list: { icon_base: "b/", trophies: [{ id: 2, grade: "gold", earned: true, icon: "x.png" }] } });
+assert.deepEqual(JSON.parse(JSON.stringify(fromConsole.grades.gold)), [1, 2]);
+assert.equal(fromConsole.lastTrophy.name, "Mine");
+assert.equal(fromConsole.lastTrophy.icon, "b/x.png");
+assert.equal(fromConsole.played, 14);
+assert.equal(fromConsole.platform, "PS5");
+assert.equal(gameRow({ name: "No cups" }).lastTrophy, null);
 console.log("ps5-cards: all checks passed");

@@ -7,7 +7,7 @@ PS5_HOST ?= 192.0.2.25
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-ha
-VERSION := 0.41.1
+VERSION := 0.41.2
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
