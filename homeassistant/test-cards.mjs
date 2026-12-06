@@ -37,7 +37,7 @@ assert.equal(ctx.fmtDate(day), "12/7/2026");
 assert.equal(ctx.fmtDate(""), "");
 // A game only the account has: grades and the latest trophy come from its list of trophies.
 const gameRow = ctx.gameRow;
-const fromAccount = gameRow({ name: "Old Road", platform: "PS4", trophies: 3, earned: 2, account_played_hours: 8.5, account_sessions: 4,
+const fromAccount = gameRow({ name: "Old Road", platform: "PS4", trophies: 3, earned: 2, platinum: 0, gold: 0, silver: 0, bronze: 0, account_played_hours: 8.5, account_sessions: 4,
   trophy_list: { icon_base: "https://example.invalid/set/", trophies: [
     { id: 0, grade: "platinum", earned: false, name: "All" },
     { id: 1, grade: "bronze", earned: true, earned_at: "2018-08-27T17:48:54Z", name: "First", icon: "1.png" },

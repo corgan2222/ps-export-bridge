@@ -86,8 +86,10 @@ const CAL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
    ps5-ha 0.40), and both come out of that list. Play time is the longer of the console's and the account's. */
 function gameRow(a) {
   const tl = a.trophy_list || {}, list = tl.trophies || [], base = tl.icon_base || "", grades = {};
+  /* A game from the account alone carries zeros for its grades: then the list counts. */
+  const own = GRADES.some((g) => a[g] > 0);
   GRADES.forEach((g) => {
-    grades[g] = a[g] != null ? [a["earned_" + g] || 0, a[g] || 0] : [list.filter((x) => x.grade === g && x.earned).length, list.filter((x) => x.grade === g).length];
+    grades[g] = own ? [a["earned_" + g] || 0, a[g] || 0] : [list.filter((x) => x.grade === g && x.earned).length, list.filter((x) => x.grade === g).length];
   });
   const icon = (x) => (x && x.icon ? base + x.icon : "");
   let lastTrophy = null;
