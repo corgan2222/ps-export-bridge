@@ -1191,12 +1191,13 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	buf_init(&b, storage, sizeof(storage));
 	trophy_games_json(false, g_tgames_stale_due, c->trophy_games, &b);
 	g_tgames_stale_due = false;
+	if (!c->trophies) snprintf(storage, sizeof(storage), "%s", ""); /* the retained list goes too */
 	if (!b.truncated && strcmp(storage, last) != 0) {
 		snprintf(last, sizeof(last), "%s", storage);
 		if (publish_text(m, topic("trophy_games"), storage, 1) != 0) return -1;
 	}
 	static trophy_game games[TROPHY_GAMES_MAX];
-	int n = selected_trophy_games(c->trophy_games, games, TROPHY_GAMES_MAX);
+	int n = c->trophies ? selected_trophy_games(c->trophy_games, games, TROPHY_GAMES_MAX) : 0;
 	char config_topic[192], base[96], t[128];
 	/* Removed: sets in the file of the last time that are not chosen now. */
 	FILE* f = fopen(PUBLISHED_TROPHY_GAMES, "r");
@@ -1310,9 +1311,23 @@ static int publish_trophy_history(mqtt* m, const readings* r, const config* c, b
 	if (!force && seen_at == g_tgames_at && seen_choice == text_hash(c->trophy_games)) return 0;
 	seen_at = g_tgames_at;
 	seen_choice = text_hash(c->trophy_games);
+	char t[192];
+	if (!c->trophies) {
+		/* Off: the slots and their retained messages go, once a session. */
+		if (!force) return 0;
+		for (int slot = 1; slot <= TROPHY_HISTORY_SLOTS; slot++) {
+			snprintf(t, sizeof(t), DISCOVERY_PREFIX "/image/ps5_%s/trophy_history_%d/config", g_id, slot);
+			if (publish_text(m, t, "", 1) != 0) return -1;
+			snprintf(t, sizeof(t), "ps5/%s/trophy_history/%d", g_id, slot);
+			if (publish_text(m, t, "", 1) != 0) return -1;
+			snprintf(t, sizeof(t), "ps5/%s/trophy_history/%d/icon", g_id, slot);
+			if (publish_text(m, t, "", 1) != 0) return -1;
+			shown[slot] = 0;
+		}
+		return 0;
+	}
 	static trophy_history_item items[TROPHY_HISTORY_SLOTS];
 	int n = trophy_history(c, items, TROPHY_HISTORY_SLOTS);
-	char t[192];
 	for (int slot = 1; slot <= TROPHY_HISTORY_SLOTS; slot++) {
 		if (force) {
 			static char entity[2048];
@@ -1350,8 +1365,23 @@ static int publish_trophy_history(mqtt* m, const readings* r, const config* c, b
 }
 
 /* ps5/<id>/game_trophies for the running game, when it changed. */
+static bool g_send_trophies = true; /* config "trophies", for this session */
+static bool g_trophies_cleared = true;
+
+/* With "trophies" off: the retained trophy messages go, so Home Assistant keeps nothing of them. */
+static int clear_trophy_topics(mqtt* m)
+{
+	if (g_trophies_cleared) return 0;
+	static const char* const TOPICS[] = { "trophy_games", "last_trophy", "trophy_icon", "game_trophies" };
+	for (size_t i = 0; i < sizeof(TOPICS) / sizeof(TOPICS[0]); i++)
+		if (publish_text(m, topic(TOPICS[i]), "", 1) != 0) return -1;
+	g_trophies_cleared = true;
+	return 0;
+}
+
 static int publish_game_trophies(mqtt* m, const readings* r, bool force)
 {
+	if (!g_send_trophies) return 0;
 	static char last[1536];
 	static trophy_game tg, previous;
 	static bool had;
@@ -1370,6 +1400,7 @@ static int publish_game_trophies(mqtt* m, const readings* r, bool force)
 
 static int publish_last_trophy(mqtt* m)
 {
+	if (!g_send_trophies) return 0;
 	if (!g_trophy_due) return 0;
 	g_trophy_due = false;
 	static notification_row t;
@@ -1606,6 +1637,9 @@ static int session(const config* c)
 	snprintf(will, sizeof(will), "ps5/%s/availability", g_id);
 	mqtt_options o = { client, c->username, c->password, will, "offline", 30 };
 	discovery_set_device_name(c->device_name);
+	discovery_set_trophies(c->trophies);
+	g_send_trophies = c->trophies;
+	g_trophies_cleared = c->trophies; /* off: the retained trophy topics are emptied once, below */
 	set_status("connecting", "");
 	int rc = mqtt_connect(&m, c->host, c->port, &o, 5000);
 	if (rc != 0) {
@@ -1629,7 +1663,7 @@ static int session(const config* c)
 	g_trophy_sent = 0;
 	if (publish_all_discovery(&m, &r, c) != 0 || publish_text(&m, will, "online", 1) != 0 ||
 	    mqtt_subscribe(&m, topic("command/#")) != 0 || mqtt_subscribe(&m, DISCOVERY_PREFIX "/status") != 0 ||
-	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 || publish_last_trophy(&m) != 0 || publish_game_trophies(&m, &r, true) != 0 ||
+	    publish_state(&m, &r) != 0 || publish_chain_state(&m) != 0 || publish_art(&m, &r) != 0 || publish_last_trophy(&m) != 0 || publish_game_trophies(&m, &r, true) != 0 || clear_trophy_topics(&m) != 0 ||
 	    publish_trophy_games(&m, &r, c, true) != 0 || publish_trophy_history(&m, &r, c, true) != 0 ||
 	    (c->extended && publish_details(&m, &r) != 0)) {
 		mqtt_close(&m);

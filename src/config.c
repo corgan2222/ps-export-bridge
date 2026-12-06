@@ -16,6 +16,7 @@ void config_defaults(config* out)
 	out->port = 1883;
 	out->interval = 10;
 	out->interval_idle = 60;
+	out->trophies = true;
 	snprintf(out->device_name, sizeof(out->device_name), "PS5");
 	out->measure = MEASURE_SAFE;
 }
@@ -130,6 +131,10 @@ bool config_parse(const char* text, size_t length, config* out, char* error, siz
 			return fail(error, error_size, "interval_idle: 5-600 seconds");
 		c.interval_idle = (int)n->number;
 	}
+	if ((n = json_member(&doc, root, "trophies")) != NULL) {
+		if (n->type != JSON_BOOL) return fail(error, error_size, "trophies: true or false");
+		c.trophies = n->number != 0;
+	}
 	if ((n = json_member(&doc, root, "power_actions")) != NULL) {
 		if (n->type != JSON_BOOL) return fail(error, error_size, "power_actions: true or false");
 		c.power_actions = n->number != 0;
@@ -203,8 +208,9 @@ bool config_save(const config* c, char* error, size_t error_size)
 	if (c->host[0]) snprintf(host_line, sizeof(host_line), "\n  \"host\": %s,", host);
 	int written = fprintf(f,
 	                      "{%s\n  \"device_name\": %s,\n  \"port\": %d,\n  \"username\": %s,\n  \"password\": %s,\n  \"interval\": %d,\n  \"interval_idle\": %d,\n"
-	                      "  \"power_actions\": %s,\n  \"detail\": \"%s\",\n  \"trophy_games\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
+	                      "  \"power_actions\": %s,\n  \"trophies\": %s,\n  \"detail\": \"%s\",\n  \"trophy_games\": \"%s\",\n  \"measure\": \"%s\"\n}\n",
 	                      host_line, name, c->port, user, pass, c->interval, c->interval_idle, c->power_actions ? "true" : "false",
+	                      c->trophies ? "true" : "false",
 	                      c->extended ? "extended" : "basic", c->trophy_games, measure);
 	int closed = fclose(f);
 	if (written < 0 || closed != 0 || rename(temporary, CONFIG_PATH) != 0) {
@@ -222,8 +228,8 @@ void config_public_json(const config* c, char* out, size_t cap)
 	json_string(name, sizeof(name), c->device_name);
 	json_string(user, sizeof(user), c->username);
 	measure_csv(c->measure, measure, sizeof(measure));
-	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,"
+	snprintf(out, cap, "{\"host\":%s,\"device_name\":%s,\"port\":%d,\"username\":%s,\"password_set\":%s,\"interval\":%d,\"interval_idle\":%d,\"power_actions\":%s,\"trophies\":%s,"
 	                   "\"detail\":\"%s\",\"trophy_games\":\"%s\",\"measure\":\"%s\"}",
 	         host, name, c->port, user, c->password[0] ? "true" : "false", c->interval, c->interval_idle, c->power_actions ? "true" : "false",
-	         c->extended ? "extended" : "basic", c->trophy_games, measure);
+	         c->trophies ? "true" : "false", c->extended ? "extended" : "basic", c->trophy_games, measure);
 }

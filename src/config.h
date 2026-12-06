@@ -31,6 +31,7 @@ typedef struct {
 	int interval;      /* seconds between state messages while a game runs */
 	int interval_idle; /* the same while none runs */
 	bool power_actions;
+	bool trophies;     /* "trophies" (default true): trophy data goes to Home Assistant */
 	bool extended;    /* "detail": "extended" */
 	char trophy_games[1024]; /* trophy sets sent besides those of the last six months, "NPWR..,NPWR.." */
 	unsigned measure; /* which measurements run (measure.h), default MEASURE_SAFE; "measure": "info,fan,..." */

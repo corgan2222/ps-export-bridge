@@ -28,6 +28,9 @@
 
 /* The device's name in Home Assistant (config device_name); "PS5" until set, and for an empty name. */
 void discovery_set_device_name(const char* name);
+/* Whether the trophy entities are sent (config "trophies"); while off their configs are empty, which removes them.
+   On until set. */
+void discovery_set_trophies(bool on);
 /* How many discovery messages there are. */
 int discovery_count(void);
 /* Discovery message index: its topic and its JSON config. False past the last one. The rest mode and power off

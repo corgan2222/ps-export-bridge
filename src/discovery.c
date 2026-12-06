@@ -118,6 +118,22 @@ static void add_text(Buf* b, const char* text, bool escaped)
 
 static char g_device_name[65] = "PS5";
 
+static bool g_trophies = true;
+
+void discovery_set_trophies(bool on)
+{
+	g_trophies = on;
+}
+
+/* The entities of the trophy data: removed (an empty retained config) while "trophies" is off. */
+static bool trophy_entity(const char* object)
+{
+	static const char* const OBJECTS[] = { "trophy_progress", "trophy_games", "last_trophy", "trophy_icon" };
+	for (size_t i = 0; i < sizeof(OBJECTS) / sizeof(OBJECTS[0]); i++)
+		if (strcmp(object, OBJECTS[i]) == 0) return true;
+	return false;
+}
+
 void discovery_set_device_name(const char* name)
 {
 	snprintf(g_device_name, sizeof(g_device_name), "%s", name && name[0] ? name : "PS5");
@@ -144,6 +160,7 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	const entity* e = &ENTITIES[index];
 	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/%s/ps5_%s/%s/config", e->component, id, e->object);
 	if (e->power && !power_actions) return true; /* an empty retained config removes the entity */
+	if (!g_trophies && trophy_entity(e->object)) return true;
 	/* default_entity_id: object_id is ignored since Home Assistant 2026.4. */
 	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"%s.ps5_%s\",", e->name, id, e->object,
 	         e->component, e->object);

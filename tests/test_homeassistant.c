@@ -295,6 +295,21 @@ static void test_discovery(void)
 		events_found += strncmp(topic, "homeassistant/event/", 20) == 0;
 	}
 	ok("discovery: four event entities", events_found == 4);
+	{
+		/* Trophies off: their entities get empty configs (removed), the trophy event stays. */
+		int emptied = 0, kept_event = 0;
+		discovery_set_trophies(false);
+		for (int i = 0; i < discovery_count(); i++) {
+			buf_init(&b, storage, sizeof(storage));
+			discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+			if (strstr(topic, "/trophy_progress/") || strstr(topic, "/trophy_games/") || strstr(topic, "/last_trophy/") ||
+			    strstr(topic, "/trophy_icon/"))
+				emptied += storage[0] == 0;
+			if (strstr(topic, "/event/") && strstr(topic, "/trophy/")) kept_event += storage[0] != 0;
+		}
+		discovery_set_trophies(true);
+		ok("discovery: trophies off removes their four entities, not the event", emptied == 4 && kept_event == 1);
+	}
 	for (int i = 0; i < discovery_count(); i++) {
 		buf_init(&b, storage, sizeof(storage));
 		discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
@@ -392,6 +407,7 @@ static void test_config(void)
 	ok("config: defaults are not ready", !config_ready(&c) && c.port == 1883 && c.interval == 10 && !c.power_actions);
 	ok("config: 60 s between messages without a game", c.interval_idle == 60);
 	ok("config: the device is called PS5", strcmp(c.device_name, "PS5") == 0);
+	ok("config: trophies are sent by default", c.trophies);
 	const char* good = "{\"host\":\"192.168.1.10\",\"username\":\"ps5\",\"password\":\"s3cret!\",\"interval\":15}";
 	ok("config: a valid config", config_parse(good, strlen(good), &c, error, sizeof(error)) && config_ready(&c) &&
 	                                 c.interval == 15 && strcmp(c.password, "s3cret!") == 0);
@@ -424,6 +440,8 @@ static void test_config(void)
 	const char* idle = "{\"interval_idle\":120}";
 	ok("config: the rate without a game", config_parse(idle, strlen(idle), &c, error, sizeof(error)) &&
 	                                          c.interval_idle == 120 && c.interval == 15);
+	const char* no_trophies = "{\"trophies\":false}";
+	ok("config: trophies switched off", config_parse(no_trophies, strlen(no_trophies), &c, error, sizeof(error)) && !c.trophies);
 	const char* extended = "{\"detail\":\"extended\"}";
 	ok("config: extended values switched on", config_parse(extended, strlen(extended), &c, error, sizeof(error)) && c.extended);
 	{
