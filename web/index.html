@@ -1151,8 +1151,15 @@ if (!DEMO) getJSON("api/psn/status").then(function (r) {
   psnState.status = r; psnRender(); psnMode();
   if (r.signed_in) $("psnMsg").textContent = "renews by itself for " + r.refresh_days + " more days";
 }).catch(function () {});
+/* The folding boxes keep their state in this browser: open or closed as left on the last visit. */
 ["psnCard", "connectCard", "sendCard"].forEach(function (id) {
-  $(id).querySelector("h2").addEventListener("click", function () { $(id).classList.toggle("closed"); });
+  var key = "ps5ha.fold." + id, kept = null;
+  try { kept = localStorage.getItem(key); } catch (e) {}
+  if (kept === "closed" || kept === "open") $(id).classList.toggle("closed", kept === "closed");
+  $(id).querySelector("h2").addEventListener("click", function () {
+    var closed = $(id).classList.toggle("closed");
+    try { localStorage.setItem(key, closed ? "closed" : "open"); } catch (e) {}
+  });
 });
 $("psnConnect").addEventListener("click", psnConnect);
 $("psnForget").addEventListener("click", function () {
