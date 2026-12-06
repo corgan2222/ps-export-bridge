@@ -493,9 +493,9 @@ function renderTrophyGames(list) {
   $("tgames").innerHTML = games.map(function (g) {
     var when = g.last_earned ? new Date(g.last_earned).toLocaleDateString() : "";
     return "<tr><td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.set) + "</div></td>" +
-      '<td style="min-width:140px"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + g.progress + '%"></div></div><span class="v num">' + g.progress + " %</span></div></td>" +
-      '<td class="r num">' + g.earned + " / " + g.trophies + "</td>" +
-      '<td class="r num">' + [g.earned_platinum + "/" + g.platinum, g.earned_gold + "/" + g.gold, g.earned_silver + "/" + g.silver, g.earned_bronze + "/" + g.bronze].join(" · ") + "</td>" +
+      '<td style="min-width:150px;white-space:nowrap"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + g.progress + '%"></div></div><span class="v num">' + g.progress + " %</span></div></td>" +
+      '<td class="r num" style="white-space:nowrap">' + g.earned + " / " + g.trophies + "</td>" +
+      '<td class="r num" style="white-space:nowrap">' + [g.earned_platinum + "/" + g.platinum, g.earned_gold + "/" + g.gold, g.earned_silver + "/" + g.silver, g.earned_bronze + "/" + g.bronze].join(" · ") + "</td>" +
       "<td>" + esc(g.last_trophy || "") + (when ? '<div style="color:var(--faint);font-size:12px">' + esc(when) + "</div>" : "") + "</td>" +
       '<td class="r">' + (g.recent ? "✓" : "") + "</td></tr>";
   }).join("") || '<tr><td colspan="6" class="empty">No trophy progress on this console</td></tr>';

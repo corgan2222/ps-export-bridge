@@ -1,3 +1,7 @@
+## ps5-ha 0.15.3
+
+- Trophies box: progress and counts do not wrap in a narrow window.
+
 ## ps5-ha 0.15.2
 
 - Trophies come from the user in front of the console, not from whichever user changed a set last.
