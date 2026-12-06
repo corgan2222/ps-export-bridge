@@ -1,3 +1,9 @@
+## ps5-ha 0.19.0
+
+- A switch "Trophies" (`"trophies"`, on by default): off, ps5-ha sends no trophy data and removes the trophy
+  entities from Home Assistant (progress, last trophy and its icon, trophy games, history); the trophy event stays.
+- Demo mode (`?demo=gta6`) shows made-up console, network and broker details, for screenshots, and saves nothing.
+
 ## ps5-ha 0.18.0
 
 - Now playing on the web page: play time (this run, today), trophy progress with a ring and the count per grade,

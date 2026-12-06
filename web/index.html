@@ -242,6 +242,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <label class="f">Publish every, in a game <b id="intVal" style="color:var(--text)">10 s</b><input type="range" id="interval" min="5" max="300" step="5" value="10"></label>
         <label class="f">Publish every, without a game <b id="idleVal" style="color:var(--text)">60 s</b><input type="range" id="intervalIdle" min="5" max="600" step="5" value="60"></label>
         <div class="switch"><div><b>Extended values</b><small>Off: Live, Now playing, the three temperatures, the CPU as a whole and storage. On: also every SoC sensor, CPU core, power rail and memory pool</small></div><input type="checkbox" id="extended"></div>
+        <div class="switch"><div><b>Trophies</b><small>Trophy progress, the latest trophy, the trophy games and their history in Home Assistant</small></div><input type="checkbox" id="trophies"></div>
         <div class="switch"><div><b>Power actions</b><small>Rest mode and power off buttons in Home Assistant</small></div><input type="checkbox" id="power"></div>
         <div class="actions"><button class="primary" id="save" type="submit">Save &amp; connect</button><span class="msg" id="saveMsg"></span></div>
         <div class="status-box" id="statusBox"></div>
@@ -309,6 +310,9 @@ function parseMetrics(text) {
     if (!m) return;
     var labels = {}, s = m[3] || "", re = /([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"/g, x;
     while ((x = re.exec(s))) labels[x[1]] = x[2].replace(/\\n/g, "\n").replace(/\\(.)/g, "$1");
+    /* Demo: no real address or MAC on a screenshot. */
+    if (DEMO && labels.address) labels.address = labels.address.indexOf("127.") === 0 ? labels.address : "192.168.1.50";
+    if (DEMO && labels.mac) labels.mac = "00:11:22:33:44:55";
     (out[m[1]] = out[m[1]] || []).push({ labels: labels, value: parseFloat(m[4]) });
   });
   metrics = out; help = h;
@@ -515,6 +519,7 @@ function fillForm(force) {
   $("interval").value = c.interval || 10; $("intVal").textContent = (c.interval || 10) + " s";
   $("intervalIdle").value = c.interval_idle || 60; $("idleVal").textContent = (c.interval_idle || 60) + " s";
   $("power").checked = !!c.power_actions;
+  $("trophies").checked = c.trophies !== false;
   $("extended").checked = c.detail === "extended";
 }
 
@@ -591,6 +596,9 @@ function applyDemo(s) {
   var r = s.readings = s.readings || {};
   var minutes = (Date.now() - demoStart) / 60000;
   r.game_running = true; r.game = "Grand Theft Auto VI"; r.game_id = "PPSA38500";
+  s.console = { model: "CFI-1000A", firmware: "10.00", id: "0a1b2c3d4e5f" };
+  r.ip_address = "192.168.1.50"; r.uptime = 2 * 3600 + 17 * 60;
+  if (s.config) { s.config.host = "192.168.1.10"; s.config.username = "ps5"; s.config.device_name = "PS5"; }
   r.fps = 57 + Math.random() * 3; r.play_run = 72.4 + minutes; r.play_today = 186.2 + minutes;
   if (demoTrophies) s.trophies = demoTrophies;
   return s;
@@ -610,7 +618,7 @@ function tick() {
   if (trophyTick++ % 20 === 0) getJSON("api/trophy-games").then(renderTrophyGames).catch(function () {});
 }
 
-["host", "devname", "port", "user", "pass", "interval", "intervalIdle", "power", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
+["host", "devname", "port", "user", "pass", "interval", "intervalIdle", "power", "trophies", "extended"].forEach(function (id) { $(id).addEventListener("input", function () { editing = true; }); });
 $("interval").addEventListener("input", function () { $("intVal").textContent = this.value + " s"; });
 $("intervalIdle").addEventListener("input", function () { $("idleVal").textContent = this.value + " s"; });
 $("peek").addEventListener("click", function () { var p = $("pass"); p.type = p.type === "password" ? "text" : "password"; this.textContent = p.type === "password" ? "SHOW" : "HIDE"; });
@@ -618,7 +626,8 @@ $("filter").addEventListener("input", renderFamilies);
 $("procFilter").addEventListener("input", renderDetails);
 $("cfg").addEventListener("submit", function (e) {
   e.preventDefault();
-  var body = { host: $("host").value.trim(), device_name: $("devname").value.trim() || "PS5", port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), interval_idle: Number($("intervalIdle").value), power_actions: $("power").checked, detail: $("extended").checked ? "extended" : "basic" };
+  if (DEMO) { $("saveMsg").className = "msg"; $("saveMsg").textContent = "Demo: nothing is saved"; return; }
+  var body = { host: $("host").value.trim(), device_name: $("devname").value.trim() || "PS5", port: Number($("port").value), username: $("user").value, interval: Number($("interval").value), interval_idle: Number($("intervalIdle").value), power_actions: $("power").checked, trophies: $("trophies").checked, detail: $("extended").checked ? "extended" : "basic" };
   if ($("pass").value) body.password = $("pass").value;
   var msg = $("saveMsg"), btn = $("save"); btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
   fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify(body) })
@@ -632,6 +641,7 @@ $("cfg").addEventListener("submit", function (e) {
     .then(function () { btn.disabled = false; });
 });
 $("saveMeasure").addEventListener("click", function () {
+  if (DEMO) { $("measureMsg").className = "msg"; $("measureMsg").textContent = "Demo: nothing is saved"; return; }
   var list = Array.prototype.filter.call(document.querySelectorAll("#measure input"), function (i) { return i.checked; }).map(function (i) { return i.getAttribute("data-m"); });
   var risky = list.filter(function (n) { return ["cpu_load", "fps", "device_power", "lifetime"].indexOf(n) >= 0; });
   if (risky.length && !confirm("Switch on " + risky.join(", ") + "?\n\nThis may turn the console off. Do not do this while a game runs with unsaved progress.")) return;
@@ -706,6 +716,7 @@ markSort("tgames"); markSort("procs");
 /* The trophy games Home Assistant gets: those of the last six months always, others ticked here. */
 var lastTrophyList = { games: [] };
 function saveChosen() {
+  if (DEMO) { $("tgSub").textContent = "Demo: nothing is saved"; renderTrophyGames(lastTrophyList); return; }
   var sets = Array.prototype.filter.call(document.querySelectorAll("#tgames input[data-set]"), function (i) { return i.checked && !i.disabled; })
     .map(function (i) { return i.getAttribute("data-set"); });
   $("tgSub").textContent = "Saving…";
