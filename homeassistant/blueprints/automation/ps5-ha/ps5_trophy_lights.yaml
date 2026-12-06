@@ -1,8 +1,8 @@
 blueprint:
-  name: PS5 - flash lights on a new trophy
+  name: PS5 - light up in the trophy's colour
   description: >-
-    When the PS5 earns a trophy, the chosen lights flash in the trophy's colour (platinum blue, gold,
-    silver, bronze) and then go back to how they were, including lights that were off.
+    When the PS5 earns a trophy, the chosen lights turn the trophy's colour (platinum blue, gold,
+    silver, bronze) for a few seconds and then go back to how they were, including lights that were off.
   domain: automation
   author: ps5-ha
   homeassistant:
@@ -72,7 +72,7 @@ actions:
     data:
       rgb_color: "{{ colours.get(state_attr(trophy_event, 'event_type'), colours.gold) }}"
       brightness_pct: 100
-      flash: short
+      # No "flash": Philips Hue then only runs its identify blink and drops the colour.
   - delay:
       seconds: !input duration
   - action: scene.turn_on
