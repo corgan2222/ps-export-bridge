@@ -32,6 +32,7 @@
 
 #include <unistd.h>
 #include <utime.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 
 static int g_failures;
@@ -97,6 +98,26 @@ static void test_mqtt(void)
 	ok("parse: a packet above the buffer refused", mqtt_parse_packet(huge, 5, &type, &offset, &body) == -1);
 	n = mqtt_build_publish(out, sizeof(out), "ps5/x/command/beep", "PRESS", 5, 0);
 	ok("parse: our own publish", mqtt_parse_packet(out, n, &type, &offset, &body) == (long)n && type == 3);
+
+	/* Keepalive over a socket pair: the far end plays the broker. Times of 0 to 2 ms lie far in the past of the
+	   monotonic clock. */
+	int pair[2];
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0) {
+		static mqtt m;
+		memset(&m, 0, sizeof(m));
+		m.fd = pair[0];
+		m.keepalive_s = 1;
+		unsigned char got[4] = { 0 };
+		ok("keepalive: a PINGREQ after a quiet half interval", mqtt_poll(&m, 0, NULL, NULL) == 0 && read(pair[1], got, sizeof(got)) == 2 &&
+		                                                          got[0] == 0xc0 && got[1] == 0 && m.last_ping_ms > 0);
+		const unsigned char pingresp[2] = { 0xd0, 0 };
+		ok("keepalive: the PINGRESP counts as heard", write(pair[1], pingresp, 2) == 2 && mqtt_poll(&m, 200, NULL, NULL) == 0 &&
+		                                                  m.last_received_ms >= m.last_ping_ms);
+		m.last_received_ms = 1, m.last_ping_ms = 2, m.last_sent_ms = 2;
+		ok("keepalive: a PINGREQ unanswered for a keepalive drops the connection", mqtt_poll(&m, 0, NULL, NULL) == -1);
+		close(pair[0]);
+		close(pair[1]);
+	}
 }
 
 /* --------------------------------------------------------------- sources */
