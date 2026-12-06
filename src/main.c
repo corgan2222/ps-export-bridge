@@ -412,7 +412,8 @@ static void web_state(char* out, size_t cap)
 	readings r;
 	sources_read(&r);
 	fill_playtime(&r);
-	char conf[2048];
+	/* The public config with both game lists full (1023 bytes each) takes about 3.4 KB. */
+	char conf[4096];
 	Buf b;
 	buf_init(&b, out, cap);
 	pthread_mutex_lock(&g_lock);
