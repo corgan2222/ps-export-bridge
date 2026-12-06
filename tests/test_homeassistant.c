@@ -1005,6 +1005,32 @@ static void test_trophies(void)
 	trophy_earned earned[4];
 	ok("trophies: earned ones, newest first", trophies_earned(file, sizeof(file), earned, 4) == 2 && earned[0].id == 1 &&
 	                                              earned[0].when == 1800000060LL && earned[1].id == 2 && earned[1].grade == 4);
+	{
+		/* Every trophy of the set, by id, with the two earned ones marked; then as the local API writes it. */
+		trophy_entry all[8];
+		const int n = trophies_all(file, sizeof(file), all, 8);
+		int got = 0;
+		for (int i = 0; i < n; i++) got += all[i].earned;
+		ok("trophies: the whole set by id", n == 4 && got == 2 && all[0].id < all[1].id && all[1].id == 1 && all[1].earned &&
+		                                        all[1].when == 1800000060LL && !all[0].earned && all[0].when == 0);
+		ok("trophies: not a T2PD file lists nothing", trophies_all(file, 100, all, 8) == 0);
+		trophy_game listed;
+		memset(&listed, 0, sizeof(listed));
+		snprintf(listed.set, sizeof(listed.set), "NPWR00001_00");
+		snprintf(listed.title_id, sizeof(listed.title_id), "CUSA00001");
+		const char meta[] = "{\"metadata\":{\"trophyMetadata\":[{\"id\":\"0001\",\"name\":\"First \\\"one\\\"\",\"detail\":\"Do it\"}]}}";
+		static char json[2048];
+		Buf lb;
+		buf_init(&lb, json, sizeof(json));
+		discovery_trophy_list(&listed, all, n, meta, strlen(meta), NULL, 0, &lb);
+		ok("trophy list: set, platform from the title ID, state and names",
+		   strstr(json, "{\"set\":\"NPWR00001_00\",\"title_id\":\"CUSA00001\",\"platform\":\"PS4\",\"trophies\":[") &&
+		       strstr(json, "\"id\":1,") && strstr(json, "\"earned\":true,\"earned_at\":\"2027-01-15T08:01:00Z\"") &&
+		       strstr(json, "\"name\":\"First \\\"one\\\"\",\"description\":\"Do it\"") && !strstr(json, "name_en") &&
+		       json[strlen(json) - 2] == ']');
+		ok("platform: by the title ID's prefix", strcmp(discovery_platform("PPSA38500"), "PS5") == 0 &&
+		                                             strcmp(discovery_platform("CUSA00001"), "PS4") == 0 && discovery_platform("")[0] == 0);
+	}
 	readings none;
 	memset(&none, 0, sizeof(none));
 	char topic[192];
@@ -1023,7 +1049,7 @@ static void test_trophies(void)
 	played.played_s = 8309, played.sessions = 15, played.last_played = 1800000000LL;
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&played, false, &b);
-	ok("games: title ID and play time", strstr(text, "\"title_id\":\"PPSA38500\",\"entity\":\"image.ps5_game_ppsa38500\"") &&
+	ok("games: title ID and play time", strstr(text, "\"title_id\":\"PPSA38500\",\"platform\":\"PS5\",\"entity\":\"image.ps5_game_ppsa38500\"") &&
 	                                        strstr(text, "\"played_hours\":2.3,\"sessions\":15,\"last_played\":\"2027-01-15T08:00:00Z\"") &&
 	                                        strstr(text, "\"progress\":35"));
 	trophy_game no_trophies;
