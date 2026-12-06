@@ -377,8 +377,9 @@ void discovery_clean_title(const char* in, char* out, size_t cap)
 		const size_t n = strlen(SUFFIXES[s]);
 		if (j > n && strcmp(out + j - n, SUFFIXES[s]) == 0) out[j -= n] = 0;
 	}
-	/* Word by word: a word in capitals gets one capital (DAYS -> Days); a word written in mixed or small letters
-	   (of, Ragnarök) and one of roman numerals (VI) stay as they are. */
+	/* Word by word: a word of more than three letters in capitals gets one capital (DAYS -> Days); shorter ones
+	   are mostly abbreviations (EA, UFC) and stay, as do words in mixed or small letters (of, Ragnarök) and roman
+	   numerals (VI, VIII). */
 	for (char* w = out; *w;) {
 		char* end = w;
 		while (*end && *end != ' ') end++;
@@ -388,7 +389,7 @@ void discovery_clean_title(const char* in, char* out, size_t cap)
 			if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z')) letters++, roman &= strchr("IVX", *c) != NULL;
 			if ((*c >= 'a' && *c <= 'z') || (unsigned char)*c >= 0x80) capitals = false;
 		}
-		if (capitals && letters >= 2 && !(roman && letters <= 4)) {
+		if (capitals && letters > 3 && !(roman && letters <= 4)) {
 			bool first = true;
 			for (char* c = w; c < end; c++) {
 				if (*c >= 'A' && *c <= 'Z' && !first) *c = (char)(*c + 32);
