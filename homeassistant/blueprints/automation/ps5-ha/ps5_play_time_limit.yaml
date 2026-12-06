@@ -1,0 +1,102 @@
+blueprint:
+  name: PS5 - daily play time limit
+  description: >-
+    Once the running game has been played longer than the limit today, a notification on the TV says
+    so. If you want, the console goes into rest mode after a grace period. Play time today counts per
+    game, as ps5-ha reports it in sensor.ps5_play_today.
+  domain: automation
+  author: ps5-ha
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    play_today:
+      name: Played today
+      description: The ps5-ha sensor with the minutes of the running game today, usually sensor.ps5_play_today.
+      selector:
+        entity:
+          domain: sensor
+          integration: mqtt
+    limit:
+      name: Limit
+      default: 120
+      selector:
+        number:
+          min: 10
+          max: 600
+          step: 5
+          unit_of_measurement: min
+    notify_entity:
+      name: Notification on the TV
+      description: The notify entity of ps5-ha, usually notify.ps5_notify.
+      selector:
+        entity:
+          domain: notify
+          integration: mqtt
+    message:
+      name: Message
+      default: Play time for today is up.
+      selector:
+        text:
+    rest:
+      name: Put the console in rest mode
+      description: Needs power actions switched on in ps5-ha, which makes the button entity.
+      default: false
+      selector:
+        boolean:
+    rest_button:
+      name: Rest mode button
+      description: Usually button.ps5_rest.
+      default: ""
+      selector:
+        entity:
+          domain: button
+          integration: mqtt
+    grace:
+      name: Grace period before rest mode
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+
+mode: single
+max_exceeded: silent
+
+variables:
+  rest: !input rest
+  rest_button: !input rest_button
+  grace: !input grace
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input play_today
+    above: !input limit
+
+conditions:
+  # A restart or a sleeping console makes the sensor unavailable; coming back from that is no crossing.
+  - condition: template
+    value_template: "{{ trigger.from_state is not none and trigger.from_state.state not in ['unavailable', 'unknown'] }}"
+
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: !input notify_entity
+    data:
+      message: !input message
+  - if:
+      - condition: template
+        value_template: "{{ rest and rest_button | length > 0 }}"
+    then:
+      - delay:
+          minutes: "{{ grace }}"
+      - action: notify.send_message
+        target:
+          entity_id: !input notify_entity
+        data:
+          message: Rest mode in one minute.
+      - delay:
+          minutes: 1
+      - action: button.press
+        target:
+          entity_id: "{{ rest_button }}"

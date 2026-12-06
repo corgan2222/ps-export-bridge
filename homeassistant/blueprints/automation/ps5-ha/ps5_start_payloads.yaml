@@ -1,0 +1,68 @@
+blueprint:
+  name: PS5 - start payloads when ps5-ha comes up
+  description: >-
+    Presses the chosen "Start <payload>" buttons of ps5-ha once ps5-ha reports in after the console
+    started or woke up. A button only sends its payload when that payload does not run yet, so pressing
+    it again does no harm.
+  domain: automation
+  author: ps5-ha
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    online:
+      name: ps5-ha online
+      description: The binary sensor that is on while ps5-ha runs, usually binary_sensor.ps5_exporter.
+      selector:
+        entity:
+          domain: binary_sensor
+          integration: mqtt
+    buttons:
+      name: Payloads to start
+      description: The "Start <payload>" buttons of ps5-ha.
+      selector:
+        entity:
+          domain: button
+          integration: mqtt
+          multiple: true
+    wait:
+      name: Wait first
+      description: Time for the console to settle after it reported in.
+      default: 20
+      selector:
+        number:
+          min: 0
+          max: 300
+          unit_of_measurement: seconds
+    gap:
+      name: Gap between two payloads
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: seconds
+
+mode: single
+max_exceeded: silent
+
+variables:
+  buttons: !input buttons
+  gap: !input gap
+
+triggers:
+  - trigger: state
+    entity_id: !input online
+    to: "on"
+
+actions:
+  - delay:
+      seconds: !input wait
+  # One after the other: the ELF loader takes one payload at a time.
+  - repeat:
+      for_each: "{{ buttons }}"
+      sequence:
+        - action: button.press
+          target:
+            entity_id: "{{ repeat.item }}"
+        - delay:
+            seconds: "{{ gap }}"

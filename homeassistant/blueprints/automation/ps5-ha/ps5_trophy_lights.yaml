@@ -1,0 +1,80 @@
+blueprint:
+  name: PS5 - flash lights on a new trophy
+  description: >-
+    When the PS5 earns a trophy, the chosen lights flash in the trophy's colour (platinum blue, gold,
+    silver, bronze) and then go back to how they were, including lights that were off.
+  domain: automation
+  author: ps5-ha
+  homeassistant:
+    min_version: "2026.7.0"
+  input:
+    trophy_event:
+      name: Trophy event
+      description: The event entity of ps5-ha, usually event.ps5_trophy.
+      selector:
+        entity:
+          domain: event
+          integration: mqtt
+    grades:
+      name: Trophies
+      default: [bronze, silver, gold, platinum]
+      selector:
+        select:
+          multiple: true
+          options:
+            - platinum
+            - gold
+            - silver
+            - bronze
+    lights:
+      name: Lights
+      description: Lights that can show a colour.
+      selector:
+        entity:
+          domain: light
+          multiple: true
+    duration:
+      name: Duration
+      default: 4
+      selector:
+        number:
+          min: 1
+          max: 30
+          unit_of_measurement: seconds
+
+mode: single
+max_exceeded: silent
+
+variables:
+  lights: !input lights
+  trophy_event: !input trophy_event
+  colours:
+    platinum: [165, 216, 255]
+    gold: [245, 197, 66]
+    silver: [214, 219, 230]
+    bronze: [208, 139, 91]
+
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: !input trophy_event
+    options:
+      event_type: !input grades
+
+actions:
+  - action: scene.create
+    data:
+      scene_id: ps5_trophy_lights_before
+      snapshot_entities: "{{ lights }}"
+  - action: light.turn_on
+    target:
+      entity_id: "{{ lights }}"
+    data:
+      rgb_color: "{{ colours.get(state_attr(trophy_event, 'event_type'), colours.gold) }}"
+      brightness_pct: 100
+      flash: short
+  - delay:
+      seconds: !input duration
+  - action: scene.turn_on
+    target:
+      entity_id: scene.ps5_trophy_lights_before

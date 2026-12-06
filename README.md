@@ -51,6 +51,8 @@ it can show a notification on the screen.
 | Trophy progress of the running game, in percent (attributes: earned and total per grade, trophy set, last earned) | sensor | the console's `TRPTITLE.DAT`, read only |
 | Last trophy (attributes: grade, description, game, progress, trophy set, earned, earned per grade, trophies in the set), Last trophy icon; both keep their value while the console sleeps | sensor, image | the notification database, the trophy set's `TROPHY.UCP` |
 | Game art: the running game's background picture, 480 pixels wide; a dark placeholder while no game runs | image | the console |
+| One per chosen game, `image.ps5_game_<title id>` (the trophy set for a game no longer installed): its icon, with play time and trophy progress as attributes; Trophy games (the list of them) | image, sensor | the console's trophy and play time data |
+| Trophy history 1 to 10: the newest trophies of the chosen games with their icons; they keep their value while the console sleeps | image | the trophy sets' `TROPHY.UCP` |
 | Free space (extended storage, `/mnt/ext1`), Free space (USB, `/mnt/usb0`); Unknown when the drive is not there | sensor | ps5-exporter |
 | One per payload in the boot chain: whether it runs (diagnostic) | binary_sensor | the console's process table |
 | Start <payload> (not for etaHEN, kstuff or ps5-ha itself) | button | the boot chain, the ELF loader |
@@ -100,6 +102,41 @@ border. Messages are limited to 256 bytes, and to one every
 
 The icon is fetched once from your own Home Assistant (`http://<broker host>:8123/static/icons/favicon-192x192.png`),
 so it is not shipped with the payload. When that fails, the notification shows without it.
+
+## Dashboard cards and blueprints
+
+The folder `homeassistant/` holds what you need in Home Assistant itself. Nothing there runs on the console.
+
+**Cards.** `ps5-cards.js` is one file with three cards and needs no other card:
+
+| Card | Shows |
+| --- | --- |
+| `custom:ps5-now-playing-card` | The running game with its art, play time, trophy progress, its latest trophy and the frame rate of the last 30 minutes. While no game runs or the console sleeps: the game played last. |
+| `custom:ps5-trophy-history-card` | The latest trophies with their icons and games, also while the console sleeps. `count`: 1 to 10. |
+| `custom:ps5-games-card` | Every game entity with icon, trophy progress and play time. `sort`: `recent`, `progress` or `played`; `count`: how many. |
+
+Each card takes `prefix` (default `ps5`), the start of the entity IDs, and `title` where it has a heading. The cards
+show English or German, as Home Assistant's language is set.
+
+To install, copy `ps5-cards.js` to `/config/www/`, then add it under Settings, Dashboards, Resources as
+`/local/ps5-cards.js?v=0.1.0`, type JavaScript module. Raise the `v` after you copy a newer file, or the browser
+keeps the old one.
+
+**Dashboard.** `dashboard.json` is a dashboard with two views: the three cards plus the console's values, and the
+same data with built-in cards only (picture, tile and markdown cards), for those who want no extra file. Create a
+dashboard, open its raw configuration editor and paste the file. The editor reads JSON as YAML.
+
+**Blueprints.** Copy `blueprints/automation/ps5-ha/` to `/config/blueprints/automation/ps5-ha/` and reload
+automations; they appear under Settings, Automations, Blueprints.
+
+| Blueprint | Does |
+| --- | --- |
+| PS5 - notification on the TV | Shows a notification on the TV, with a camera picture if you like, when an entity changes to a state: a doorbell, a person sensor, the washing machine. |
+| PS5 - flash lights on a new trophy | Flashes lights in the trophy's colour and puts them back as they were. |
+| PS5 - daily play time limit | Says on the TV when a game was played longer than the limit today; optionally rest mode after a grace period. |
+| PS5 - start payloads when ps5-ha comes up | Presses the chosen "Start <payload>" buttons once the console reports in. |
+
+`node homeassistant/test-cards.mjs` checks the cards' time formatting without a browser.
 
 ## Rest mode and power off
 

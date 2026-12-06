@@ -1,3 +1,14 @@
+## homeassistant/ 0.1.0
+
+The payload is unchanged; these files are for Home Assistant.
+
+- `ps5-cards.js`: three dashboard cards without other dependencies. Now playing (art, play time, trophy progress, latest
+  trophy, frame rate curve; the last game while none runs), trophy history and games.
+- `dashboard.json`: a dashboard with these cards and a second view with built-in cards only.
+- Four automation blueprints: notification on the TV with a camera picture, lights flashing in the trophy's colour, a
+  daily play time limit, starting payloads when ps5-ha comes up.
+- The README lists the game and trophy history entities in the entity table.
+
 ## ps5-ha 0.28.0
 
 - Demo mode for any game: `?demo=<title ID or trophy set>` (`gta6` and `yotei` stay as short names); in demo mode a
