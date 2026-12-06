@@ -1,3 +1,9 @@
+## cards 0.9.1 · integration ha_ps5 0.6.1
+
+- ha_ps5: the running game's art, the trophy pictures and the game icons change when their address does; before,
+  Home Assistant kept showing the first picture it had fetched.
+- Compact cards: the game's name stays on one line; compact plus says "Extended" for the extended storage.
+
 ## cards 0.9.0
 
 - Games table: a designed layout for narrow cards (one tile per game: icon and platform, trophy bar, grades next to
