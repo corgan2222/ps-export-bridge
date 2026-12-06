@@ -563,6 +563,85 @@ bool discovery_game_entity(const trophy_game* g, const char* id, const readings*
 	return !b->truncated;
 }
 
+void discovery_trophy_sensor_topics(const char* key, const char* id, char* config_topic, size_t config_cap, char* state,
+                                    size_t state_cap)
+{
+	snprintf(config_topic, config_cap, DISCOVERY_PREFIX "/sensor/ps5_%s/game_%s_trophies/config", id, key);
+	snprintf(state, state_cap, "ps5/%s/game/%s/trophies", id, key);
+}
+
+bool discovery_trophy_sensor(const trophy_game* g, const char* id, const readings* r, const char* version, char* topic,
+                             size_t topic_cap, Buf* b)
+{
+	char state[96], key[16], title[sizeof(g->name)];
+	discovery_game_key(g->title_id, g->set, key, sizeof(key));
+	discovery_trophy_sensor_topics(key, id, topic, topic_cap, state, sizeof(state));
+	discovery_clean_title(g->name, title, sizeof(title));
+	buf_addf(b, "{\"name\":\"Game ");
+	add_text(b, title, false);
+	buf_addf(b, " trophies\",\"unique_id\":\"ps5_%s_game_%s_trophies\",\"default_entity_id\":\"sensor.ps5_game_%s_trophies\","
+	            "\"state_topic\":\"%s\",\"value_template\":\"{{ value_json.earned }}\",\"json_attributes_topic\":\"%s\","
+	            "\"icon\":\"mdi:trophy\",",
+	         id, key, key, state, state);
+	add_device(b, id, r, version);
+	return !b->truncated;
+}
+
+void discovery_trophy_sensor_state(const trophy_game* g, const trophy_entry* list, int count, const char* meta,
+                                   size_t meta_len, const psn_trophy* psn, int psn_count, Buf* b)
+{
+	static const char* const GRADE[5] = { "", "platinum", "gold", "silver", "bronze" };
+	/* The icons of a set lie in one folder: its address once, the file names per trophy. */
+	char icon_base[160] = "";
+	for (int k = 0; k < psn_count && !icon_base[0]; k++) {
+		const char* slash = strrchr(psn[k].icon, '/');
+		if (slash && (size_t)(slash - psn[k].icon) + 2 < sizeof(icon_base)) snprintf(icon_base, sizeof(icon_base), "%.*s", (int)(slash - psn[k].icon) + 1, psn[k].icon);
+	}
+	const size_t base_len = strlen(icon_base);
+	int earned = 0;
+	const size_t head = buf_mark(b);
+	for (int pass = 0; pass < 2; pass++) {
+		/* Twice: the count of earned trophies stands in front, and is known after the list. */
+		buf_rewind(b, head);
+		buf_addf(b, "{\"earned\":%d,\"total\":%d,\"set\":\"%s\",\"icon_base\":\"", earned, count, g->set);
+		add_text(b, icon_base, false);
+		buf_addf(b, "\",\"trophies\":[");
+		earned = 0;
+		for (int i = 0; i < count; i++) {
+			const psn_trophy* p = NULL;
+			for (int k = 0; k < psn_count && !p; k++)
+				if (psn[k].id == list[i].id) p = &psn[k];
+			char name[128] = "", detail[320] = "";
+			if (!meta || !trophies_meta_trophy(meta, meta_len, list[i].id, name, sizeof(name), detail, sizeof(detail))) {
+				snprintf(name, sizeof(name), "%s", p ? p->name : "");
+				snprintf(detail, sizeof(detail), "%s", p ? p->detail : "");
+			}
+			const bool has = list[i].earned || (p && p->earned);
+			earned += has;
+			buf_addf(b, "%s{\"id\":%d,\"grade\":\"%s\",\"earned\":%s,\"name\":\"", i ? "," : "", list[i].id,
+			         list[i].grade >= 1 && list[i].grade <= 4 ? GRADE[list[i].grade] : "", has ? "true" : "false");
+			add_text(b, name, false);
+			buf_addf(b, "\",\"description\":\"");
+			add_text(b, detail, false);
+			buf_addf(b, "\"");
+			if (list[i].earned) add_utc(b, "earned_at", list[i].when);
+			else if (p && p->earned && p->earned_at[0]) {
+				buf_addf(b, ",\"earned_at\":\"");
+				add_text(b, p->earned_at, false);
+				buf_addf(b, "\"");
+			}
+			if (p && p->rate[0] && strspn(p->rate, "0123456789.") == strlen(p->rate)) buf_addf(b, ",\"rate\":%s", p->rate);
+			if (p && p->icon[0]) {
+				buf_addf(b, ",\"icon\":\"");
+				add_text(b, base_len && strncmp(p->icon, icon_base, base_len) == 0 ? p->icon + base_len : p->icon, false);
+				buf_addf(b, "\"");
+			}
+			buf_addf(b, "}");
+		}
+		buf_addf(b, "]}");
+	}
+}
+
 bool discovery_history_entity(int slot, const char* id, const readings* r, const char* version, char* topic,
                               size_t topic_cap, Buf* b)
 {

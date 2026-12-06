@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <time.h>
@@ -462,10 +463,12 @@ static bool read_lists(void)
 	return true;
 }
 
-static void do_trophies(Buf* b, const char* set)
+static psn_trophy g_scratch[512]; /* a set's trophies as just read, under g_psn */
+
+/* A set's trophies from Sony into g_scratch; the count, or -1 with g.error set when neither answer came. */
+static int read_trophies(const char* set)
 {
 	static char defined[192 * 1024], earned[96 * 1024];
-	static psn_trophy trophies[1024];
 	char path[160];
 	const char* service = "trophy2"; /* PS5 sets; older ones are "trophy", which the list of sets says */
 	for (int i = 0; i < g_set_count; i++)
@@ -474,13 +477,27 @@ static void do_trophies(Buf* b, const char* set)
 	const bool have_defined = fetch(path, defined, sizeof(defined));
 	snprintf(path, sizeof(path), "/trophy/v1/users/me/npCommunicationIds/%s/trophyGroups/all/trophies?npServiceName=%s", set, service);
 	const bool have_earned = fetch(path, earned, sizeof(earned));
-	if (!have_defined && !have_earned) {
-		buf_addf(b, "{\"ok\":false,\"error\":\"%s\"}", g.error);
-		return;
-	}
-	const int n = psn_trophies_from_json(have_defined ? defined : NULL, have_earned ? earned : NULL, trophies, 1024);
-	psn_trophies_json(set, trophies, n, b);
+	if (!have_defined && !have_earned) return -1;
+	return psn_trophies_from_json(have_defined ? defined : NULL, have_earned ? earned : NULL, g_scratch, 512);
 }
+
+static void do_trophies(Buf* b, const char* set)
+{
+	const int n = read_trophies(set);
+	if (n < 0) buf_addf(b, "{\"ok\":false,\"error\":\"%s\"}", g.error);
+	else psn_trophies_json(set, g_scratch, n, b);
+}
+
+/* The sets whose trophies Home Assistant gets, kept fresh by psn_keep_fresh; under g_lists_lock. */
+#define PSN_KEPT_SETS 32
+#define PSN_KEPT_TROPHIES 256
+static struct {
+	char set[16];
+	long long at;    /* unix seconds of the last read, 0 for never */
+	long long tried; /* of the last try */
+	int count;
+	psn_trophy* trophies; /* count of them, allocated when read: a set has 20 to 100, rarely more */
+} g_kept[PSN_KEPT_SETS];
 
 static void do_games(Buf* b, const trophy_game* console, int console_count, const char* platforms)
 {
@@ -513,6 +530,8 @@ void psn_forget(void)
 	pthread_mutex_lock(&g_lists_lock);
 	g_lists_at = 0;
 	g_set_count = g_played_count = 0;
+	for (int i = 0; i < PSN_KEPT_SETS; i++) free(g_kept[i].trophies);
+	memset(g_kept, 0, sizeof(g_kept));
 	pthread_mutex_unlock(&g_lists_lock);
 	pthread_mutex_unlock(&g_psn);
 }
@@ -542,11 +561,31 @@ void psn_fill(trophy_game* games, int count)
 	pthread_mutex_unlock(&g_lists_lock);
 }
 
+int psn_kept_trophies(const char* set, psn_trophy* out, int cap, long long* read_at)
+{
+	int n = 0, free_slot = -1;
+	*read_at = 0;
+	pthread_mutex_lock(&g_lists_lock);
+	for (int i = 0; i < PSN_KEPT_SETS; i++) {
+		if (!g_kept[i].set[0] && free_slot < 0) free_slot = i;
+		if (strcmp(g_kept[i].set, set) != 0) continue;
+		n = g_kept[i].count < cap ? g_kept[i].count : cap;
+		if (n) memcpy(out, g_kept[i].trophies, sizeof(psn_trophy) * (size_t)n);
+		*read_at = g_kept[i].at;
+		free_slot = -2;
+		break;
+	}
+	/* Asked for the first time: the set is wanted from now on. */
+	if (free_slot >= 0) snprintf(g_kept[free_slot].set, sizeof(g_kept[free_slot].set), "%s", set);
+	pthread_mutex_unlock(&g_lists_lock);
+	return n;
+}
+
 void* psn_keep_fresh(void* unused)
 {
 	(void)unused;
 	for (int minute = 0;; minute++) {
-		sleep(minute ? 60 : 30); /* the first read soon after the start, once the network is up */
+		sleep(minute ? 20 : 30); /* the first read soon after the start, once the network is up */
 		pthread_mutex_lock(&g_psn);
 		load();
 		const long long now = (long long)time(NULL);
@@ -555,6 +594,33 @@ void* psn_keep_fresh(void* unused)
 		if (g.npsso[0] && now - g_lists_at > PSN_KEEP_FRESH_S && now - tried > PSN_KEEP_FRESH_S) {
 			tried = now;
 			read_lists();
+		}
+		/* The trophies of the wanted sets, when a set is new here or an hour old; one set every twenty seconds at most. */
+		char set[16] = "";
+		int slot = -1;
+		pthread_mutex_lock(&g_lists_lock);
+		for (int i = 0; i < PSN_KEPT_SETS && slot < 0; i++)
+			if (g_kept[i].set[0] && now - g_kept[i].at > PSN_KEEP_FRESH_S && now - g_kept[i].tried > PSN_KEEP_FRESH_S) {
+				slot = i;
+				g_kept[i].tried = now;
+				snprintf(set, sizeof(set), "%s", g_kept[i].set);
+			}
+		pthread_mutex_unlock(&g_lists_lock);
+		const int n = slot >= 0 && g.npsso[0] ? read_trophies(set) : -1;
+		if (n >= 0) {
+			pthread_mutex_lock(&g_lists_lock);
+			if (strcmp(g_kept[slot].set, set) == 0) {
+				const int count = n < PSN_KEPT_TROPHIES ? n : PSN_KEPT_TROPHIES;
+				psn_trophy* copy = count ? malloc(sizeof(psn_trophy) * (size_t)count) : NULL;
+				if (copy || !count) {
+					if (copy) memcpy(copy, g_scratch, sizeof(psn_trophy) * (size_t)count);
+					free(g_kept[slot].trophies);
+					g_kept[slot].trophies = copy;
+					g_kept[slot].count = count;
+					g_kept[slot].at = now;
+				}
+			}
+			pthread_mutex_unlock(&g_lists_lock);
 		}
 		pthread_mutex_unlock(&g_psn);
 	}
