@@ -3,10 +3,14 @@
   "name": "PS5 (ps5-ha)",
   "codeowners": [],
   "config_flow": true,
-  "dependencies": ["http", "media_source"],
+  "dependencies": [
+    "ffmpeg",
+    "http",
+    "media_source"
+  ],
   "documentation": "https://github.com/corgan2222/ps5-ha",
   "integration_type": "device",
   "iot_class": "local_polling",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

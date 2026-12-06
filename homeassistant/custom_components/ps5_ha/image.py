@@ -1,46 +1,27 @@
-"""The games Home Assistant gets, as image entities, for the direct way: image.ps5_game_<key> with the attributes
-ps5-ha sends over MQTT (/api/ha/games), so the cards read them the same. The picture is the game's icon from Sony's
-servers when ps5-ha knows it, else from the console."""
+"""The direct way's pictures, with the entity IDs and attributes ps5-ha sends over MQTT:
+
+- image.ha_ps5_game_<key>: each game Home Assistant gets (/api/ha/games), its icon from Sony's servers when ps5-ha
+  knows it, else from the console;
+- image.ha_ps5_game_art: the running game's art;
+- image.ha_ps5_trophy_icon: the newest trophy's icon;
+- image.ha_ps5_trophy_history_1 to _10: the latest trophies, newest first.
+"""
 
 from __future__ import annotations
 
-import logging
-from datetime import timedelta
 from typing import Any
-
-import aiohttp
 
 from homeassistant.components.image import ImageEntity
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import Ps5ConfigEntry
-from .const import WEB_PORT
+from .const import PREFIX, WEB_PORT
 from .entity import device_info
 
-_LOGGER = logging.getLogger(__name__)
-
-
-class GamesCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
-    """The games by their key, every minute."""
-
-    def __init__(self, hass: HomeAssistant, host: str) -> None:
-        super().__init__(hass, _LOGGER, name=f"ps5_ha games {host}", update_interval=timedelta(minutes=1))
-        self.host = host
-
-    async def _async_update_data(self) -> dict[str, dict[str, Any]]:
-        session = async_get_clientsession(self.hass)
-        try:
-            async with session.get(f"http://{self.host}:{WEB_PORT}/api/ha/games", timeout=aiohttp.ClientTimeout(total=30)) as answer:
-                if answer.status != 200:
-                    raise UpdateFailed(f"the console answered {answer.status}")
-                data = await answer.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            raise UpdateFailed(f"the console does not answer: {err}") from err
-        return {g["key"]: g.get("attributes") or {} for g in data.get("games", []) if g.get("key")}
+HISTORY_SLOTS = 10
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry, add: AddEntitiesCallback) -> None:
@@ -48,9 +29,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry, add: Add
     data = entry.runtime_data
     if data.coordinator is None:
         return
-    games = GamesCoordinator(hass, entry.data["host"])
-    await games.async_refresh()
-    known: set[str] = set()
+    base = f"http://{entry.data['host']}:{WEB_PORT}"
+    add([
+        UrlImage(hass, data.coordinator, entry, "game_art", "Game art", lambda d: _art(base, d)),
+        UrlImage(hass, data.extras, entry, "trophy_icon", "Last trophy icon", _last_icon(base), lambda d: d.get("last_trophy") or {}),
+    ])
+    add(UrlImage(hass, data.extras, entry, f"trophy_history_{slot}", f"Trophy history {slot}",
+                 _history_url(base, slot), _history_item(slot)) for slot in range(1, HISTORY_SLOTS + 1))
+    screenshot = ScreenshotImage(hass, data.captures, entry)
+    screenshot._path = (data.captures.data or {}).get("newest_screenshot")
+    add([screenshot])
+    games, known = data.games, set()
 
     @callback
     def _new() -> None:
@@ -63,19 +52,75 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry, add: Add
     entry.async_on_unload(games.async_add_listener(_new))
 
 
-class GameImage(CoordinatorEntity[GamesCoordinator], ImageEntity):
+def _art(base: str, state: dict[str, Any]) -> str | None:
+    readings = state.get("readings") or {}
+    game_id = readings.get("game_id")
+    return f"{base}/api/game-art/{game_id}" if readings.get("game_running") and game_id else None
+
+
+def _last_icon(base: str):
+    def url(data: dict[str, Any]) -> str | None:
+        last = data.get("last_trophy") or {}
+        # The address changes with the trophy, so Home Assistant fetches the new icon.
+        return f"{base}/api/last-trophy/icon?{last.get('trophy_set', '')}-{last.get('trophy_id', '')}" if last else None
+    return url
+
+
+def _history_item(slot: int):
+    def item(data: dict[str, Any]) -> dict[str, Any]:
+        history = data.get("history") or []
+        return history[slot - 1] if len(history) >= slot and history[slot - 1].get("trophy") else {"trophy": None}
+    return item
+
+
+def _history_url(base: str, slot: int):
+    def url(data: dict[str, Any]) -> str | None:
+        h = _history_item(slot)(data)
+        return f"{base}/api/trophy-icon/{h['trophy_set']}/{h['trophy_id']}" if h.get("trophy_set") and h.get("trophy_id") is not None else None
+    return url
+
+
+class UrlImage(CoordinatorEntity, ImageEntity):
+    """A picture ps5-ha serves, its address from a coordinator's data; attributes from it too."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, hass: HomeAssistant, coordinator, entry, key: str, name: str, url, attributes=None) -> None:
+        CoordinatorEntity.__init__(self, coordinator)
+        ImageEntity.__init__(self, hass)
+        self._url_of, self._attributes_of = url, attributes
+        self._attr_name = name
+        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}_{PREFIX}_{key}"
+        self.entity_id = f"image.{PREFIX}_{key}"
+        self._attr_device_info = device_info(entry, entry.data["host"], entry.runtime_data.coordinator)
+        self._url: str | None = None
+        self._attr_image_last_updated = dt_util.utcnow()
+
+    @property
+    def image_url(self) -> str | None:
+        url = self._url_of(self.coordinator.data or {})
+        if url != self._url:
+            self._url = url
+            self._attr_image_last_updated = dt_util.utcnow()
+        return url
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        return self._attributes_of(self.coordinator.data or {}) if self._attributes_of else None
+
+
+class GameImage(CoordinatorEntity, ImageEntity):
     """One game."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, hass: HomeAssistant, coordinator: GamesCoordinator, entry, key: str) -> None:
+    def __init__(self, hass: HomeAssistant, coordinator, entry, key: str) -> None:
         CoordinatorEntity.__init__(self, coordinator)
         ImageEntity.__init__(self, hass)
         self._key = key
-        console_id = entry.unique_id or entry.entry_id
-        self._attr_unique_id = f"{console_id}_game_{key}"
-        self.entity_id = f"image.ps5_game_{key}"
-        self._attr_device_info = device_info(entry, coordinator.host, entry.runtime_data.coordinator)
+        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}_{PREFIX}_game_{key}"
+        self.entity_id = f"image.{PREFIX}_game_{key}"
+        self._attr_device_info = device_info(entry, entry.data["host"], entry.runtime_data.coordinator)
         self._url: str | None = None
         self._attr_image_last_updated = dt_util.utcnow()
 
@@ -105,3 +150,50 @@ class GameImage(CoordinatorEntity[GamesCoordinator], ImageEntity):
             self._url = url
             self._attr_image_last_updated = dt_util.utcnow()
         return url
+
+
+class ScreenshotImage(CoordinatorEntity, ImageEntity):
+    """image.ha_ps5_screenshot: the newest screenshot, fetched from the media server with the token, as MQTT's
+    image.ps5_screenshot shows it."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Latest screenshot"
+    _attr_content_type = "image/jpeg"
+
+    def __init__(self, hass: HomeAssistant, coordinator, entry) -> None:
+        CoordinatorEntity.__init__(self, coordinator)
+        ImageEntity.__init__(self, hass)
+        self._console = entry.runtime_data.console
+        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}_{PREFIX}_screenshot"
+        self.entity_id = f"image.{PREFIX}_screenshot"
+        self._attr_device_info = device_info(entry, entry.data["host"], entry.runtime_data.coordinator)
+        self._path: str | None = None
+        self._bytes: bytes | None = None
+        self._attr_image_last_updated = dt_util.utcnow()
+
+    @property
+    def available(self) -> bool:
+        return self._bytes is not None or bool((self.coordinator.data or {}).get("newest_screenshot"))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data or {}
+        return {"file": (data.get("newest_screenshot") or "").rsplit("/", 1)[-1], "title_id": data.get("newest_screenshot_title_id"),
+                "taken": dt_util.utc_from_timestamp(data["newest_screenshot_time"]).isoformat() if data.get("newest_screenshot_time") else None}
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        path = (self.coordinator.data or {}).get("newest_screenshot")
+        if path and path != self._path:
+            self._path, self._bytes = path, None
+            self._attr_image_last_updated = dt_util.utcnow()
+        super()._handle_coordinator_update()
+
+    async def async_image(self) -> bytes | None:
+        if self._bytes is None and self._path:
+            from homeassistant.helpers.aiohttp_client import async_get_clientsession
+            session = async_get_clientsession(self.hass)
+            async with session.get(f"{self._console.base}/media/file/{self._path}", headers=self._console.headers) as answer:
+                if answer.status == 200:
+                    self._bytes = await answer.read()
+        return self._bytes
