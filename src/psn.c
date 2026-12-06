@@ -53,6 +53,12 @@ static struct {
 	char error[200];         /* why the last sign-in or request failed, "" when it worked */
 } g;
 
+/* After a failed sign-in, no new token is asked for until then (unix seconds): every request would sign in again
+   and send Sony over a hundred sign-ins an hour for a spent NPSSO. The page's "Sign in" and a new NPSSO lift it. */
+#define PSN_SIGN_IN_PAUSE_S 3600
+static long long g_sign_in_paused_until;
+static bool g_signed_in; /* whether the last signed_in() had a token: only then may an error be cleared */
+
 /* Held while the lists change, and by psn_fill, which must not wait for Sony: it runs in the MQTT loop. */
 static pthread_mutex_t g_lists_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -392,6 +398,7 @@ static bool do_set_npsso(const char* npsso, char* error, size_t cap)
 	g.access_until = g.refresh_until = 0;
 	g.error[0] = 0;
 	memcpy(g.npsso, npsso, 65);
+	g_sign_in_paused_until = 0;
 	/* Not access(): it fails for this process on the console although the file is there (seen 2026-12-06). */
 	if (!save()) {
 		snprintf(error, cap, "could not save to " PSN_PATH);
@@ -404,6 +411,7 @@ static void do_forget(void)
 {
 	memset(&g, 0, sizeof(g));
 	g.loaded = true;
+	g_sign_in_paused_until = 0;
 	unlink(PSN_PATH);
 }
 
@@ -478,10 +486,16 @@ static bool signed_in(void)
 	char why[200];
 	load();
 	const long long now = (long long)time(NULL);
+	g_signed_in = true;
 	if (g.tokens.access[0] && g.access_until > now + 60) return true;
+	g_signed_in = false;
+	if (now < g_sign_in_paused_until) return false; /* g.error still says why */
 	if (g.tokens.refresh[0] && g.refresh_until > now + 60 && psn_request_refresh(&r, g.tokens.refresh) && take_tokens(&r, "renewing the token"))
-		return true;
-	return g.npsso[0] && do_sign_in(why, sizeof(why));
+		return g_signed_in = true;
+	if (!g.npsso[0]) return false;
+	g_signed_in = do_sign_in(why, sizeof(why));
+	if (!g_signed_in) g_sign_in_paused_until = now + PSN_SIGN_IN_PAUSE_S;
+	return g_signed_in;
 }
 
 static void do_status(Buf* b)
@@ -725,7 +739,7 @@ bool psn_set_npsso(const char* npsso, char* error, size_t cap)
 bool psn_sign_in(char* error, size_t cap)
 {
 	bool fine;
-	LOCKED(fine = do_sign_in(error, cap));
+	LOCKED(g_sign_in_paused_until = 0; fine = do_sign_in(error, cap));
 	return fine;
 }
 
