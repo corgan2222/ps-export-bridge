@@ -33,6 +33,9 @@ typedef struct {
 	reading free_space;     /* bytes free on /user */
 	reading free_ext;       /* bytes free on the extended storage, /mnt/ext1 */
 	reading free_usb;       /* bytes free on the first USB drive, /mnt/usb0 */
+	reading size_space;     /* bytes in all on /user */
+	reading size_ext;       /* bytes in all on the extended storage */
+	reading size_usb;       /* bytes in all on the first USB drive */
 	bool game_running;
 	char game_id[16];       /* title ID, "" when none */
 	char game_name[128];    /* from ShadowMountPlus' list, "" when unknown */

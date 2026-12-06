@@ -148,6 +148,11 @@ void sources_parse_metrics(const char* text, size_t length, readings* out)
 						if (strcmp(tmp, "/user") == 0) set(&out->free_space, v);
 						else if (strcmp(tmp, "/mnt/ext1") == 0) set(&out->free_ext, v);
 						else if (strcmp(tmp, "/mnt/usb0") == 0) set(&out->free_usb, v);
+					} else if (is(line, name_len, "ps5_filesystem_size_bytes") &&
+					           label(labels, labels_len, "mountpoint", tmp, sizeof(tmp))) {
+						if (strcmp(tmp, "/user") == 0) set(&out->size_space, v);
+						else if (strcmp(tmp, "/mnt/ext1") == 0) set(&out->size_ext, v);
+						else if (strcmp(tmp, "/mnt/usb0") == 0) set(&out->size_usb, v);
 					} else if (is(line, name_len, "ps5_game_running")) {
 						out->game_running = v > 0.5;
 					} else if (is(line, name_len, "ps5_game_info")) {

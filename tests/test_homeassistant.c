@@ -109,6 +109,7 @@ static const char METRICS[] =
 	"ps5_uptime_seconds 3600\n"
 	"ps5_filesystem_avail_bytes{mountpoint=\"/mnt/usb0\",fstype=\"exfatfs\"} 439337484288\n"
 	"ps5_filesystem_avail_bytes{mountpoint=\"/user\",fstype=\"ufs\"} 179000000000\n"
+	"ps5_filesystem_size_bytes{mountpoint=\"/user\",fstype=\"ufs\"} 674000000000\n"
 	"ps5_game_running 1\n"
 	"ps5_game_info{title_id=\"PPSA00001\"} 1\n"
 	"ps5_info{model=\"CFI-7121\",firmware=\"13.60\",system_version=\"13.590.001\"} 1\n"
@@ -348,6 +349,12 @@ static void test_discovery(void)
 		if (strcmp(topic, "homeassistant/notify/ps5_aabbccddeeff/notify/config") == 0)
 			ok("discovery: the notification sends the message as it is", !strstr(storage, "command_template") &&
 			                                                                 strstr(storage, "\"command_topic\":\"ps5/aabbccddeeff/command/notify\""));
+		if (strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/free_ext/config") == 0)
+			ok("discovery: a drive's free space carries its size as an attribute",
+			   strstr(storage, "\"json_attributes_topic\":\"ps5/aabbccddeeff/state\"") &&
+			       strstr(storage, "{{ {'total': value_json.size_ext} | tojson }}"));
+		if (strcmp(topic, "homeassistant/sensor/ps5_aabbccddeeff/fan/config") == 0)
+			ok("discovery: other sensors carry no attributes", !strstr(storage, "json_attributes"));
 	}
 
 	buf_init(&b, storage, sizeof(storage));
@@ -356,6 +363,7 @@ static void test_discovery(void)
 	ok("state: the IP address", strstr(storage, "\"ip_address\":\"192.0.2.25\"") != NULL);
 	ok("state: values", strstr(storage, "\"power\":220.5") && strstr(storage, "\"gpu_clock\":2150") && strstr(storage, "\"free_space\":179.0") &&
 	                         strstr(storage, "\"free_usb\":439.3") && strstr(storage, "\"free_ext\":null"));
+	ok("state: a drive's size, null without the figure", strstr(storage, "\"size_space\":674.0") && strstr(storage, "\"size_usb\":null"));
 	ok("state: game running", strstr(storage, "\"game_running\":true") != NULL);
 	ok("state: the basic additions", strstr(storage, "\"temp_cpu\":51") && strstr(storage, "\"temp_soc_avg\":60.5") &&
 	                                     strstr(storage, "\"cpu_frequency\":3500") && !strstr(storage, "net_"));
