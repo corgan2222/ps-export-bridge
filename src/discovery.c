@@ -151,7 +151,9 @@ static void add_device(Buf* b, const char* id, const readings* r, const char* ve
 	add_text(b, r->model[0] ? r->model : "PlayStation 5", true);
 	buf_addf(b, "\",\"sw_version\":\"");
 	add_text(b, r->firmware, true);
-	buf_addf(b, "\"},\"origin\":{\"name\":\"ps5-ha\",\"sw\":\"%s\",\"url\":\"https://github.com/corgan2222/ps5-ha\"}}",
+	buf_addf(b, "\"");
+	if (r->address[0]) buf_addf(b, ",\"configuration_url\":\"http://%s:%d/\"", r->address, DISCOVERY_WEB_PORT);
+	buf_addf(b, "},\"origin\":{\"name\":\"ps5-ha\",\"sw\":\"%s\",\"url\":\"https://github.com/corgan2222/ps5-ha\"}}",
 	         version);
 }
 
@@ -351,6 +353,50 @@ static void add_utc(Buf* b, const char* key, long long unix)
 		buf_addf(b, ",\"%s\":\"%s\"", key, when);
 }
 
+void discovery_clean_title(const char* in, char* out, size_t cap)
+{
+	static const char* const MARKS[] = { "\xe2\x84\xa2", "\xc2\xae", "\xc2\xa9" }; /* trade mark, registered, copyright */
+	size_t j = 0;
+	if (cap == 0) return;
+	while (*in && j + 1 < cap) {
+		bool mark = false;
+		for (size_t m = 0; m < sizeof(MARKS) / sizeof(MARKS[0]) && !mark; m++)
+			if (strncmp(in, MARKS[m], strlen(MARKS[m])) == 0) in += strlen(MARKS[m]), mark = true;
+		if (mark) continue;
+		if (*in == ' ' && (j == 0 || out[j - 1] == ' ')) {
+			in++;
+			continue;
+		}
+		out[j++] = *in++;
+	}
+	while (j > 0 && out[j - 1] == ' ') j--;
+	out[j] = 0;
+	/* A name from a trophy set's metadata can carry the set's own suffix (FIFA 23-Trophäen). */
+	static const char* const SUFFIXES[] = { "-Troph\xc3\xa4" "en", " Troph\xc3\xa4" "en", " Trophies", "-Trophies" };
+	for (size_t s = 0; s < sizeof(SUFFIXES) / sizeof(SUFFIXES[0]); s++) {
+		const size_t n = strlen(SUFFIXES[s]);
+		if (j > n && strcmp(out + j - n, SUFFIXES[s]) == 0) out[j -= n] = 0;
+	}
+	/* Word by word: a word of roman numerals stays as it is (VI), others get one capital (DAYS -> Days). */
+	for (char* w = out; *w;) {
+		char* end = w;
+		while (*end && *end != ' ') end++;
+		bool roman = true;
+		int letters = 0;
+		for (char* c = w; c < end; c++)
+			if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z')) letters++, roman &= strchr("IVX", *c) != NULL;
+		if (!(roman && letters > 0 && letters <= 4)) {
+			bool first = true;
+			for (char* c = w; c < end; c++) {
+				if (*c >= 'a' && *c <= 'z' && first) *c = (char)(*c - 32);
+				else if (*c >= 'A' && *c <= 'Z' && !first) *c = (char)(*c + 32);
+				if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || (unsigned char)*c >= 0x80) first = false;
+			}
+		}
+		w = *end ? end + 1 : end;
+	}
+}
+
 void discovery_game_key(const char* title_id, const char* set, char* out, size_t cap)
 {
 	lower_set(title_id && title_id[0] ? title_id : set, out, cap);
@@ -358,10 +404,11 @@ void discovery_game_key(const char* title_id, const char* set, char* out, size_t
 
 void discovery_trophy_game(const trophy_game* g, bool full, Buf* b)
 {
-	char key[16];
+	char key[16], name[sizeof(g->name)];
 	discovery_game_key(g->title_id, g->set, key, sizeof(key));
+	discovery_clean_title(g->name, name, sizeof(name));
 	buf_addf(b, "{\"name\":\"");
-	add_text(b, g->name, false);
+	add_text(b, name, false);
 	buf_addf(b, "\"");
 	if (g->title_id[0]) buf_addf(b, ",\"title_id\":\"%s\"", g->title_id);
 	buf_addf(b, ",\"entity\":\"image.ps5_game_%s\"", key);
@@ -419,9 +466,10 @@ bool discovery_game_entity(const trophy_game* g, const char* id, const readings*
 	char base[96], key[16], unique[32];
 	discovery_game_key(g->title_id, g->set, key, sizeof(key));
 	discovery_game_topics(key, id, topic, topic_cap, base, sizeof(base));
-	char name[112];
+	char name[112], title[sizeof(g->name)];
 	snprintf(unique, sizeof(unique), "game_%s", key);
-	snprintf(name, sizeof(name), "PS5 %s", g->name); /* the games stand together in Home Assistant's lists */
+	discovery_clean_title(g->name, title, sizeof(title));
+	snprintf(name, sizeof(name), "Game %s", title); /* the games stand together in Home Assistant's lists */
 	add_image_entity(b, name, unique, base, id, r, version);
 	return !b->truncated;
 }
@@ -451,8 +499,10 @@ void discovery_history_item(const trophy_history_item* h, Buf* b)
 	add_text(b, h->name, false);
 	buf_addf(b, "\",\"description\":\"");
 	add_text(b, h->detail, false);
+	char game[sizeof(h->game)];
+	discovery_clean_title(h->game, game, sizeof(game));
 	buf_addf(b, "\",\"grade\":\"%s\",\"game\":\"", h->grade >= 1 && h->grade <= 4 ? GRADES[h->grade] : "");
-	add_text(b, h->game, false);
+	add_text(b, game, false);
 	buf_addf(b, "\",\"trophy_set\":\"%s\",\"trophy_id\":%d,\"game_entity\":\"image.ps5_game_%s\"", h->set, h->id, key);
 	add_utc(b, "earned", h->when);
 	buf_addf(b, "}");

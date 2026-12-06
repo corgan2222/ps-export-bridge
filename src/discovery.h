@@ -25,6 +25,7 @@
 #include "sources.h"
 
 #define DISCOVERY_PREFIX "homeassistant"
+#define DISCOVERY_WEB_PORT 9161 /* the web page, linked from the device in Home Assistant */
 
 /* The device's name in Home Assistant (config device_name); "PS5" until set, and for an empty name. */
 void discovery_set_device_name(const char* name);
@@ -65,6 +66,9 @@ void discovery_last_trophy(const notification_row* trophy, int total, Buf* paylo
    earned_<grade>, <grade>, "trophy_set", "game", "running", and of its newest earned trophy "last_earned",
    "last_trophy_id", "last_trophy", "last_description", "last_grade"}; {"progress": null} for NULL. */
 void discovery_game_trophies(const trophy_game* game, bool running, Buf* payload);
+/* A game title for Home Assistant: trade mark, registered and copyright signs dropped, every word with one capital
+   (DAYS GONE -> Days Gone, UFC -> Ufc); a word of roman numerals stays as it is (VI). */
+void discovery_clean_title(const char* in, char* out, size_t cap);
 /* A game's key in entity ids: its title ID, else its trophy set, in lower case (ppsa38500, npwr46385_00). */
 void discovery_game_key(const char* title_id, const char* set, char* out, size_t cap);
 /* One game: {"name", "title_id", "entity", then with a trophy set "progress", "earned", "trophies",

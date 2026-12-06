@@ -1,10 +1,16 @@
+## ps5-ha 0.25.0
+
+- Game entities are named "Game <game>" (Home Assistant shows "PS5 Game <game>"). Game names lose the trade mark,
+  registered and copyright signs and a trophy set's own suffix, and get one capital per word (DAYS GONE ->
+  Days Gone); roman numerals stay (VI).
+- The device in Home Assistant links to the web page ("Visit", `configuration_url`).
+
 ## ps5-ha 0.24.0
 
 - Homebrew is left out of the play time (web page, `/metrics`, Home Assistant): a title counts as a game when it
   has a trophy set or PSN binding on the console.
 - Played games get their Home Assistant entity when ticked in the "Play time" table, as trophy games do in the
   "Trophies" table; games sent with their trophies show a fixed tick there.
-- Game entities are named "PS5 <game>", so they stand together in Home Assistant's lists.
 - A game's name from its app metadata is German or English, no longer the first language listed.
 
 ## ps5-ha 0.23.0
