@@ -1,3 +1,11 @@
+## ps5-ha 0.42.0
+
+- The newest screenshot goes to Home Assistant as `image.ps5_screenshot`, shrunk to 1280 pixels wide, with the
+  file's name, the game it is from (`title_id`, `game_entity`) and when it was taken. The picture stays there
+  while the console is off. ps5-ha looks for a newer one once a minute, and not while a game runs: shrinking a
+  picture needs memory for a moment, so a screenshot shows up after the game is closed.
+- `/api/captures` lists what the console keeps below its captures folder: names, sizes and times.
+
 ## cards 0.7.2
 
 - The filter for the trophies still to earn is an icon, a dashed trophy, with its meaning as the tooltip.

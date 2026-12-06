@@ -592,6 +592,14 @@ void discovery_screenshot_state(const char* path, long long taken, Buf* b)
 	buf_addf(b, "{\"file\":\"");
 	add_text(b, name ? name + 1 : path, false);
 	buf_addf(b, "\"");
+	/* The console sorts its screenshots by game: .../photo/NPXS40087/PPSA38500/1f5/<file> (firmware 12.20). */
+	for (const char* p = path; (p = strchr(p, '/')) != NULL; p++)
+		if ((strncmp(p + 1, "PPSA", 4) == 0 || strncmp(p + 1, "CUSA", 4) == 0) && strspn(p + 5, "0123456789") == 5 && p[10] == '/') {
+			buf_addf(b, ",\"title_id\":\"%.9s\",\"game_entity\":\"image.ps5_game_", p + 1);
+			for (int i = 1; i <= 9; i++) buf_addf(b, "%c", p[i] >= 'A' && p[i] <= 'Z' ? p[i] + 32 : p[i]);
+			buf_addf(b, "\"");
+			break;
+		}
 	add_utc(b, "taken", taken);
 	buf_addf(b, "}");
 }

@@ -1393,6 +1393,12 @@ static void test_captures(void)
 	Buf b;
 	buf_init(&b, text, sizeof(text));
 	discovery_screenshot_state(path, 1700000000, &b);
+	buf_init(&b, text, sizeof(text));
+	discovery_screenshot_state("/user/av_contents/photo/NPXS40087/PPSA38500/1f5/20261206_044343_00969866.jpg", 1700000000, &b);
+	ok("captures: the game a screenshot is from, out of its path",
+	   strcmp(text, "{\"file\":\"20261206_044343_00969866.jpg\",\"title_id\":\"PPSA38500\",\"game_entity\":\"image.ps5_game_ppsa38500\",\"taken\":\"2023-11-14T22:13:20Z\"}") == 0);
+	buf_init(&b, text, sizeof(text));
+	discovery_screenshot_state(path, 1700000000, &b);
 	ok("captures: the attributes name the file and the time", strcmp(text, "{\"file\":\"old.jpg\",\"taken\":\"2023-11-14T22:13:20Z\"}") == 0);
 	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
 		snprintf(file, sizeof(file), "%s/%s", i == 0 ? root : sub, files[i].name);
