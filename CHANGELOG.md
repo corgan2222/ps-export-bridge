@@ -1,3 +1,10 @@
+## ps5-ha 0.46.2 · integration ha_ps5 0.4.2
+
+- A test switch for the relay: `POST /api/psn/block` with `{"seconds": n}` (at most 3600, 0 ends it) makes Sony
+  count as out of reach, so every PlayStation Network request goes through Home Assistant. `/api/psn/status` counts
+  the relayed requests (`relay_calls`, `relay_failed`) and shows the time left (`sony_blocked_s`).
+- ha_ps5 offers its relay again every two minutes as intended; before, the timer's task did not start.
+
 ## ps5-ha 0.46.1 · integration ha_ps5 0.4.1
 
 - The integration is called `ha_ps5` now (folder `custom_components/ha_ps5`, domain `ha_ps5`); an entry of the old
