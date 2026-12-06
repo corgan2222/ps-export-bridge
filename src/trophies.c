@@ -69,6 +69,58 @@ bool trophies_summary(const unsigned char* data, size_t len, trophy_summary* out
 	return out->total > 0;
 }
 
+/* The JSON string that starts at s (after its opening quote) into out, decoded; false when it does not end. */
+static bool json_string_at(const char* s, const char* end, char* out, size_t cap)
+{
+	size_t j = 0;
+	for (; s < end && *s != '"'; s++) {
+		unsigned c = (unsigned char)*s;
+		if (c == '\\') {
+			if (++s >= end) return false;
+			c = (unsigned char)*s;
+			if (c == 'u') {
+				if (end - s < 5) return false;
+				char hex[5] = { s[1], s[2], s[3], s[4], 0 };
+				c = (unsigned)strtoul(hex, NULL, 16);
+				s += 4;
+				unsigned char u[3];
+				int n = 0;
+				if (c < 0x80) u[n++] = (unsigned char)c;
+				else if (c < 0x800) u[n++] = (unsigned char)(0xc0 | c >> 6), u[n++] = (unsigned char)(0x80 | (c & 0x3f));
+				else u[n++] = (unsigned char)(0xe0 | c >> 12), u[n++] = (unsigned char)(0x80 | (c >> 6 & 0x3f)), u[n++] = (unsigned char)(0x80 | (c & 0x3f));
+				for (int k = 0; k < n && j + 1 < cap; k++) out[j++] = (char)u[k];
+				continue;
+			}
+			c = c == 'n' || c == 't' || c == 'r' ? ' ' : c;
+		}
+		if (j + 1 < cap) out[j++] = (char)c;
+	}
+	if (cap) out[j < cap ? j : cap - 1] = 0;
+	return s < end;
+}
+
+static const char* find(const char* json, size_t len, const char* needle)
+{
+	size_t n = strlen(needle);
+	for (size_t i = 0; i + n <= len; i++)
+		if (memcmp(json + i, needle, n) == 0) return json + i + n;
+	return NULL;
+}
+
+bool trophies_meta_title(const char* json, size_t len, char* out, size_t cap)
+{
+	const char* at = find(json, len, "\"titleMetadata\":{\"name\":\"");
+	return at && json_string_at(at, json + len, out, cap);
+}
+
+bool trophies_meta_trophy(const char* json, size_t len, int id, char* out, size_t cap)
+{
+	char needle[40];
+	snprintf(needle, sizeof(needle), "{\"id\":\"%04d\",\"name\":\"", id);
+	const char* at = find(json, len, needle);
+	return at && json_string_at(at, json + len, out, cap);
+}
+
 bool trophies_set_from_npbind(const unsigned char* data, size_t len, char* out, size_t cap)
 {
 	for (size_t i = 0; i + 12 <= len; i++) {

@@ -236,6 +236,7 @@ static void test_discovery(void)
 		if (strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/game_art/config") == 0)
 			ok("discovery: the game art image, available with the console",
 			   strstr(storage, "\"image_topic\":\"ps5/aabbccddeeff/game_art\"") && !strstr(storage, "game_art/available") &&
+			       strstr(storage, "\"json_attributes_topic\":\"ps5/aabbccddeeff/trophy_games\"") &&
 			       !strstr(storage, "command_topic"));
 	}
 	{
@@ -849,6 +850,32 @@ static void test_trophies(void)
 	buf_init(&b, text, sizeof(text));
 	discovery_game_trophies("", NULL, &b);
 	ok("trophies: none is a null progress", strcmp(text, "{\"progress\":null}") == 0);
+
+	const char meta[] = "{\"schemaVersion\":\"0.90\",\"metadata\":{\"titleMetadata\":{\"name\":\"EA SPORTS\\u2122 \\\"UFC\\\" 6\"},"
+	                    "\"trophyMetadata\":[{\"id\":\"0000\",\"name\":\"Hall of Fame\",\"detail\":\"x\"},"
+	                    "{\"id\":\"0006\",\"name\":\"Willkommen bei UFC 6\",\"detail\":\"y\"}]}}";
+	char name[96];
+	ok("trophies: the game's name, escapes decoded", trophies_meta_title(meta, strlen(meta), name, sizeof(name)) &&
+	                                                     strcmp(name, "EA SPORTS\xE2\x84\xA2 \"UFC\" 6") == 0);
+	ok("trophies: a trophy's name by id", trophies_meta_trophy(meta, strlen(meta), 6, name, sizeof(name)) &&
+	                                          strcmp(name, "Willkommen bei UFC 6") == 0);
+	ok("trophies: a missing name", !trophies_meta_trophy(meta, strlen(meta), 7, name, sizeof(name)) &&
+	                                   !trophies_meta_title("{}", 2, name, sizeof(name)));
+	trophy_game g;
+	memset(&g, 0, sizeof(g));
+	snprintf(g.set, sizeof(g.set), "NPWR46385_00");
+	snprintf(g.name, sizeof(g.name), "A \"quoted\" game");
+	snprintf(g.last_trophy, sizeof(g.last_trophy), "Hall of Fame");
+	trophies_summary(file, sizeof(file), &g.s);
+	g.changed = 1800000000LL;
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&g, false, &b);
+	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum\":false") &&
+	                                                 strstr(text, "\"last_trophy\":\"Hall of Fame\"") && !strstr(text, "\"set\""));
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&g, true, &b);
+	ok("trophy games: full for the web page", strstr(text, "\"set\":\"NPWR46385_00\"") && strstr(text, "\"earned_gold\":1,\"gold\":1") &&
+	                                              strstr(text, "\"changed\":\"2027-01-15T08:00:00Z\"}"));
 }
 
 /* -------------------------------------------------------------- playtime */

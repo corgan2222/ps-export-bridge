@@ -1,3 +1,10 @@
+## ps5-ha 0.15.0
+
+- Web page: the running game's trophy progress under Now playing, and a Trophies box with every game that has
+  trophy progress on the console (name, progress, earned per grade, last trophy).
+- The games whose progress changed in the last six months go to Home Assistant as the attribute `games` of the
+  game art image (`ps5/<id>/trophy_games`). `GET /api/trophy-games` lists them all.
+
 ## ps5-ha 0.14.0
 
 - Trophy progress of the running game: percent by trophy points, earned and total per grade, the newest earned,
