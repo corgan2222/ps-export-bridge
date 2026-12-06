@@ -1453,7 +1453,7 @@ typedef struct {
 /* Fetches the picture at url, stores it as a PNG the system UI can read, and gives the address the UI knows it by
    (/user/data/...), or NULL when anything fails: the notification then shows Home Assistant's icon. Each picture
    gets a new name, so the UI cannot show an older one it remembered; the ones before are removed. */
-static const char* notify_image(const char* url)
+static const char* notify_image(const char* url, bool cover)
 {
 	static char address[160];
 	char host[128], path[512], file[160];
@@ -1470,7 +1470,7 @@ static const char* notify_image(const char* url)
 	if (f) fclose(f);
 	unlink(file);
 	int png_len = 0;
-	unsigned char* png = art_png(data, len, NOTIFY_IMAGE_SIDE, &png_len);
+	unsigned char* png = art_png(data, len, NOTIFY_IMAGE_SIDE, cover, &png_len);
 	if (!png) return NULL;
 	/* The ones before go first. */
 	DIR* d = opendir(NOTIFY_IMAGE_DIR);
@@ -1503,7 +1503,7 @@ static void run(const command* c, const session_context* s)
 		if (now_ms() - last_notify < 2000) return;
 		last_notify = now_ms();
 		{
-			const char* icon = c->image[0] ? notify_image(c->image) : NULL;
+			const char* icon = c->image[0] ? notify_image(c->image, c->image_cover) : NULL;
 			if (!icon && access(ICON_PATH, R_OK) == 0) icon = ICON_URL;
 			notify_rich(c->title[0] ? c->title : "Home Assistant", c->text, icon);
 		}

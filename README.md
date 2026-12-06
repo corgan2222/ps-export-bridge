@@ -89,7 +89,10 @@ data:
   payload: '{"title": "Front door", "message": "🔔 Someone is at the door"}'
 ```
 
-`<id>` is the console's id, shown on the web page. Messages are limited to 256 bytes, and to one every
+`<id>` is the console's id, shown on the web page.
+
+A picture for the icon: `"image": "http://..."` (PNG or JPEG, up to 2 MB, http only). The console shows the icon
+square, so ps5-ha makes it square: the whole picture with a black border, or with `"image_fit": "cover"` its middle. Messages are limited to 256 bytes, and to one every
 2 seconds.
 
 The icon is fetched once from your own Home Assistant (`http://<broker host>:8123/static/icons/favicon-192x192.png`),
