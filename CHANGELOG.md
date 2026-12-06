@@ -1,3 +1,9 @@
+## ps5-ha 0.16.2
+
+- Notifications from Home Assistant work again: the notify entity sent a template with `title`, which an MQTT
+  notify entity does not have, so every message failed. The message goes as plain text now; a title comes with
+  JSON through `mqtt.publish` (README).
+
 ## ps5-ha 0.16.1
 
 - Trophies box: the tick column comes first.

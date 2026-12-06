@@ -294,6 +294,14 @@ static void test_discovery(void)
 		events_found += strncmp(topic, "homeassistant/event/", 20) == 0;
 	}
 	ok("discovery: four event entities", events_found == 4);
+	for (int i = 0; i < discovery_count(); i++) {
+		buf_init(&b, storage, sizeof(storage));
+		discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+		/* An MQTT notify template gets the message only: a template naming a title fails every message. */
+		if (strcmp(topic, "homeassistant/notify/ps5_aabbccddeeff/notify/config") == 0)
+			ok("discovery: the notification sends the message as it is", !strstr(storage, "command_template") &&
+			                                                                 strstr(storage, "\"command_topic\":\"ps5/aabbccddeeff/command/notify\""));
+	}
 
 	buf_init(&b, storage, sizeof(storage));
 	discovery_state(&r, &b);
