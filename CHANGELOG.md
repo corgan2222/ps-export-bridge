@@ -1,3 +1,8 @@
+## ps5-ha 0.40.2
+
+- The bar with "Save and send to Home Assistant" always shows above the account's table. Without open ticks its
+  button reads "Send to Home Assistant now" and sends the ticked games again.
+
 ## ps5-ha 0.40.1
 
 - Ticks in the account's table wait for "Save and send to Home Assistant": a bar shows how many changed, saves

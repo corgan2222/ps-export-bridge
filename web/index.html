@@ -191,8 +191,9 @@ tr:hover td{background:rgba(255,255,255,.025)}
 .pn-reach.done .msg{color:var(--green)}.pn-reach.bad .msg{color:var(--red)}
 .pn-send{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(56,225,255,.06);border:1px solid rgba(56,225,255,.2);font-size:13px}
 .pn-send[hidden]{display:none}
-.pn-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.4);font-size:13px}
-.pn-save[hidden]{display:none}.pn-save span{flex:1;min-width:220px}
+.pn-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.pn-save.waiting{background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.4);color:var(--text)}
+.pn-save span{flex:1;min-width:220px}
 .pn-send .tk{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden}
 .pn-send .tk i{display:block;height:100%;width:0;background:linear-gradient(135deg,var(--cyan),var(--violet));transition:width .4s}
 .pn-cap{color:var(--faint);font-size:11px;letter-spacing:.1em;text-transform:uppercase;min-width:52px;margin-left:0!important}
@@ -378,7 +379,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <button type="button" class="pn-act" data-tick="last20">＋ Last 20 played</button><button type="button" class="pn-act" data-tick="PS5">＋ All PS5</button>
         <button type="button" class="pn-act" data-tick="PS4">＋ All PS4</button><button type="button" class="pn-act" data-tick="half">＋ Over 50%</button>
         <button type="button" class="pn-act" data-tick="none">− None</button><span class="pn-count" id="psnTicked"></span></div>
-      <div class="pn-save" id="psnSaveBar" hidden><span>Your ticks are not saved yet. Saving sends the ticked games to Home Assistant right away.</span>
+      <div class="pn-save" id="psnSaveBar"><span id="psnSaveText"></span>
         <button class="primary" type="button" id="psnSave">Save and send to Home Assistant</button><button class="ghost" type="button" id="psnDiscard">Discard</button></div>
       <div style="overflow-x:auto"><table id="psnTable"><thead><tr><th data-table="psn" data-sort="ha">HA</th><th data-table="psn" data-sort="name">Game</th><th data-table="psn" data-sort="platform"></th>
         <th data-table="psn" data-sort="progress">Trophies</th><th data-table="psn" data-sort="last_trophy">Last trophy</th><th class="r" data-table="psn" data-sort="played">Played</th>
@@ -895,7 +896,11 @@ function pgRender() {
       return "<button type='button' data-p='" + esc(p) + "' class='" + (pg.plat === p ? "on" : "") + "'>" + (p === "all" ? "All" : esc(p) + " " + plats[p]) + "</button>"; }).join("");
   var waiting = pg.rows.filter(function (r) { return r.ha !== r.saved; }).length;
   $("psnTicked").textContent = pg.rows.filter(function (r) { return r.ha; }).length + " games ticked" + (waiting ? " · " + waiting + " changed, not saved yet" : " · all sent to Home Assistant");
-  $("psnSaveBar").hidden = !waiting;
+  $("psnSaveText").textContent = waiting ? waiting + (waiting === 1 ? " tick is" : " ticks are") + " not saved yet. Saving sends the ticked games to Home Assistant right away." :
+    "The ticks are saved. Send the ticked games to Home Assistant again whenever you like.";
+  $("psnSave").textContent = waiting ? "Save and send to Home Assistant" : "Send to Home Assistant now";
+  $("psnDiscard").hidden = !waiting;
+  $("psnSaveBar").classList.toggle("waiting", !!waiting);
   var rows = sortBy(shown.filter(function (r) { return pg.filter === "all" || (pg.filter === "ticked" ? r.ha : r.where === pg.filter); }), sorts.psn);
   $("psnRows").innerHTML = rows.map(function (r) {
     var g = r.g, con = g.console || {}, icon = g.icon || "api/game-icon/" + encodeURIComponent(g.title_id || g.set);
