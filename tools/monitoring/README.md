@@ -14,4 +14,6 @@ The dashboard has two rows:
 - Console: temperatures, power, fan, CPU per core, clocks, frame rate, free space, memory, top processes, ps5-ha's own CPU use and play time.
 - Trophies: earned totals, progress per game, grades, last played games and every earned trophy with its date. These come from the trophy files of the user signed in on the console, so they are there even when no game runs.
 
+The data source is a choice at the top, so the same file imports into a Grafana of your own.
+
 `grafana/dashboards/ps5.json` is provisioned read-only. To change it, edit it in Grafana, export the JSON and replace the file.

@@ -34,7 +34,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "max(ps5_temperature_celsius)",
      "legendFormat": "",
@@ -80,7 +80,7 @@
    "id": 2,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -96,7 +96,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_power_watts",
      "legendFormat": "",
@@ -135,7 +135,7 @@
    "id": 3,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 4,
@@ -151,7 +151,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_fan_duty_ratio",
      "legendFormat": "",
@@ -190,7 +190,7 @@
    "id": 4,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 8,
@@ -206,7 +206,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "avg(ps5_cpu_usage_ratio)",
      "legendFormat": "",
@@ -245,7 +245,7 @@
    "id": 5,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -261,7 +261,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_fps",
      "legendFormat": "",
@@ -300,7 +300,7 @@
    "id": 6,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 16,
@@ -316,7 +316,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_uptime_seconds",
      "legendFormat": "",
@@ -354,7 +354,7 @@
    "id": 7,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 20,
@@ -370,7 +370,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_temperature_celsius",
      "legendFormat": "{{sensor}}",
@@ -403,7 +403,7 @@
    "id": 8,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -419,7 +419,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_power_watts",
      "legendFormat": "total",
@@ -428,7 +428,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_power_rail_watts",
      "legendFormat": "{{name}} {{rail}}",
@@ -461,7 +461,7 @@
    "id": 9,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -477,7 +477,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_cpu_usage_ratio",
      "legendFormat": "core {{core}}",
@@ -512,7 +512,7 @@
    "id": 10,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -528,7 +528,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_soc_clock_hertz{name=\"gpu\"}",
      "legendFormat": "GPU",
@@ -537,7 +537,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_cpu_frequency_hertz",
      "legendFormat": "CPU",
@@ -570,7 +570,7 @@
    "id": 11,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -586,7 +586,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_fps",
      "legendFormat": "fps",
@@ -620,7 +620,7 @@
    "id": 12,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -636,7 +636,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_fan_duty_ratio",
      "legendFormat": "fan",
@@ -671,7 +671,7 @@
    "id": 13,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -687,7 +687,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_filesystem_avail_bytes{mountpoint=~\"/user|/data|/mnt/ext[0-9]|/mnt/usb[0-9]\"}",
      "legendFormat": "{{mountpoint}}",
@@ -720,7 +720,7 @@
    "id": 14,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -736,7 +736,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_direct_memory_bytes",
      "legendFormat": "direct memory",
@@ -745,7 +745,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_memory_wired_bytes",
      "legendFormat": "wired",
@@ -754,7 +754,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_swap_size_bytes - ps5_swap_free_bytes",
      "legendFormat": "swap used",
@@ -787,7 +787,7 @@
    "id": 15,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -803,7 +803,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "topk(10, rate(ps5_process_cpu_seconds_total{name!~\"(?i).*idle.*\"}[5m]))",
      "legendFormat": "{{name}}",
@@ -836,7 +836,7 @@
    "id": 16,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -852,7 +852,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "topk(10, ps5_process_resident_bytes)",
      "legendFormat": "{{name}}",
@@ -885,7 +885,7 @@
    "id": 17,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -901,7 +901,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "rate(ps5_process_cpu_seconds_total{name=\"ps5-hass.elf\"}[5m])",
      "legendFormat": "CPU (share of one core)",
@@ -910,7 +910,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_exporter_scrape_seconds",
      "legendFormat": "scrape time (s)",
@@ -943,7 +943,7 @@
    "id": 18,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -959,7 +959,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_play_run_seconds",
      "legendFormat": "this run {{title_id}}",
@@ -968,7 +968,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_play_today_seconds",
      "legendFormat": "today {{title_id}}",
@@ -1001,7 +1001,7 @@
    "id": 19,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -1030,7 +1030,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sum(ps5_play_total_seconds)",
      "legendFormat": "",
@@ -1068,7 +1068,7 @@
    "id": 21,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -1084,7 +1084,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sum(ps5_play_sessions_total)",
      "legendFormat": "",
@@ -1122,7 +1122,7 @@
    "id": 22,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 8,
@@ -1138,7 +1138,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "count(ps5_play_total_seconds)",
      "legendFormat": "",
@@ -1176,7 +1176,7 @@
    "id": 23,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 16,
@@ -1192,7 +1192,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sort_desc(ps5_play_total_seconds)",
      "legendFormat": "{{game}}",
@@ -1225,7 +1225,7 @@
    "id": 24,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -1241,7 +1241,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_play_sessions_total",
      "legendFormat": "",
@@ -1253,7 +1253,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "ps5_play_last_timestamp_seconds * 1000",
      "legendFormat": "",
@@ -1315,7 +1315,7 @@
    "id": 25,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -1344,7 +1344,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sum(ps5_trophies_earned)",
      "legendFormat": "",
@@ -1382,7 +1382,7 @@
    "id": 27,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -1398,7 +1398,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sum(ps5_trophies_earned{grade=\"platinum\"})",
      "legendFormat": "",
@@ -1436,7 +1436,7 @@
    "id": 28,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 6,
@@ -1452,7 +1452,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "count(ps5_trophy_progress_ratio)",
      "legendFormat": "",
@@ -1490,7 +1490,7 @@
    "id": 29,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -1506,7 +1506,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "count(ps5_trophy_progress_ratio == 1) or vector(0)",
      "legendFormat": "",
@@ -1544,7 +1544,7 @@
    "id": 30,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 18,
@@ -1560,7 +1560,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sort_desc(ps5_trophy_progress_ratio)",
      "legendFormat": "{{game}}",
@@ -1595,7 +1595,7 @@
    "id": 31,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -1611,7 +1611,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sum by (grade) (ps5_trophies_earned)",
      "legendFormat": "{{grade}}",
@@ -1706,7 +1706,7 @@
    "id": 32,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -1722,7 +1722,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sort_desc(ps5_trophy_set_changed_timestamp_seconds) * 1000",
      "legendFormat": "",
@@ -1779,7 +1779,7 @@
    "id": 33,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 12,
@@ -1795,7 +1795,7 @@
     {
      "datasource": {
       "type": "prometheus",
-      "uid": "prometheus"
+      "uid": "${datasource}"
      },
      "expr": "sort_desc(ps5_trophy_earned_timestamp_seconds) * 1000",
      "legendFormat": "",
@@ -1912,7 +1912,7 @@
    "id": 34,
    "datasource": {
     "type": "prometheus",
-    "uid": "prometheus"
+    "uid": "${datasource}"
    },
    "gridPos": {
     "x": 0,
@@ -1923,7 +1923,17 @@
   }
  ],
  "templating": {
-  "list": []
+  "list": [
+   {
+    "name": "datasource",
+    "label": "Data source",
+    "type": "datasource",
+    "query": "prometheus",
+    "current": {},
+    "hide": 0,
+    "refresh": 1
+   }
+  ]
  },
  "annotations": {
   "list": [

@@ -28,6 +28,7 @@ to [Home Assistant](https://www.home-assistant.io/):
   account combined with what is on the console.
 - 📸 **Screenshots and videos** of the console in Home Assistant's media browser.
 - 🔔 **Notifications on the TV**, rest mode, power off, starting payloads.
+- 📈 **Prometheus metrics** on `/metrics`, with a Grafana dashboard to go with them.
 - 🖥️ **A web page** on `http://<console-ip>:9161` with every value live, and all settings.
 
 Integrations that run on a PC and ask the PlayStation Network know whether the console is on and what it plays.
@@ -165,9 +166,51 @@ The settings sit on the same page: what Home Assistant gets, and which measureme
 <p align="center"><img src="./docs/screenshots/page-overview.png" width="900" alt="The whole page" /></p>
 </details>
 
-`http://<console-ip>:9161/metrics` serves the same values as Prometheus text; `tools/monitoring/` holds a Prometheus
-and Grafana stack with a PS5 dashboard. `node tools/preview.mjs` shows the page with made-up values, without a
+`node tools/preview.mjs` shows the page with made-up values, without a
 console; `node tools/make-demo.mjs` builds the demo under `docs/demo`.
+
+## 📈 Prometheus and Grafana
+
+Home Assistant is one way to use the measurements. The other needs no Home Assistant at all: ps5-ha serves
+everything it measures at `http://<console-ip>:9161/metrics`, in the text format Prometheus reads.
+
+```
+ps5_temperature_celsius{sensor="cpu"} 63
+ps5_power_watts 167.6
+ps5_cpu_usage_ratio{core="0"} 0.31
+ps5_filesystem_free_bytes{mountpoint="/user",fstype="bfs"} 326214287360
+ps5_play_total_seconds{title_id="PPSA38500",game="Grand Theft Auto VI"} 65051
+ps5_trophies_earned{set="NPWR51746_00",game="Ghost of Yōtei",grade="gold"} 2
+```
+
+That is some sixty metrics: temperatures per sensor, power per rail, load and clock per core, fan, frame rate, file
+systems, memory, every process, play time per game, and the trophies with the date each was earned.
+
+### A ready dashboard
+
+`tools/monitoring/` holds Prometheus and Grafana for Docker, with a PS5 dashboard set up.
+
+1. Copy `tools/monitoring/prometheus/targets.example.json` to `targets.json` next to it and put the console's
+   address in it.
+2. With a password set for the web page, uncomment `basic_auth` in `prometheus/prometheus.yml` and enter it.
+3. In `tools/monitoring` run `docker compose up -d`.
+4. Open `http://localhost:3000`. The dashboard "PS5" is the home page.
+
+Prometheus scrapes the console and keeps 90 days. A console that is off shows as a gap.
+
+<p align="center"><img src="./docs/screenshots/grafana-console.png" width="900" alt="Grafana: the console's measurements" /></p>
+
+Play time per game, with sessions and the last day played:
+
+<p align="center"><img src="./docs/screenshots/grafana-play-time.png" width="900" alt="Grafana: play time" /></p>
+
+Trophies: progress per game, the grades and every earned trophy with its date:
+
+<p align="center"><img src="./docs/screenshots/grafana-trophies.png" width="900" alt="Grafana: trophies" /></p>
+
+**Your own Grafana:** add the console to your Prometheus as a target (`<console-ip>:9161`, path `/metrics`) and
+import `tools/monitoring/grafana/dashboards/ps5.json` under *Dashboards → New → Import*. The dashboard has a choice of
+the data source at the top.
 
 ## 📦 What Home Assistant gets
 
