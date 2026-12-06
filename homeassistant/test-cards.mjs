@@ -58,4 +58,8 @@ assert.equal(fromConsole.lastTrophy.icon, "b/x.png");
 assert.equal(fromConsole.played, 14);
 assert.equal(fromConsole.platform, "PS5");
 assert.equal(gameRow({ name: "No cups" }).lastTrophy, null);
+// The PC version of a PS5 game is no console: it never shows as a platform.
+assert.deepEqual(JSON.parse(JSON.stringify(gameRow({ platform: "PS5,PSPC" }).plats)), ["PS5"]);
+assert.equal(gameRow({ platform: "PS5,PSPC" }).platform, "PS5");
+assert.deepEqual(JSON.parse(JSON.stringify(gameRow({ title_id: "CUSA00001" }).plats)), ["PS4"]);
 console.log("ps5-cards: all checks passed");
