@@ -1,3 +1,8 @@
+## ps5-ha 0.47.1
+
+- Web page: "Connect to Home Assistant" and "What Home Assistant gets" fold like the trophy box; the comparison
+  lists waking from rest mode as a point of ha_ps5.
+
 ## integration ha_ps5 0.6.0
 
 - Pairing for waking in ha_ps5's options: type the PIN from the PS5's Link Device screen, ha_ps5 registers as a

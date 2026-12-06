@@ -364,9 +364,9 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
     <div class="card fade"><h2>Network</h2><div id="net"></div><h2 style="margin-top:20px">Memory</h2><div class="bars" id="mem"></div></div>
   </div>
 
-  <div class="card section fade" id="connectCard">
+  <div class="card section fade fold" id="connectCard">
     <h2>Connect to Home Assistant <small id="wayNow"></small></h2>
-    <p class="cw-lead">Pick how Home Assistant gets this PS5's values. Both ways make the same entities: live values, games, trophies, buttons and notifications. The ha_ps5 integration adds screenshots and videos to Home Assistant's media browser, and it fetches the PlayStation Network data when this PS5 cannot.</p>
+    <p class="cw-lead">Pick how Home Assistant gets this PS5's values. Both ways make the same entities: live values, games, trophies, buttons and notifications. The ha_ps5 integration adds screenshots and videos to Home Assistant's media browser, wakes this PS5 from rest mode, and fetches the PlayStation Network data when this PS5 cannot.</p>
     <div class="cw-ways">
       <button class="cw-way" data-way="mqtt" type="button">
         <div class="cw-t"><span class="cw-radio"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/></svg>MQTT</div>
@@ -387,6 +387,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
       <div>Rest mode, power off, start a game, notifications</div><div class="c y">✓</div><div class="c y">✓</div>
       <div>Screenshots and videos in the media browser</div><div class="c n">–</div><div class="c y">✓</div>
       <div>PlayStation Network data when this PS5 cannot reach Sony</div><div class="c n">–</div><div class="c y">✓</div>
+      <div>Wake the PS5 from rest mode</div><div class="c n">–</div><div class="c y">✓</div>
       <div>Works without an MQTT broker</div><div class="c n">–</div><div class="c y">✓</div>
     </div>
     <div class="cw-part" id="wayMqtt">
@@ -419,7 +420,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
         <label class="f">Web page password <small style="color:var(--faint)">Optional: the page asks for it, any user name</small><div class="pw"><input type="password" id="webpass" autocomplete="new-password"><button type="button" id="webpassRemove">Remove</button></div></label>
   </div>
 
-  <div class="card section fade" id="sendCard">
+  <div class="card section fade fold" id="sendCard">
     <h2>What Home Assistant gets <small>for either way</small></h2>
     <div class="cw-sw3">
         <div class="switch"><div><b>Trophies</b><small>Trophy progress, the latest trophy, the trophy games and their history in Home Assistant</small></div><input type="checkbox" id="trophies"></div>
@@ -1150,7 +1151,9 @@ if (!DEMO) getJSON("api/psn/status").then(function (r) {
   psnState.status = r; psnRender(); psnMode();
   if (r.signed_in) $("psnMsg").textContent = "renews by itself for " + r.refresh_days + " more days";
 }).catch(function () {});
-$("psnCard").querySelector("h2").addEventListener("click", function () { $("psnCard").classList.toggle("closed"); });
+["psnCard", "connectCard", "sendCard"].forEach(function (id) {
+  $(id).querySelector("h2").addEventListener("click", function () { $(id).classList.toggle("closed"); });
+});
 $("psnConnect").addEventListener("click", psnConnect);
 $("psnForget").addEventListener("click", function () {
   psnCall("POST", "api/psn/forget").then(function (r) { $("psnReadOut").innerHTML = ""; pg.data = null; pg.asked = false; $("psnMsg").textContent = "Forgotten"; psnState.status = r; psnRender(); psnMode(); });
