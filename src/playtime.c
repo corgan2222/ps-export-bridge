@@ -74,7 +74,9 @@ bool playtime_save(const playtime* p, const char* path)
 	if (!f) return false;
 	fprintf(f, "%s\n", p->day);
 	for (int i = 0; i < p->count; i++) fprintf(f, "%s %.0f\n", p->today[i].id, p->today[i].s);
-	if (fclose(f) != 0 || rename(temporary, path) != 0) {
+	/* On the disk before the name changes: a power cut must not leave an empty file under the real name. */
+	const bool flushed = fflush(f) == 0 && fsync(fileno(f)) == 0;
+	if (fclose(f) != 0 || !flushed || rename(temporary, path) != 0) {
 		remove(temporary);
 		return false;
 	}
