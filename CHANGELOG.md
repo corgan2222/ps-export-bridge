@@ -1,3 +1,11 @@
+## ps5-ha 0.41.3 · cards 0.6.1
+
+- A restart of ps5-ha no longer thins out the games in Home Assistant: with the account in use a game is sent
+  only once the account's lists and the game's trophies are read again, at the latest after ten minutes. Before,
+  every game went out at once without them and came back whole minutes later.
+- Cards: play time reads in weeks and days ("6w 3d", "3d 18h"), the grade chips are narrower, and the trophy
+  count stands inside its bar.
+
 ## cards 0.6.0
 
 - The games table has filters: by platform, and by how far a game is (100%, started, not started, played).
