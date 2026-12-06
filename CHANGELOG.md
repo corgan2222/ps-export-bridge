@@ -2,6 +2,7 @@
 
 - `custom:ps5-dashboard-card`: the whole page in one card, laid out like the web page, for a panel view. Optional
   PlayStation Network account in the header.
+- With extended values on, the dashboard card adds the CPU cores, the power rails and the SoC sensors.
 - Every card has a visual editor with a device choice; `prefix` stays as the fallback.
 - Now playing: `idle: hide` hides the card while no game runs, `fps_minutes` sets the length of the curve.
 - Trophy lights blueprint: no `flash` (Philips Hue dropped the colour with it), one second by default.
