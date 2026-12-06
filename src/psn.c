@@ -207,6 +207,12 @@ static long via_relay(const char* url, bool post, const char* body, const char (
 	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8L);
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
 	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+	/* Plain http stays allowed: Home Assistant sits in the home network. An https relay is checked against the same
+	   CA roots as Sony. */
+	struct curl_blob roots = { (void*)CACERT_PEM, sizeof(CACERT_PEM) - 1, CURL_BLOB_NOCOPY };
+	curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &roots);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
 	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
 	curl_easy_setopt(curl, CURLOPT_POSTFIELDS, post ? body : "");
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_body);
