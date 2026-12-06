@@ -1,3 +1,12 @@
+## ps5-ha 0.34.0
+
+- The PlayStation Network box lists the console's games and the account's side by side, one row per trophy set:
+  what each side has earned, which one is ahead, and the play time here and on the account. A game that is gone
+  from the console still has its row, and played games without a trophy set follow. "PS5 only" limits the list.
+- `/api/psn/games` (and `/api/psn/games/PS5`) answers the same as JSON. ps5-ha joins the two sides by the trophy
+  set, and play time by the title ID, one of the same game's other title IDs, or the name. Sony's lists are read
+  when the page asks, at most every ten minutes. Nothing goes to Home Assistant yet.
+
 ## ps5-ha 0.33.1
 
 - "Connect" no longer reports "could not save" although the NPSSO was saved: the check after saving failed on the

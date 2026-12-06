@@ -43,4 +43,37 @@ bool psn_request_data(psn_request* r, const char* path, const char* access_token
 /* A whole number of a JSON answer by its key, e.g. "totalItemCount"; fallback when the key is not there. */
 long long psn_number(const char* json, const char* key, long long fallback);
 
+/* Sony's lists, read without a JSON tree: an answer with 20 played games is 100 KB and thousands of nodes. */
+typedef struct {
+	char set[16];      /* NPWRnnnnn_nn */
+	char service[12];  /* "trophy2" for PS5 sets, "trophy" for older ones */
+	char name[96];
+	char platform[16]; /* "PS5", "PS4", "PS4,PS5", ... */
+	char icon[192];
+	int progress;      /* percent */
+	int earned;
+	int trophies;      /* all of the set, add-on groups included */
+	char updated[32];  /* "2025-12-04T19:16:41Z", "" when unknown */
+} psn_set;
+
+typedef struct {
+	char title_id[16]; /* PPSAnnnnn, without Sony's "_00" */
+	char ids[160];     /* every title ID of the same game, as Sony lists them: other regions and platforms */
+	char name[96];     /* as the account's language has it */
+	char alias[96];    /* the game's name apart from the language, "" when Sony gives none */
+	char category[24]; /* "ps5_native_game", "ps4_game" */
+	char icon[192];
+	long long seconds; /* play time of the account, on every console */
+	int sessions;
+	char first[32];
+	char last[32];
+} psn_played;
+
+/* The trophy sets of an answer to /trophy/v1/users/me/trophyTitles, at most cap; the count. */
+int psn_sets_from_json(const char* json, psn_set* out, int cap);
+/* The played games of an answer to /gamelist/v2/users/me/titles, at most cap; the count. */
+int psn_played_from_json(const char* json, psn_played* out, int cap);
+/* "PT228H56M33S" in seconds, 0 when it is not such a text. */
+long long psn_duration(const char* iso);
+
 #endif

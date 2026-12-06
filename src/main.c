@@ -5,6 +5,7 @@
  * or a payload. It also sends live events: trophies and downloads from
  * the system's notification database, games started and stopped, ShadowMountPlus storage jobs. The broker is set
  * in config.json, from the web interface on port 9161 or the local API on 127.0.0.1:9160. */
+#include <ctype.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -340,6 +341,7 @@ static void* count_playtime(void* unused)
 
 static bool game_trophies(const char* title_id, trophy_game* out);
 static bool trophy_game_by_set(const char* set, trophy_game* out);
+static int trophy_games_copy(trophy_game* out, int cap);
 static void trophy_games_json(bool full, bool stale, const char* chosen, const char* off, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
 static void playtime_json(const char* chosen, const char* off, bool trophies, Buf* b);
@@ -723,6 +725,14 @@ static void handle_web(const char* method, const char* path, const char* head, c
 			psn_status(&b);
 		} else if (get && strcmp(what, "overview") == 0) {
 			psn_overview(&b);
+		} else if (get && strncmp(what, "games", 5) == 0 && (what[5] == 0 || what[5] == '/')) {
+			/* /api/psn/games, or /api/psn/games/PS5 for one platform (several with commas). */
+			static trophy_game console[128];
+			char platforms[32] = "";
+			for (size_t i = 0; what[5] && what[6 + i] && i + 1 < sizeof(platforms); i++)
+				if (isalnum((unsigned char)what[6 + i]) || what[6 + i] == ',') platforms[i] = what[6 + i], platforms[i + 1] = 0;
+				else break;
+			psn_games(&b, console, trophy_games_copy(console, 128), platforms);
 		} else if (get || !same_site(head)) {
 			out->code = get ? 404 : 403;
 			snprintf(scratch, cap, get ? "{\"error\":\"not found\"}" : "{\"error\":\"only from the page itself\"}");
@@ -1750,6 +1760,28 @@ static int ha_games(const config* c, trophy_game* out, int cap)
 		out[at].last_played = p->last;
 	}
 	return n;
+}
+
+/* Every game with trophy progress as it is now, with its play time here, at most cap; the count. */
+static int trophy_games_copy(trophy_game* out, int cap)
+{
+	static playtotals totals;
+	refresh_trophy_games(false);
+	pthread_mutex_lock(&g_tgames_lock);
+	const int count = g_tgames_count < cap ? g_tgames_count : cap;
+	memcpy(out, g_tgames, sizeof(trophy_game) * (size_t)count);
+	pthread_mutex_unlock(&g_tgames_lock);
+	pthread_mutex_lock(&g_playtime_lock);
+	totals = g_totals;
+	pthread_mutex_unlock(&g_playtime_lock);
+	for (int i = 0; i < totals.count; i++)
+		for (int k = 0; k < count; k++)
+			if (out[k].title_id[0] && strcmp(out[k].title_id, totals.t[i].id) == 0) {
+				out[k].played_s = totals.t[i].s;
+				out[k].sessions = totals.t[i].sessions;
+				out[k].last_played = totals.t[i].last;
+			}
+	return count;
 }
 
 /* The trophy images up to 0.23 (image.ps5_trophies_<set>) go, once. */

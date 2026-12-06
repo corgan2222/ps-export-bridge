@@ -19,6 +19,7 @@
 #include "../src/playtime.h"
 #include "../src/power.h"
 #include "../src/nanodns.h"
+#include "../src/psn_merge.h"
 #include "../src/psn_proto.h"
 #include "../src/trophies.h"
 #include "../src/sources.h"
@@ -1346,6 +1347,68 @@ static void test_psn(void)
 	                                   psn_number("{\"a\": 7}", "a", -1) == 7 && psn_number("{}", "a", -1) == -1 && psn_number(NULL, "a", -1) == -1);
 }
 
+static void test_psn_lists(void)
+{
+	/* Shaped like Sony's answers of 2026-12-06, with invented games. */
+	const char titles[] =
+	    "{\"trophyTitles\":[{\"npServiceName\":\"trophy2\",\"npCommunicationId\":\"NPWR11111_00\",\"trophyTitleName\":\"Star \\\"Run\\\" \\u00ae\","
+	    "\"trophyTitleIconUrl\":\"https://example.invalid/a.png\",\"trophyTitlePlatform\":\"PS5\",\"definedTrophies\":{\"bronze\":28,\"silver\":15,"
+	    "\"gold\":2,\"platinum\":1},\"progress\":25,\"earnedTrophies\":{\"bronze\":12,\"silver\":3,\"gold\":0,\"platinum\":0},"
+	    "\"lastUpdatedDateTime\":\"2025-12-04T19:16:41Z\"},\n {\"npServiceName\":\"trophy\",\"npCommunicationId\":\"NPWR22222_00\","
+	    "\"trophyTitleName\":\"Old Road\",\"trophyTitlePlatform\":\"PS4\",\"definedTrophies\":{\"bronze\":10,\"silver\":0,\"gold\":0,\"platinum\":0},"
+	    "\"progress\":100,\"earnedTrophies\":{\"bronze\":10,\"silver\":0,\"gold\":0,\"platinum\":0}}],\"totalItemCount\":2}";
+	const char games[] =
+	    "{\"titles\":[{\"titleId\":\"PPSA01111_00\",\"name\":\"STAR RUN\",\"imageUrl\":\"https://example.invalid/b.png\",\"category\":\"ps5_native_game\","
+	    "\"playCount\":24,\"concept\":{\"id\":1,\"titleIds\":[\"CUSA01111_00\",\"PPSA01111_00\",\"PPSA09999_00\"],\"name\":\"Wrong name\","
+	    "\"media\":{\"images\":[{\"url\":\"https://example.invalid/c.png\",\"type\":\"MASTER\"}]}},\"firstPlayedDateTime\":\"2023-02-10T18:00:00.12Z\","
+	    "\"lastPlayedDateTime\":\"2025-12-04T19:20:00Z\",\"playDuration\":\"PT228H56M33S\"},"
+	    "{\"titleId\":\"CUSA03333_00\",\"name\":\"No Cups\",\"category\":\"ps4_game\",\"playCount\":2,\"playDuration\":\"PT45M\"}],"
+	    "\"nextOffset\":2,\"totalItemCount\":2}";
+	static psn_set sets[4];
+	static psn_played played[4];
+	const int set_count = psn_sets_from_json(titles, sets, 4), played_count = psn_played_from_json(games, played, 4);
+	ok("psn: the trophy sets of an answer", set_count == 2 && strcmp(sets[0].set, "NPWR11111_00") == 0 &&
+	       strcmp(sets[0].name, "Star \"Run\" \xc2\xae") == 0 && strcmp(sets[0].platform, "PS5") == 0 && sets[0].progress == 25 &&
+	       sets[0].earned == 15 && sets[0].trophies == 46 && strcmp(sets[0].updated, "2025-12-04T19:16:41Z") == 0 &&
+	       strcmp(sets[1].service, "trophy") == 0 && sets[1].earned == 10 && sets[1].updated[0] == 0);
+	ok("psn: the played games of an answer, the game's own name and not its concept's", played_count == 2 &&
+	       strcmp(played[0].title_id, "PPSA01111") == 0 && strcmp(played[0].name, "STAR RUN") == 0 && played[0].sessions == 24 &&
+	       played[0].seconds == 228 * 3600 + 56 * 60 + 33 && strstr(played[0].ids, "PPSA09999_00") && strcmp(played[0].alias, "Wrong name") == 0 && played[1].seconds == 45 * 60 &&
+	       strcmp(played[1].first, "") == 0);
+	ok("psn: a duration", psn_duration("PT1H") == 3600 && psn_duration("PT12.6S") == 13 && psn_duration("soon") == 0 && psn_duration(NULL) == 0);
+	ok("psn: a cut answer or another one has no entries", psn_sets_from_json("{\"trophyTitles\":[{\"npCommunicationId\":\"NPWR1", sets, 4) == 0 &&
+	       psn_sets_from_json("{\"error\":{\"message\":\"no\"}}", sets, 4) == 0 && psn_played_from_json(NULL, played, 4) == 0);
+	psn_sets_from_json(titles, sets, 4);
+
+	/* The console: the first set, one trophy ahead and with another region's title; and a set the account lacks. */
+	static trophy_game console[2];
+	static char text[8192];
+	Buf b;
+	memset(console, 0, sizeof(console));
+	snprintf(console[0].set, sizeof(console[0].set), "NPWR11111_00");
+	snprintf(console[0].title_id, sizeof(console[0].title_id), "PPSA09999");
+	snprintf(console[0].name, sizeof(console[0].name), "Star Run");
+	console[0].s.earned = 16;
+	console[0].s.total = 46;
+	console[0].played_s = 7200;
+	snprintf(console[1].set, sizeof(console[1].set), "NPWR33333_00");
+	snprintf(console[1].name, sizeof(console[1].name), "Offline Only");
+	buf_init(&b, text, sizeof(text));
+	psn_merge_json(console, 2, sets, set_count, played, played_count, "", &b);
+	ok("psn merge: one row per set, the console ahead, the account's play time through the game's other title ID",
+	   !b.truncated && strstr(text, "{\"status\":\"console ahead\",\"set\":\"NPWR11111_00\",\"title_id\":\"PPSA09999\",\"platform\":\"PS5\",\"name\":\"Star Run\"") &&
+	       strstr(text, "\"console\":{\"progress\":0,\"earned\":16,\"trophies\":46,\"last_earned\":0,\"seconds\":7200,\"sessions\":0}") &&
+	       strstr(text, "\"psn\":{\"progress\":25,\"earned\":15,\"trophies\":46,\"updated\":\"2025-12-04T19:16:41Z\",\"service\":\"trophy2\"}") &&
+	       strstr(text, "\"psn_play\":{\"seconds\":824193,\"sessions\":24,\"first\":\"2023-02-10T18:00:00.12Z\""));
+	ok("psn merge: sets of one side only, and a played game without trophies",
+	   strstr(text, "{\"status\":\"console only\",\"set\":\"NPWR33333_00\"") && strstr(text, "{\"status\":\"psn only\",\"set\":\"NPWR22222_00\"") &&
+	       strstr(text, "\"played_without_trophies\":[{\"sessions\":2,\"title_id\":\"CUSA03333\",\"platform\":\"PS4\",\"name\":\"No Cups\""));
+	buf_init(&b, text, sizeof(text));
+	psn_merge_json(console, 2, sets, set_count, played, played_count, "PS5", &b);
+	ok("psn merge: one platform only", strstr(text, "NPWR11111_00") && strstr(text, "NPWR33333_00") && !strstr(text, "NPWR22222_00") &&
+	                                       !strstr(text, "CUSA03333"));
+}
+
 static void test_nanodns(void)
 {
 	/* The overrides and exceptions nanoDNS ships with, and its three upstream servers. */
@@ -1372,6 +1435,7 @@ int main(void)
 {
 	test_nanodns();
 	test_psn();
+	test_psn_lists();
 	test_mqtt();
 	test_sources();
 	test_discovery();

@@ -12,6 +12,7 @@
 #include "config.h"
 #include "json.h"
 #include "nanodns.h"
+#include "psn_merge.h"
 #include "psn_proto.h"
 
 #define PSN_PATH CONFIG_DIRECTORY "/psn.json"
@@ -386,4 +387,62 @@ void psn_overview(Buf* b)
 	if (fetch("/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&limit=1&offset=0", body, sizeof(body)))
 		buf_addf(b, ",\"played_games\":%lld", psn_number(body, "totalItemCount", -1));
 	buf_addf(b, ",\"error\":\"%s\"}", g.error);
+}
+
+/* ---- the account's lists ---- */
+
+#define PSN_SETS_MAX 1024
+#define PSN_LISTS_FRESH_S 600 /* asked again after this; a page of the lists is a request to Sony each */
+
+static psn_set g_sets[PSN_SETS_MAX];
+static psn_played g_played[PSN_SETS_MAX];
+static int g_set_count, g_played_count;
+static long long g_lists_at; /* unix seconds of the last full read, 0 for never */
+
+/* Reads both lists page by page; false with g.error set, and the lists as they were. */
+static bool read_lists(void)
+{
+	static char body[192 * 1024]; /* 20 played games are about 100 KB, 100 trophy sets about 75 KB (2026-12-06) */
+	static psn_set sets[PSN_SETS_MAX];
+	static psn_played played[PSN_SETS_MAX];
+	char path[160];
+	int set_count = 0, played_count = 0;
+	for (long long total = 1; set_count < total && set_count < PSN_SETS_MAX;) {
+		snprintf(path, sizeof(path), "/trophy/v1/users/me/trophyTitles?limit=100&offset=%d", set_count);
+		if (!fetch(path, body, sizeof(body))) return false;
+		const int n = psn_sets_from_json(body, sets + set_count, PSN_SETS_MAX - set_count);
+		total = psn_number(body, "totalItemCount", 0);
+		if (n == 0) break;
+		set_count += n;
+	}
+	for (long long total = 1; played_count < total && played_count < PSN_SETS_MAX;) {
+		snprintf(path, sizeof(path), "/gamelist/v2/users/me/titles?categories=ps4_game,ps5_native_game&limit=20&offset=%d", played_count);
+		if (!fetch(path, body, sizeof(body))) return false;
+		const int n = psn_played_from_json(body, played + played_count, PSN_SETS_MAX - played_count);
+		/* The count stands behind the list, after 100 KB: the last one in the answer is the answer's own. */
+		const char* count = NULL;
+		for (const char* at = body; (at = strstr(at, "\"totalItemCount\":")); at++) count = at;
+		total = psn_number(count, "totalItemCount", 0);
+		if (n == 0) break;
+		played_count += n;
+	}
+	memcpy(g_sets, sets, sizeof(psn_set) * (size_t)set_count);
+	memcpy(g_played, played, sizeof(psn_played) * (size_t)played_count);
+	g_set_count = set_count;
+	g_played_count = played_count;
+	g_lists_at = (long long)time(NULL);
+	return true;
+}
+
+void psn_games(Buf* b, const trophy_game* console, int console_count, const char* platforms)
+{
+	const long long now = (long long)time(NULL);
+	if ((!g_lists_at || now - g_lists_at > PSN_LISTS_FRESH_S) && !read_lists() && !g_lists_at) {
+		buf_addf(b, "{\"ok\":false,\"error\":\"%s\"}", g.error);
+		return;
+	}
+	buf_addf(b, "{\"ok\":true,\"age_seconds\":%lld,\"trophy_sets\":%d,\"played_games\":%d,\"error\":\"%s\",\"lists\":",
+	         (long long)time(NULL) - g_lists_at, g_set_count, g_played_count, g.error);
+	psn_merge_json(console, console_count, g_sets, g_set_count, g_played, g_played_count, platforms, b);
+	buf_addf(b, "}");
 }
