@@ -32,6 +32,7 @@
 #include "mqtt.h"
 #include "notifications.h"
 #include "playtime.h"
+#include "psn.h"
 #include "power.h"
 #include "procs.h"
 #include "trophies.h"
@@ -695,6 +696,18 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		} else {
 			snprintf(scratch, cap, "{\"error\":\"no icon\"}");
 		}
+		return;
+	}
+	if (strncmp(path, "/api/psn/reach", 14) == 0 && (path[14] == 0 || path[14] == '/') && strcmp(method, "GET") == 0) {
+		/* Experimental: whether the console reaches the PlayStation Network over HTTPS; /api/psn/reach/<IPv4> asks
+		   the trophy server at that address as well. Asks when called, never by itself, and holds this web server
+		   for as long as the requests take. */
+		const char* address = path[14] ? path + 15 : "";
+		bool plain = strlen(address) <= 15;
+		for (const char* c = address; plain && *c; c++) plain = (*c >= '0' && *c <= '9') || *c == '.';
+		Buf b;
+		buf_init(&b, scratch, cap);
+		psn_probe(&b, plain ? address : "");
 		return;
 	}
 	if (strncmp(path, "/api/trophies/", 14) == 0 && strcmp(method, "GET") == 0) {

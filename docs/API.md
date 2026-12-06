@@ -43,3 +43,11 @@ A `PUT` is saved to `/data/ps5-ha/config.json` (0600) and the payload connects a
 `name` and `description` are in German where the set has German texts, `name_en` and `description_en` in English;
 either pair is left out when the set lacks it. `404` for a set the console has no trophy data for.
 `/api/trophy-games` and `/api/playtime` carry `platform` per game: `PS5`, `PS4`, or empty when unknown.
+
+## Reaching the PlayStation Network (experimental)
+
+`GET /api/psn/reach` asks Sony's sign-in server, the trophy server and GitHub once over HTTPS and answers per
+request `curl` (curl's result, 0 for none), `error`, the HTTP `status`, the `ip` the name resolved to and the
+`seconds` taken. `GET /api/psn/reach/<IPv4>` adds a request to the trophy server at that address. A status of 400
+or 401 means the server was reached: nothing signs in here. The call holds the web server until the requests are
+through, up to about half a minute.
