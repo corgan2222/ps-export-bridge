@@ -201,7 +201,8 @@ void psn_probe(Buf* b, const char* address_given)
 
 /* ---- the NPSSO and the tokens ---- */
 
-static void save(void)
+/* False when the file could not be written in full. */
+static bool save(void)
 {
 	/* The NPSSO and the refresh token only: letters, digits and a few signs, so they need no escaping. The access
 	   token lasts an hour and is asked for again after a restart. */
@@ -209,9 +210,11 @@ static void save(void)
 	const int n = snprintf(text, sizeof(text), "{\"npsso\":\"%s\",\"refresh\":\"%s\",\"refresh_until\":%lld}\n", g.npsso,
 	                       g.tokens.refresh, g.refresh_until);
 	const int fd = open(PSN_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-	if (fd < 0) return;
-	if (write(fd, text, (size_t)n) != n) unlink(PSN_PATH);
+	if (fd < 0) return false;
+	const bool ok = write(fd, text, (size_t)n) == n;
 	close(fd);
+	if (!ok) unlink(PSN_PATH);
+	return ok;
 }
 
 static void load(void)
@@ -246,8 +249,8 @@ bool psn_set_npsso(const char* npsso, char* error, size_t cap)
 	g.access_until = g.refresh_until = 0;
 	g.error[0] = 0;
 	memcpy(g.npsso, npsso, 65);
-	save();
-	if (access(PSN_PATH, R_OK) != 0) {
+	/* Not access(): it fails for this process on the console although the file is there (seen 2026-12-06). */
+	if (!save()) {
 		snprintf(error, cap, "could not save to " PSN_PATH);
 		return false;
 	}
