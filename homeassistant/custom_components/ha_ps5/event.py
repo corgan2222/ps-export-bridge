@@ -1,10 +1,9 @@
 """The direct way's events, with the event types ps5-ha uses over MQTT, found by comparing what was asked last:
 
 - event.ha_ps5_game: "started" or "stopped" when "game running" changes;
-- event.ha_ps5_trophy: the grade ("bronze" ... "platinum") when the newest trophy changes.
-
-ps5-ha's download and storage events come only over MQTT: they live in the console's notifications as they
-happen, and asking every few seconds would miss most of them.
+- event.ha_ps5_trophy: the grade ("bronze" ... "platinum") when the newest trophy changes;
+- event.ha_ps5_download and event.ha_ps5_storage: what ps5-ha keeps of the console's notifications and of
+  ShadowMountPlus' storage jobs (/api/ha/events), with MQTT's event types and payloads.
 """
 
 from __future__ import annotations
@@ -24,6 +23,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ps5ConfigEntry, add: Add
     data = entry.runtime_data
     if data.coordinator is not None:
         add([GameEvent(data.coordinator, entry), TrophyEvent(data.extras, entry)])
+    if data.events is not None:
+        add([KeptEvent(data.events, entry, "download", "Download", "mdi:download",
+                       ["installed", "ready", "addon_ready", "update_added", "other"]),
+             KeptEvent(data.events, entry, "storage", "Storage job", "mdi:harddisk", ["completed", "failed", "cancelled"])])
 
 
 class GameEvent(Ps5Entity, EventEntity):
@@ -68,4 +71,22 @@ class TrophyEvent(Ps5Entity, EventEntity):
             self._trigger_event(last["grade"], last)
         if last:
             self._seen = key
+        self.async_write_ha_state()
+
+
+class KeptEvent(Ps5Entity, EventEntity):
+    """One kind of the events ps5-ha keeps: each new one of this object fires with its event_type."""
+
+    def __init__(self, coordinator, entry, key: str, name: str, icon: str, types: list[str]) -> None:
+        super().__init__(coordinator, entry, key, name, "event")
+        self._key = key
+        self._attr_icon = icon
+        self._attr_event_types = types
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        for item in self.coordinator.data or []:
+            payload = item.get("payload") or {}
+            if item.get("object") == self._key and payload.get("event_type") in self._attr_event_types:
+                self._trigger_event(payload["event_type"], {k: v for k, v in payload.items() if k != "event_type"})
         self.async_write_ha_state()

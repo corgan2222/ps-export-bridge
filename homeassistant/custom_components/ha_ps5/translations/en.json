@@ -1,32 +1,37 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "PS5 (ps5-ha)",
-        "description": "The console's screenshots and videos in the media browser. Address, port and token stand on ps5-ha's web page, in the box \"Screenshots and videos in Home Assistant\".",
+        "title": "ha_ps5",
+        "description": "Type the console's address and the six-digit code ps5-ha's web page shows under \"Connect to Home Assistant\" → ha_ps5.",
         "data": {
           "host": "Console address",
-          "port": "Port",
-          "token": "Token",
-          "direct": "Talk to ps5-ha directly (no MQTT needed)"
-        },
-        "data_description": {
-          "direct": "The integration asks ps5-ha itself and makes the console's entities. Leave the broker empty in ps5-ha then, or both make the same entities."
+          "code": "Code"
+        }
+      },
+      "code": {
+        "title": "ha_ps5",
+        "description": "Found {model} at {host}. Open ps5-ha's web page on the console's address, port 9161, choose \"ha_ps5\" and type the six-digit code it shows.",
+        "data": {
+          "code": "Code"
         }
       }
     },
     "error": {
-      "cannot_connect": "The console does not answer. Is it on, and does ps5-ha 0.43 or newer run on it?",
-      "invalid_token": "The console refused the token. Copy it again from ps5-ha's web page."
+      "cannot_connect": "The console does not answer. Is it on, and does ps5-ha 0.46 or newer run on it?",
+      "invalid_code": "The console refused the code. It works once and for five minutes: show a new one on ps5-ha's web page.",
+      "too_old": "ps5-ha on the console is older than 0.46 and cannot pair. Update it first."
     },
     "abort": {
-      "already_configured": "This console is already set up."
+      "already_configured": "This console is already set up.",
+      "not_ps5_ha": "This is not ps5-ha."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "PS5 (ps5-ha)",
+        "title": "ha_ps5",
         "data": {
           "direct": "Talk to ps5-ha directly (no MQTT needed)",
           "npsso": "NPSSO (optional)"

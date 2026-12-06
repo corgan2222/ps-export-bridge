@@ -24,10 +24,10 @@ PASSED_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ran
 
 
 class MediaProxyView(HomeAssistantView):
-    """/api/ps5_ha/<entry>/<file|thumb>/<path below the captures folder>."""
+    """/api/ha_ps5/<entry>/<file|thumb>/<path below the captures folder>."""
 
-    url = "/api/ps5_ha/{entry_id}/{kind}/{path:.+}"
-    name = "api:ps5_ha:media"
+    url = "/api/ha_ps5/{entry_id}/{kind}/{path:.+}"
+    name = "api:ha_ps5:media"
     # The media browser plays a signed path and loads small pictures with the user's login.
     requires_auth = True
 
@@ -105,3 +105,51 @@ class MediaProxyView(HomeAssistantView):
             return response
         finally:
             upstream.release()
+
+
+# Sony's servers ps5-ha talks to (src/psn.c); the relay goes nowhere else.
+SONY_HOSTS = ("ca.account.sony.com", "m.np.playstation.com", "psnobj.prod.dl.playstation.net", "image.api.playstation.com")
+
+
+class RelayView(HomeAssistantView):
+    """/api/ha_ps5/relay/<entry>: asks Sony for a console that cannot reach it (ps5-ha's psn.c).
+
+    The console sends Sony's address in X-Relay-URL, the method in X-Relay-Method, each of Sony's headers in an
+    X-Relay-Header, the body as the body, and its token. Sony's status, Location and body go back unchanged:
+    signing in, reading and joining the lists stay on the console.
+    """
+
+    url = "/api/ha_ps5/relay/{entry_id}"
+    name = "api:ha_ps5:relay"
+    requires_auth = False  # the console has no Home Assistant login; its token stands in
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def post(self, request: web.Request, entry_id: str) -> web.StreamResponse:
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain != DOMAIN or request.headers.get("X-PS5-HA-Token") != entry.data.get("token"):
+            return web.Response(status=403, text="not this console")
+        target = request.headers.get("X-Relay-URL", "")
+        host = target.split("/", 3)[2] if target.startswith("https://") and target.count("/") >= 2 else ""
+        if host not in SONY_HOSTS:
+            return web.Response(status=400, text="only Sony's servers")
+        method = "POST" if request.headers.get("X-Relay-Method") == "POST" else "GET"
+        forward: dict[str, str] = {}
+        for line in request.headers.getall("X-Relay-Header", []):
+            name, _, value = line.partition(":")
+            if name.strip() and name.strip().lower() not in ("host", "content-length"):
+                forward[name.strip()] = value.strip()
+        forward.setdefault("User-Agent", "Mozilla/5.0")  # what ps5-ha sends when it reaches Sony itself
+        body = await request.read() if method == "POST" else None
+        session = async_get_clientsession(self.hass)
+        try:
+            async with session.request(method, target, headers=forward, data=body, allow_redirects=False,
+                                       timeout=aiohttp.ClientTimeout(total=25)) as answer:
+                data = await answer.read()
+                out = {"Content-Type": answer.headers.get("Content-Type", "application/octet-stream")}
+                if "Location" in answer.headers:
+                    out["Location"] = answer.headers["Location"]
+                return web.Response(status=answer.status, body=data, headers=out)
+        except (aiohttp.ClientError, TimeoutError) as err:
+            return web.Response(status=502, text=f"Sony did not answer: {err}")

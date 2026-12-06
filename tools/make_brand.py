@@ -1,4 +1,4 @@
-"""Draws the integration's brand images (homeassistant/custom_components/ps5_ha/brand/icon.png, logo.png and their
+"""Draws the integration's brand images (homeassistant/custom_components/ha_ps5/brand/icon.png, logo.png and their
 @2x) without any library: the same mark as the favicon of ps5-ha's web page (web/index.html), a cyan-to-violet
 chevron and dot on a dark rounded square. Our own drawing, no console maker's logo.
 
@@ -10,7 +10,7 @@ import struct
 import zlib
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "homeassistant" / "custom_components" / "ps5_ha" / "brand"
+OUT = Path(__file__).resolve().parent.parent / "homeassistant" / "custom_components" / "ha_ps5" / "brand"
 CYAN, VIOLET, DARK = (0x38, 0xE1, 0xFF), (0x8B, 0x5C, 0xF6), (0x0B, 0x10, 0x20)
 U = 1 / 64  # the favicon's viewBox is 64 x 64
 

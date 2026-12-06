@@ -29,7 +29,7 @@ async def async_get_media_source(hass: HomeAssistant) -> Ps5MediaSource:
 
 
 def _url(entry_id: str, kind: str, path: str) -> str:
-    return f"/api/ps5_ha/{entry_id}/{kind}/{quote(path)}"
+    return f"/api/ha_ps5/{entry_id}/{kind}/{quote(path)}"
 
 
 class Ps5MediaSource(MediaSource):

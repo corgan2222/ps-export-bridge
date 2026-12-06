@@ -1,6 +1,6 @@
-"""Constants of the PS5 (ps5-ha) integration."""
+"""Constants of the ha_ps5 integration."""
 
-DOMAIN = "ps5_ha"
+DOMAIN = "ha_ps5"
 # The start of every entity ID the integration makes: sensor.ha_ps5_temperature where MQTT has sensor.ps5_temperature.
 PREFIX = "ha_ps5"
 
