@@ -90,7 +90,9 @@ static void* sample(void* unused)
 	struct thread_time* list = (struct thread_time*)map;
 	uint32_t idle_tid[LANES];
 	double last_idle[LANES];
+	int have_last[LANES]; /* last_idle holds this lane's idle thread's time of the round before */
 	memset(idle_tid, 0, sizeof(idle_tid));
+	memset(have_last, 0, sizeof(have_last));
 	double last_at = 0.0;
 	for (;; sleep(2)) {
 		/* ps5-ha: switched off, no thread list is read. */
@@ -144,7 +146,7 @@ static void* sample(void* unused)
 			double wall = at - last_at;
 			pthread_mutex_lock(&g_lock);
 			for (int l = 0; l < LANES; l++) {
-				g_have[l] = found[l] && wall > 0.5;
+				g_have[l] = found[l] && have_last[l] && wall > 0.5;
 				if (!g_have[l]) continue;
 				double load = 1.0 - (idle[l] - last_idle[l]) / wall;
 				g_load[l] = load < 0.0 ? 0.0 : load > 1.0 ? 1.0 : load;
@@ -156,6 +158,7 @@ static void* sample(void* unused)
 			pthread_mutex_unlock(&g_lock);
 		}
 		for (int l = 0; l < LANES; l++) {
+			have_last[l] = found[l];
 			if (found[l]) last_idle[l] = idle[l];
 			else idle_tid[l] = 0; /* gone: look it up again */
 		}
