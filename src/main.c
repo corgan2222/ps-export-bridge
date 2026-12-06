@@ -403,6 +403,24 @@ static size_t game_art_jpeg(const char* id, unsigned char* out, size_t cap)
 	return size;
 }
 
+/* An installed title's icon (/user/appmeta/<title>/icon0.png) in a new buffer (free it); NULL when there is none. */
+static unsigned char* read_app_icon(const char* id, size_t* len)
+{
+	char path[96];
+	snprintf(path, sizeof(path), "/user/appmeta/%s/icon0.png", id);
+	FILE* f = strchr(id, '/') || strchr(id, '.') ? NULL : fopen(path, "rb");
+	if (!f) return NULL;
+	struct stat st;
+	unsigned char* png = fstat(fileno(f), &st) == 0 && st.st_size > 0 && st.st_size < 8 * 1024 * 1024 ? malloc((size_t)st.st_size) : NULL;
+	if (png && fread(png, 1, (size_t)st.st_size, f) != (size_t)st.st_size) {
+		free(png);
+		png = NULL;
+	}
+	fclose(f);
+	*len = png ? (size_t)st.st_size : 0;
+	return png;
+}
+
 /* An entry of a trophy set's TROPHY.UCP (art.h), read whole into a new buffer (free it); NULL when it is not there.
    *trophies, when given, is how many trophies the set has. Only a set name of letters, digits and '_' passes. */
 static unsigned char* ucp_read(const char* set, const char* entry, size_t* len, int* trophies)
@@ -1116,6 +1134,51 @@ static void trophy_game_names(trophy_game* g)
 
 static void build_trophy_metrics(const trophy_game* games, int count);
 
+/* The installed titles' trophy sets (/system_data/priv/appmeta/<title>/trophy2/npbind.dat): each set found gets
+   its title ID. */
+static void map_title_ids(trophy_game* games, int count)
+{
+	DIR* d = opendir("/system_data/priv/appmeta");
+	struct dirent* e;
+	static unsigned char buffer[64 * 1024];
+	while (d && (e = readdir(d)) != NULL) {
+		if (e->d_name[0] == '.' || strlen(e->d_name) >= sizeof(games[0].title_id)) continue;
+		char path[160], set[16];
+		snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/trophy2/npbind.dat", e->d_name);
+		FILE* f = fopen(path, "rb");
+		if (!f) continue;
+		size_t n = fread(buffer, 1, sizeof(buffer), f);
+		fclose(f);
+		if (!trophies_set_from_npbind(buffer, n, set, sizeof(set))) continue;
+		for (int i = 0; i < count; i++)
+			if (strcmp(games[i].set, set) == 0 && !games[i].title_id[0])
+				snprintf(games[i].title_id, sizeof(games[i].title_id), "%s", e->d_name);
+	}
+	if (d) closedir(d);
+}
+
+/* An installed title's name from /user/appmeta/<title>/param.json (the first titleName); false when unknown. */
+static bool app_title_name(const char* title_id, char* out, size_t cap)
+{
+	char path[96];
+	static char text[16 * 1024];
+	snprintf(path, sizeof(path), "/user/appmeta/%s/param.json", title_id);
+	FILE* f = fopen(path, "r");
+	if (!f) return false;
+	size_t n = fread(text, 1, sizeof(text) - 1, f);
+	fclose(f);
+	text[n] = 0;
+	const char* p = strstr(text, "\"titleName\"");
+	if (!p || !(p = strchr(p + 11, ':')) || !(p = strchr(p, '"'))) return false;
+	size_t j = 0;
+	for (p++; *p && *p != '"' && j + 1 < cap; p++) {
+		if (*p == '\\' && p[1]) p++;
+		out[j++] = *p;
+	}
+	out[j] = 0;
+	return j > 0;
+}
+
 static void read_trophy_games(void)
 {
 	static trophy_game found[TROPHY_GAMES_MAX];
@@ -1158,6 +1221,7 @@ static void read_trophy_games(void)
 	}
 	if (users) closedir(users);
 	for (int i = 0; i < count; i++) trophy_game_names(&found[i]);
+	map_title_ids(found, count);
 	qsort(found, (size_t)count, sizeof(found[0]), newest_first);
 	pthread_mutex_lock(&g_tgames_lock);
 	memcpy(g_tgames, found, sizeof(found[0]) * (size_t)count);
@@ -1313,8 +1377,13 @@ static int played_games(played_game* out)
 	for (int i = 0; i < copy.count; i++) {
 		out[i].t = copy.t[i];
 		snprintf(out[i].name, sizeof(out[i].name), "%s", copy.t[i].id);
-		for (int k = 0; k < n; k++)
-			if (strcmp(games[k].title_id, copy.t[i].id) == 0) snprintf(out[i].name, sizeof(out[i].name), "%s", games[k].name);
+		bool named = false;
+		for (int k = 0; k < n && !named; k++)
+			if (strcmp(games[k].title_id, copy.t[i].id) == 0) {
+				snprintf(out[i].name, sizeof(out[i].name), "%s", games[k].name);
+				named = true;
+			}
+		if (!named) app_title_name(copy.t[i].id, out[i].name, sizeof(out[i].name));
 	}
 	qsort(out, (size_t)copy.count, sizeof(*out), by_seconds);
 	return copy.count;
@@ -1418,7 +1487,65 @@ static unsigned text_hash(const char* s)
 }
 
 #define TROPHY_ICON_WIDTH 256
-#define PUBLISHED_TROPHY_GAMES CONFIG_DIRECTORY "/trophy_games.txt" /* sets with an image entity, to remove later */
+#define PUBLISHED_TROPHY_GAMES CONFIG_DIRECTORY "/trophy_games.txt" /* up to 0.23: sets with a trophies image */
+#define PUBLISHED_GAMES CONFIG_DIRECTORY "/games.txt"               /* keys with a game image, to remove later */
+#define GAMES_HA_MAX (TROPHY_GAMES_MAX + 64)
+
+/* The games Home Assistant gets: the chosen trophy games (changed in the last six months, or ticked) and the games
+   played in the last six months, each with its play time; without trophies, the played ones only. */
+static int ha_games(const config* c, trophy_game* out, int cap)
+{
+	int n = c->trophies ? selected_trophy_games(c->trophy_games, out, cap) : 0;
+	static playtotals totals;
+	pthread_mutex_lock(&g_playtime_lock);
+	totals = g_totals;
+	pthread_mutex_unlock(&g_playtime_lock);
+	const long long since = (long long)time(NULL) - TROPHY_RECENT_S;
+	for (int i = 0; i < totals.count; i++) {
+		const playtotal* p = &totals.t[i];
+		int at = -1;
+		for (int k = 0; k < n && at < 0; k++)
+			if (strcmp(out[k].title_id, p->id) == 0) at = k;
+		if (at < 0) {
+			if (p->last < since || n >= cap) continue;
+			at = n++;
+			memset(&out[at], 0, sizeof(out[at]));
+			snprintf(out[at].title_id, sizeof(out[at].title_id), "%s", p->id);
+			if (!app_title_name(p->id, out[at].name, sizeof(out[at].name)))
+				snprintf(out[at].name, sizeof(out[at].name), "%s", p->id);
+		}
+		out[at].played_s = p->s;
+		out[at].sessions = p->sessions;
+		out[at].last_played = p->last;
+	}
+	return n;
+}
+
+/* The trophy images up to 0.23 (image.ps5_trophies_<set>) go, once. */
+static int remove_old_trophy_images(mqtt* m)
+{
+	FILE* f = fopen(PUBLISHED_TROPHY_GAMES, "r");
+	if (!f) return 0;
+	char line[32], t[192];
+	int rc = 0;
+	while (fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (!line[0]) continue;
+		char lower[16];
+		size_t j = 0;
+		for (; line[j] && j + 1 < sizeof(lower); j++) lower[j] = line[j] >= 'A' && line[j] <= 'Z' ? (char)(line[j] + 32) : line[j];
+		lower[j] = 0;
+		snprintf(t, sizeof(t), DISCOVERY_PREFIX "/image/ps5_%s/trophies_%s/config", g_id, lower);
+		rc |= publish_text(m, t, "", 1);
+		snprintf(t, sizeof(t), "ps5/%s/trophy_game/%s", g_id, line);
+		rc |= publish_text(m, t, "", 1);
+		snprintf(t, sizeof(t), "ps5/%s/trophy_game/%s/icon", g_id, line);
+		rc |= publish_text(m, t, "", 1);
+	}
+	fclose(f);
+	if (rc == 0) remove(PUBLISHED_TROPHY_GAMES);
+	return rc;
+}
 
 /* ps5/<id>/trophy_games (the sensor's list) and an image entity per chosen game: discovery and icon once per
    session, the attributes when they changed. Games no longer chosen are removed (empty retained messages). */
@@ -1426,9 +1553,9 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 {
 	static char storage[32 * 1024], last[32 * 1024];
 	static struct {
-		char set[16];
+		char set[16]; /* the game's key */
 		unsigned attributes;
-	} sent[TROPHY_GAMES_MAX];
+	} sent[GAMES_HA_MAX];
 	static int sent_count;
 	if (force) sent_count = 0, last[0] = 0;
 	Buf b;
@@ -1440,18 +1567,21 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 		snprintf(last, sizeof(last), "%s", storage);
 		if (publish_text(m, topic("trophy_games"), storage, 1) != 0) return -1;
 	}
-	static trophy_game games[TROPHY_GAMES_MAX];
-	int n = c->trophies ? selected_trophy_games(c->trophy_games, games, TROPHY_GAMES_MAX) : 0;
+	if (remove_old_trophy_images(m) != 0) return -1;
+	static trophy_game games[GAMES_HA_MAX];
+	int n = ha_games(c, games, GAMES_HA_MAX);
+	static char keys[GAMES_HA_MAX][16];
+	for (int i = 0; i < n; i++) discovery_game_key(games[i].title_id, games[i].set, keys[i], sizeof(keys[i]));
 	char config_topic[192], base[96], t[128];
-	/* Removed: sets in the file of the last time that are not chosen now. */
-	FILE* f = fopen(PUBLISHED_TROPHY_GAMES, "r");
+	/* Removed: games in the file of the last time that are not sent now. */
+	FILE* f = fopen(PUBLISHED_GAMES, "r");
 	char line[32];
 	while (f && fgets(line, sizeof(line), f)) {
 		line[strcspn(line, "\r\n")] = 0;
 		bool kept = !line[0];
-		for (int i = 0; i < n && !kept; i++) kept = strcmp(line, games[i].set) == 0;
+		for (int i = 0; i < n && !kept; i++) kept = strcmp(line, keys[i]) == 0;
 		if (kept) continue;
-		discovery_trophy_game_topics(line, g_id, config_topic, sizeof(config_topic), base, sizeof(base));
+		discovery_game_topics(line, g_id, config_topic, sizeof(config_topic), base, sizeof(base));
 		snprintf(t, sizeof(t), "%s/icon", base);
 		if (publish_text(m, config_topic, "", 1) != 0 || publish_text(m, base, "", 1) != 0 || publish_text(m, t, "", 1) != 0) {
 			fclose(f);
@@ -1460,36 +1590,37 @@ static int publish_trophy_games(mqtt* m, const readings* r, const config* c, boo
 	}
 	if (f) fclose(f);
 	mkdir(CONFIG_DIRECTORY, 0755);
-	f = fopen(PUBLISHED_TROPHY_GAMES, "w");
+	f = fopen(PUBLISHED_GAMES, "w");
 	for (int i = 0; i < n; i++) {
-		if (f) fprintf(f, "%s\n", games[i].set);
+		if (f) fprintf(f, "%s\n", keys[i]);
 		int at = -1;
 		for (int k = 0; k < sent_count && at < 0; k++)
-			if (strcmp(sent[k].set, games[i].set) == 0) at = k;
+			if (strcmp(sent[k].set, keys[i]) == 0) at = k;
 		char attributes[2048];
 		Buf a;
 		buf_init(&a, attributes, sizeof(attributes));
 		discovery_trophy_game(&games[i], true, &a);
 		const unsigned hash = text_hash(attributes);
 		if (at >= 0 && sent[at].attributes == hash) continue;
-		discovery_trophy_game_topics(games[i].set, g_id, config_topic, sizeof(config_topic), base, sizeof(base));
+		discovery_game_topics(keys[i], g_id, config_topic, sizeof(config_topic), base, sizeof(base));
 		int rc = 0;
 		if (at < 0) {
-			/* New this session: discovery, then the game's icon from its trophy set. */
+			/* New this session: discovery, then the game's icon from its trophy set, else from the app. */
 			static char entity[2048];
 			Buf e;
 			buf_init(&e, entity, sizeof(entity));
-			if (discovery_trophy_game_entity(&games[i], g_id, r, HA_VERSION, config_topic, sizeof(config_topic), &e))
+			if (discovery_game_entity(&games[i], g_id, r, HA_VERSION, config_topic, sizeof(config_topic), &e))
 				rc |= publish_text(m, config_topic, entity, 1);
 			static unsigned char jpeg[60 * 1024];
 			size_t len = 0, size = 0;
-			unsigned char* png = ucp_read(games[i].set, "icon0*", &len, NULL);
+			unsigned char* png = games[i].set[0] ? ucp_read(games[i].set, "icon0*", &len, NULL) : NULL;
+			if (!png && games[i].title_id[0]) png = read_app_icon(games[i].title_id, &len);
 			if (png) size = art_jpeg_width(png, len, TROPHY_ICON_WIDTH, jpeg, sizeof(jpeg));
 			free(png);
 			if (size == 0) size = art_placeholder(jpeg, sizeof(jpeg));
 			snprintf(t, sizeof(t), "%s/icon", base);
 			if (size) rc |= mqtt_publish(m, t, jpeg, size, 1);
-			if (sent_count < TROPHY_GAMES_MAX) at = sent_count++, snprintf(sent[at].set, sizeof(sent[at].set), "%s", games[i].set);
+			if (sent_count < GAMES_HA_MAX) at = sent_count++, snprintf(sent[at].set, sizeof(sent[at].set), "%s", keys[i]);
 		}
 		if (!a.truncated) rc |= publish_text(m, base, attributes, 1);
 		if (at >= 0) sent[at].attributes = hash;
@@ -1526,6 +1657,7 @@ static int trophy_history(const config* c, trophy_history_item* out, int cap)
 			trophy_history_item* h = &out[at];
 			memset(h, 0, sizeof(*h));
 			snprintf(h->set, sizeof(h->set), "%s", games[i].set);
+			snprintf(h->title_id, sizeof(h->title_id), "%s", games[i].title_id);
 			snprintf(h->game, sizeof(h->game), "%s", games[i].name);
 			h->id = earned[k].id;
 			h->grade = earned[k].grade;

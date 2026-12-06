@@ -32,9 +32,14 @@ typedef struct {
 	long long when;
 } trophy_earned;
 
-/* A game in the list of trophy sets on the console (main.c fills it, discovery.c writes it). */
+/* A game: its trophy set on the console and its play time (main.c fills it, discovery.c writes it). A game
+   played without trophies has no set; one whose title is not installed has no title ID. */
 typedef struct {
-	char set[16];          /* NPWRnnnnn_nn */
+	char set[16];          /* NPWRnnnnn_nn, "" when the game has no trophies here */
+	char title_id[16];     /* PPSAnnnnn from the installed app's npbind.dat, "" when unknown */
+	double played_s;       /* all-time play time, 0 with sessions 0 when none is known */
+	int sessions;
+	long long last_played; /* unix seconds, 0 when unknown */
 	char name[96];         /* the game's name from the set's metadata, else the set */
 	char last_trophy[96];  /* the newest earned trophy's name, "" when none */
 	char last_detail[192]; /* its description, "" when none */
@@ -46,6 +51,7 @@ typedef struct {
 /* A trophy of the history: one earned trophy with its game and names. */
 typedef struct {
 	char set[16];
+	char title_id[16];
 	char game[96];
 	char name[96];
 	char detail[192];

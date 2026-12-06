@@ -942,9 +942,9 @@ static void test_trophies(void)
 	g.changed = 1800000000LL;
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, false, &b);
-	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
+	ok("trophy games: short for Home Assistant", strstr(text, "\"name\":\"A \\\"quoted\\\" game\",\"entity\":\"image.ps5_game_npwr46385_00\",\"progress\":35,\"earned\":2,\"trophies\":4,\"platinum_earned\":false") &&
 	                                                 strstr(text, "\"last_trophy\":\"Hall of Fame\"") &&
-	                                                 strstr(text, "\"set\":\"NPWR46385_00\",\"entity\":\"image.ps5_trophies_npwr46385_00\"") &&
+	                                                 strstr(text, "\"set\":\"NPWR46385_00\"") && !strstr(text, "played_hours") &&
 	                                                 !strstr(text, "\"changed\""));
 	buf_init(&b, text, sizeof(text));
 	discovery_trophy_game(&g, true, &b);
@@ -956,11 +956,30 @@ static void test_trophies(void)
 	char topic[192];
 	static char entity[2048];
 	buf_init(&b, entity, sizeof(entity));
-	ok("trophy games: an image entity that stays while the console is off",
-	   discovery_trophy_game_entity(&g, "aabbccddeeff", &none, "0.1.0", topic, sizeof(topic), &b) && valid_json(entity) &&
-	       strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/trophies_npwr46385_00/config") == 0 &&
-	       strstr(entity, "\"image_topic\":\"ps5/aabbccddeeff/trophy_game/NPWR46385_00/icon\"") &&
-	       strstr(entity, "\"json_attributes_topic\":\"ps5/aabbccddeeff/trophy_game/NPWR46385_00\"") && !strstr(entity, "availability"));
+	ok("games: an image entity that stays while the console is off",
+	   discovery_game_entity(&g, "aabbccddeeff", &none, "0.1.0", topic, sizeof(topic), &b) && valid_json(entity) &&
+	       strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/game_npwr46385_00/config") == 0 &&
+	       strstr(entity, "\"default_entity_id\":\"image.ps5_game_npwr46385_00\"") &&
+	       strstr(entity, "\"image_topic\":\"ps5/aabbccddeeff/game/npwr46385_00/icon\"") &&
+	       strstr(entity, "\"json_attributes_topic\":\"ps5/aabbccddeeff/game/npwr46385_00\"") && !strstr(entity, "availability"));
+	/* With its title ID and play time the game is keyed by the title. */
+	trophy_game played = g;
+	snprintf(played.title_id, sizeof(played.title_id), "PPSA38500");
+	played.played_s = 8309, played.sessions = 15, played.last_played = 1800000000LL;
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&played, false, &b);
+	ok("games: title ID and play time", strstr(text, "\"title_id\":\"PPSA38500\",\"entity\":\"image.ps5_game_ppsa38500\"") &&
+	                                        strstr(text, "\"played_hours\":2.3,\"sessions\":15,\"last_played\":\"2027-01-15T08:00:00Z\"") &&
+	                                        strstr(text, "\"progress\":35"));
+	trophy_game no_trophies;
+	memset(&no_trophies, 0, sizeof(no_trophies));
+	snprintf(no_trophies.title_id, sizeof(no_trophies.title_id), "PPSA11453");
+	snprintf(no_trophies.name, sizeof(no_trophies.name), "BlackBox");
+	no_trophies.played_s = 654, no_trophies.sessions = 2;
+	buf_init(&b, text, sizeof(text));
+	discovery_trophy_game(&no_trophies, true, &b);
+	ok("games: a game without trophies has play time only", strstr(text, "\"entity\":\"image.ps5_game_ppsa11453\"") &&
+	                                                            !strstr(text, "progress") && !strstr(text, "\"set\""));
 	buf_init(&b, entity, sizeof(entity));
 	ok("trophy history: slot entities", discovery_history_entity(3, "aabbccddeeff", &none, "0.1.0", topic, sizeof(topic), &b) &&
 	                                        valid_json(entity) && strstr(entity, "\"default_entity_id\":\"image.ps5_trophy_history_3\"") &&
@@ -975,7 +994,7 @@ static void test_trophies(void)
 	buf_init(&b, text, sizeof(text));
 	discovery_history_item(&h, &b);
 	ok("trophy history: an item", strstr(text, "\"trophy\":\"Willkommen\",\"description\":\"Deine \\\"Reise\\\"\",\"grade\":\"bronze\"") &&
-	                                  strstr(text, "\"game_entity\":\"image.ps5_trophies_npwr46385_00\"") &&
+	                                  strstr(text, "\"game_entity\":\"image.ps5_game_npwr46385_00\"") &&
 	                                  strstr(text, "\"earned\":\"2027-01-15T08:00:00Z\""));
 	buf_init(&b, text, sizeof(text));
 	discovery_history_item(NULL, &b);
