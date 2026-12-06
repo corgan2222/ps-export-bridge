@@ -3,7 +3,8 @@
 - Every game can be unticked on the web page, the preselected ones too (trophy games of the last six months and
   played games sent with their trophies). Unticked preselected games are kept in `games_off`; ticking one again
   works from either table.
-- Words in capitals of up to three letters stay as they are (EA Sports UFC 6), as abbreviations.
+- Words in capitals of up to three letters stay as they are (EA Sports UFC 6), as abbreviations; short words that
+  are none (CUT, THE, OF, ...) are listed and change (Director's Cut).
 
 ## ps5-ha 0.25.1
 

@@ -379,17 +379,27 @@ void discovery_clean_title(const char* in, char* out, size_t cap)
 	}
 	/* Word by word: a word of more than three letters in capitals gets one capital (DAYS -> Days); shorter ones
 	   are mostly abbreviations (EA, UFC) and stay, as do words in mixed or small letters (of, Ragnarök) and roman
-	   numerals (VI, VIII). */
+	   numerals (VI, VIII). Short words that are no abbreviations are listed in WORDS and change too (CUT -> Cut).
+	   ponytail: a fixed list; add a word when a title shows it in capitals. */
+	static const char* const WORDS[] = { "A", "AN", "OF", "TO", "IN", "ON", "AT", "BY", "THE", "AND", "FOR", "CUT", "WAR",
+		                                 "DAY", "NEW", "ONE", "TWO", "SIX", "TEN", "AGE", "RED", "SKY", "SEA", "MAN", "BOY",
+		                                 "GOD", "OLD", "BIG", "END", "OUT", "WAY", "ART", "AIR", "ICE", "SUN" };
 	for (char* w = out; *w;) {
 		char* end = w;
 		while (*end && *end != ' ') end++;
 		bool roman = true, capitals = true;
 		int letters = 0;
+		char word[4] = "";
 		for (char* c = w; c < end; c++) {
-			if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z')) letters++, roman &= strchr("IVX", *c) != NULL;
+			if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z')) {
+				if (letters < 3) word[letters] = *c, word[letters + 1] = 0;
+				letters++, roman &= strchr("IVX", *c) != NULL;
+			}
 			if ((*c >= 'a' && *c <= 'z') || (unsigned char)*c >= 0x80) capitals = false;
 		}
-		if (capitals && letters > 3 && !(roman && letters <= 4)) {
+		bool listed = false;
+		for (size_t k = 0; k < sizeof(WORDS) / sizeof(WORDS[0]) && letters <= 3 && !listed; k++) listed = strcmp(word, WORDS[k]) == 0;
+		if (capitals && (letters > 3 || listed) && !(roman && letters <= 4 && !listed)) {
 			bool first = true;
 			for (char* c = w; c < end; c++) {
 				if (*c >= 'A' && *c <= 'Z' && !first) *c = (char)(*c + 32);
