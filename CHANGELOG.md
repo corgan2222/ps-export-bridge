@@ -1,3 +1,11 @@
+## cards 0.7.0
+
+- Every card has "While the PS5 is off" in its editor (`off`). `keep`, the default, shows the last values and
+  curves from before the console went off, with a note in the header saying from when. `hide` takes away what
+  needs a running console. `shrink`, for the whole page and its boxes, puts one line in their place.
+  Now playing, games and the trophy history stay in every case: they do not need the console.
+- The editor names the columns of the games table correctly ("Latest trophy").
+
 ## ps5-ha 0.41.3 · cards 0.6.1
 
 - A restart of ps5-ha no longer thins out the games in Home Assistant: with the account in use a game is sent
