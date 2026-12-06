@@ -254,7 +254,7 @@ footer{margin-top:30px;color:var(--faint);font-size:12px;text-align:center}
 
   <div class="card section fade">
     <h2>Play time <small id="ptSub"></small></h2>
-    <div style="max-height:480px;overflow:auto"><table><thead><tr><th data-table="ptime" data-sort="name">Game</th><th data-table="ptime" data-sort="seconds">Played</th><th class="r" data-table="ptime" data-sort="sessions">Sessions</th><th class="r" data-table="ptime" data-sort="avg">Per session</th><th class="r" data-table="ptime" data-sort="last">Last played</th></tr></thead><tbody id="ptime"></tbody></table></div>
+    <div style="max-height:480px;overflow:auto"><table><thead><tr><th data-table="ptime" data-sort="ha">HA</th><th data-table="ptime" data-sort="name">Game</th><th data-table="ptime" data-sort="seconds">Played</th><th class="r" data-table="ptime" data-sort="sessions">Sessions</th><th class="r" data-table="ptime" data-sort="avg">Per session</th><th class="r" data-table="ptime" data-sort="last">Last played</th></tr></thead><tbody id="ptime"></tbody></table></div>
   </div>
 
   <div class="card section fade">
@@ -553,7 +553,12 @@ function renderTrophyGames(list) {
       "<td>" + esc(g.last_trophy || "") + (when ? '<div style="color:var(--faint);font-size:12px">' + esc(when) + "</div>" : "") + "</td>" +
       '<td class="r num" style="white-space:nowrap">' + (g.changed ? esc(new Date(g.changed).toLocaleDateString()) : "") + "</td></tr>";
   }).join("") || '<tr><td colspan="7" class="empty">No trophy progress on this console</td></tr>';
-  Array.prototype.forEach.call(document.querySelectorAll("#tgames input[data-set]"), function (i) { i.addEventListener("change", saveChosen); });
+  Array.prototype.forEach.call(document.querySelectorAll("#tgames input[data-set]"), function (i) {
+    i.addEventListener("change", function () {
+      lastTrophyList.games.forEach(function (g) { if (g.set === i.getAttribute("data-set")) g.chosen = i.checked; });
+      saveChosen();
+    });
+  });
 }
 var trophyTick = 0;
 
@@ -561,16 +566,23 @@ var trophyTick = 0;
 var lastPlaytime = { games: [] };
 function renderPlaytime(list) {
   lastPlaytime = list;
-  var games = (list.games || []).map(function (g) { g.avg = g.sessions ? g.seconds / g.sessions : 0; return g; });
+  var games = (list.games || []).map(function (g) { g.avg = g.sessions ? g.seconds / g.sessions : 0; g.ha = g.via_trophies ? 2 : g.chosen ? 1 : 0; return g; });
   var total = games.reduce(function (a, g) { return a + g.seconds; }, 0), max = games.reduce(function (a, g) { return Math.max(a, g.seconds); }, 1);
   $("ptSub").textContent = games.length + " games · " + fmtDur(total) + " in total";
   $("ptime").innerHTML = sortBy(games, sorts.ptime).map(function (g) {
-    return "<tr><td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.id) + "</div></td>" +
+    return '<tr><td><input type="checkbox" data-tid="' + esc(g.id) + '"' + (g.ha ? " checked" : "") + (g.via_trophies ? ' disabled title="Sent with its trophies"' : ' title="Send to Home Assistant"') + "></td>" +
+      "<td><b>" + esc(g.name) + '</b><div class="mono" style="color:var(--faint);font-size:12px">' + esc(g.id) + "</div></td>" +
       '<td style="min-width:180px;white-space:nowrap"><div class="bar" style="margin:0"><div class="track" style="flex:1"><div class="fill" style="width:' + (100 * g.seconds / max).toFixed(1) + '%"></div></div><span class="v num">' + fmtDur(g.seconds) + "</span></div></td>" +
       '<td class="r num">' + g.sessions + "</td>" +
       '<td class="r num" style="white-space:nowrap">' + (g.sessions ? fmtDur(g.avg) : "") + "</td>" +
       '<td class="r num" style="white-space:nowrap">' + (g.last ? esc(new Date(g.last * 1000).toLocaleDateString()) : "") + "</td></tr>";
-  }).join("") || '<tr><td colspan="5" class="empty">No play time yet</td></tr>';
+  }).join("") || '<tr><td colspan="6" class="empty">No play time yet</td></tr>';
+  Array.prototype.forEach.call(document.querySelectorAll("#ptime input[data-tid]"), function (i) {
+    i.addEventListener("change", function () {
+      lastPlaytime.games.forEach(function (g) { if (g.id === i.getAttribute("data-tid")) g.chosen = i.checked; });
+      saveChosen();
+    });
+  });
 }
 
 
@@ -744,15 +756,17 @@ Array.prototype.forEach.call(document.querySelectorAll("th[data-sort]"), functio
 });
 markSort("tgames"); markSort("procs"); markSort("ptime");
 
-/* The trophy games Home Assistant gets: those of the last six months always, others ticked here. */
+/* The games Home Assistant gets: trophy games of the last six months always, other trophy games and played
+   games when ticked here. Both tables share one list (config trophy_games), kept from the data, not the rows. */
 var lastTrophyList = { games: [] };
 function saveChosen() {
-  if (DEMO) { $("tgSub").textContent = "Demo: nothing is saved"; renderTrophyGames(lastTrophyList); return; }
-  var sets = Array.prototype.filter.call(document.querySelectorAll("#tgames input[data-set]"), function (i) { return i.checked && !i.disabled; })
-    .map(function (i) { return i.getAttribute("data-set"); });
+  if (DEMO) { $("tgSub").textContent = "Demo: nothing is saved"; renderTrophyGames(lastTrophyList); renderPlaytime(lastPlaytime); return; }
+  var ids = (lastTrophyList.games || []).filter(function (g) { return g.chosen && !g.recent; }).map(function (g) { return g.set; })
+    .concat((lastPlaytime.games || []).filter(function (g) { return g.chosen; }).map(function (g) { return g.id; }));
   $("tgSub").textContent = "Saving…";
-  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ trophy_games: sets.join(",") }) })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return getJSON("api/trophy-games"); }).then(renderTrophyGames)
+  fetch("api/config", { method: "PUT", headers: { "Content-Type": "application/json", "X-PS5-HA": "1" }, body: JSON.stringify({ trophy_games: ids.join(",") }) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return Promise.all([getJSON("api/trophy-games"), getJSON("api/playtime")]); })
+    .then(function (a) { renderTrophyGames(a[0]); renderPlaytime(a[1]); })
     .catch(function () { $("tgSub").textContent = "Could not save the selection"; });
 }
 

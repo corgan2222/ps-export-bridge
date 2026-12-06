@@ -960,6 +960,7 @@ static void test_trophies(void)
 	   discovery_game_entity(&g, "aabbccddeeff", &none, "0.1.0", topic, sizeof(topic), &b) && valid_json(entity) &&
 	       strcmp(topic, "homeassistant/image/ps5_aabbccddeeff/game_npwr46385_00/config") == 0 &&
 	       strstr(entity, "\"default_entity_id\":\"image.ps5_game_npwr46385_00\"") &&
+	       strstr(entity, "\"name\":\"PS5 A \\\"quoted\\\" game\"") &&
 	       strstr(entity, "\"image_topic\":\"ps5/aabbccddeeff/game/npwr46385_00/icon\"") &&
 	       strstr(entity, "\"json_attributes_topic\":\"ps5/aabbccddeeff/game/npwr46385_00\"") && !strstr(entity, "availability"));
 	/* With its title ID and play time the game is keyed by the title. */
@@ -1082,6 +1083,18 @@ static void test_playtime(void)
 	                                                      t.t[0].s == 2200 && t.t[0].sessions == 2 && t.t[0].last == 1796523047);
 	remove("build/config/sl2_log.db");
 	ok("playtotals: no log, -1", playtotals_seed(&t, "build/config/missing.db", 7) == -1);
+
+	/* An app's name: the language block, not the same text as the value of defaultLanguage. */
+	char title[96];
+	ok("app title: English over the languages listed before it",
+	   trophies_app_title("{\"localizedParameters\": {\r\n  \"ar-AE\": {\"titleName\": \"AR\"},\r\n  \"defaultLanguage\": \"en-US\",\r\n"
+	                      "  \"el-GR\": {\"titleName\": \"GR\"},\r\n  \"en-US\": {\r\n \"titleName\": \"Marvel's \\\"W\\\"\"}}}",
+	                      title, sizeof(title)) && strcmp(title, "Marvel's \"W\"") == 0);
+	ok("app title: German first", trophies_app_title("{\"de-DE\": {\"titleName\": \"Deutsch\"}, \"en-US\": {\"titleName\": \"English\"}}",
+	                                                 title, sizeof(title)) && strcmp(title, "Deutsch") == 0);
+	ok("app title: else the first", trophies_app_title("{\"defaultLanguage\": \"ja-JP\", \"ja-JP\": {\"titleName\": \"JP\"}}", title, sizeof(title)) &&
+	                                    strcmp(title, "JP") == 0);
+	ok("app title: none", !trophies_app_title("{}", title, sizeof(title)));
 }
 
 /* ------------------------------------------------------------------- art */

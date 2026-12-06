@@ -180,3 +180,32 @@ bool trophies_set_from_npbind(const unsigned char* data, size_t len, char* out, 
 	}
 	return false;
 }
+
+bool trophies_app_title(const char* text, char* out, size_t cap)
+{
+	/* German first, else English, as for the trophy names; else the first language listed. */
+	static const char* const LANGUAGES[] = { "\"de-DE\"", "\"en-US\"", "\"en-GB\"" };
+	const char* p = NULL;
+	for (size_t i = 0; i < sizeof(LANGUAGES) / sizeof(LANGUAGES[0]) && !p; i++) {
+		/* The language's object ("en-US": {...}), not the same text as the value of defaultLanguage. */
+		const char* block = text;
+		while ((block = strstr(block, LANGUAGES[i])) != NULL) {
+			const char* q = block + strlen(LANGUAGES[i]);
+			while (*q == ' ' || *q == ':' || *q == '\r' || *q == '\n' || *q == '\t') q++;
+			if (*q == '{') break;
+			block = q;
+		}
+		const char* close = block ? strchr(block, '}') : NULL;
+		p = block ? strstr(block, "\"titleName\"") : NULL;
+		if (p && close && p > close) p = NULL;
+	}
+	if (!p) p = strstr(text, "\"titleName\"");
+	if (!p || !(p = strchr(p + 11, ':')) || !(p = strchr(p, '"'))) return false;
+	size_t j = 0;
+	for (p++; *p && *p != '"' && j + 1 < cap; p++) {
+		if (*p == '\\' && p[1]) p++;
+		out[j++] = *p;
+	}
+	out[j] = 0;
+	return j > 0;
+}

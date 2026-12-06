@@ -339,7 +339,7 @@ static void* count_playtime(void* unused)
 static bool game_trophies(const char* title_id, trophy_game* out);
 static void trophy_games_json(bool full, bool stale, const char* chosen, Buf* b);
 static void append_ps5ha_metrics(Buf* out);
-static void playtime_json(Buf* b);
+static void playtime_json(const char* chosen, bool trophies, Buf* b);
 
 static void web_state(char* out, size_t cap)
 {
@@ -582,7 +582,12 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		/* Every title's all-time play time, most played first. */
 		Buf b;
 		buf_init(&b, scratch, cap);
-		playtime_json(&b);
+		pthread_mutex_lock(&g_lock);
+		char chosen[sizeof(g_config.trophy_games)];
+		snprintf(chosen, sizeof(chosen), "%s", g_config.trophy_games);
+		const bool trophies = g_config.trophies;
+		pthread_mutex_unlock(&g_lock);
+		playtime_json(chosen, trophies, &b);
 		return;
 	}
 	if (strcmp(path, "/api/trophy-games") == 0 && strcmp(method, "GET") == 0) {
@@ -1168,15 +1173,7 @@ static bool app_title_name(const char* title_id, char* out, size_t cap)
 	size_t n = fread(text, 1, sizeof(text) - 1, f);
 	fclose(f);
 	text[n] = 0;
-	const char* p = strstr(text, "\"titleName\"");
-	if (!p || !(p = strchr(p + 11, ':')) || !(p = strchr(p, '"'))) return false;
-	size_t j = 0;
-	for (p++; *p && *p != '"' && j + 1 < cap; p++) {
-		if (*p == '\\' && p[1]) p++;
-		out[j++] = *p;
-	}
-	out[j] = 0;
-	return j > 0;
+	return trophies_app_title(text, out, cap);
 }
 
 static void read_trophy_games(void)
@@ -1346,7 +1343,28 @@ static void build_trophy_metrics(const trophy_game* games, int count)
 	snprintf(g_trophy_metrics, sizeof(g_trophy_metrics), "%s", text);
 }
 
-/* All-time play time per title, most played first, named as ShadowMountPlus lists the game (else the ID).
+/* A game, not homebrew: an installed title with a trophy set or PSN binding (npbind.dat), which homebrew lacks.
+   ponytail: a title that is not installed is judged by its ID alone, PPSA/CUSA below 90000 (homebrew picks
+   PPSA9xxxx and made-up prefixes); read the console's own app category if one of them slips through. */
+static bool is_game(const char* id)
+{
+	char path[128];
+	struct stat st;
+	snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s", id);
+	if (strchr(id, '/') || strchr(id, '.')) return false;
+	if (stat(path, &st) == 0) {
+		snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/trophy2/npbind.dat", id);
+		if (stat(path, &st) == 0) return true;
+		snprintf(path, sizeof(path), "/system_data/priv/appmeta/%s/npbind.dat", id);
+		return stat(path, &st) == 0;
+	}
+	if (strlen(id) != 9 || (strncmp(id, "PPSA", 4) != 0 && strncmp(id, "CUSA", 4) != 0)) return false;
+	for (int i = 4; i < 9; i++)
+		if (id[i] < '0' || id[i] > '9') return false;
+	return id[4] != '9';
+}
+
+/* All-time play time per game (homebrew left out), most played first, named as ShadowMountPlus lists the game (else the ID).
    Static storage: only the web thread calls it. */
 typedef struct {
 	playtotal t;
@@ -1374,34 +1392,46 @@ static int played_games(played_game* out)
 		n = got > 0 ? got : 0;
 		read_at = time(NULL);
 	}
-	for (int i = 0; i < copy.count; i++) {
-		out[i].t = copy.t[i];
-		snprintf(out[i].name, sizeof(out[i].name), "%s", copy.t[i].id);
+	int count = 0;
+	for (int c = 0; c < copy.count; c++) {
+		if (!is_game(copy.t[c].id)) continue;
+		const int i = count++;
+		out[i].t = copy.t[c];
+		snprintf(out[i].name, sizeof(out[i].name), "%s", copy.t[c].id);
 		bool named = false;
 		for (int k = 0; k < n && !named; k++)
-			if (strcmp(games[k].title_id, copy.t[i].id) == 0) {
+			if (strcmp(games[k].title_id, copy.t[c].id) == 0) {
 				snprintf(out[i].name, sizeof(out[i].name), "%s", games[k].name);
 				named = true;
 			}
-		if (!named) app_title_name(copy.t[i].id, out[i].name, sizeof(out[i].name));
+		if (!named) app_title_name(copy.t[c].id, out[i].name, sizeof(out[i].name));
 	}
-	qsort(out, (size_t)copy.count, sizeof(*out), by_seconds);
-	return copy.count;
+	qsort(out, (size_t)count, sizeof(*out), by_seconds);
+	return count;
 }
 
 static void prom_label(Buf* b, const char* text);
 
-static void playtime_json(Buf* b)
+static bool chosen_set(const char* list, const char* set);
+static int selected_trophy_games(const char* chosen, trophy_game* out, int cap);
+
+/* "chosen": ticked on the web page; "via_trophies": Home Assistant gets it anyway, as a chosen trophy game. */
+static void playtime_json(const char* chosen, bool trophies, Buf* b)
 {
 	static played_game list[PLAYTOTAL_TITLES];
+	static trophy_game selected[128];
 	int n = played_games(list);
+	int s = trophies ? selected_trophy_games(chosen, selected, 128) : 0;
 	buf_addf(b, "{\"games\":[");
 	for (int i = 0; i < n; i++) {
 		buf_addf(b, "%s{\"id\":\"", i ? "," : "");
 		prom_label(b, list[i].t.id);
 		buf_addf(b, "\",\"name\":\"");
 		prom_label(b, list[i].name);
-		buf_addf(b, "\",\"seconds\":%.0f,\"sessions\":%d,\"last\":%lld}", list[i].t.s, list[i].t.sessions, list[i].t.last);
+		bool via = false;
+		for (int k = 0; k < s && !via; k++) via = strcmp(selected[k].title_id, list[i].t.id) == 0;
+		buf_addf(b, "\",\"seconds\":%.0f,\"sessions\":%d,\"last\":%lld,\"chosen\":%s,\"via_trophies\":%s}", list[i].t.s,
+		         list[i].t.sessions, list[i].t.last, chosen_set(chosen, list[i].t.id) ? "true" : "false", via ? "true" : "false");
 	}
 	buf_addf(b, "]}");
 }
@@ -1491,8 +1521,8 @@ static unsigned text_hash(const char* s)
 #define PUBLISHED_GAMES CONFIG_DIRECTORY "/games.txt"               /* keys with a game image, to remove later */
 #define GAMES_HA_MAX (TROPHY_GAMES_MAX + 64)
 
-/* The games Home Assistant gets: the chosen trophy games (changed in the last six months, or ticked) and the games
-   played in the last six months, each with its play time; without trophies, the played ones only. */
+/* The games Home Assistant gets: the chosen trophy games (changed in the last six months, or ticked) and the
+   played games ticked on the web page, each with its play time; without trophies, the ticked ones only. */
 static int ha_games(const config* c, trophy_game* out, int cap)
 {
 	int n = c->trophies ? selected_trophy_games(c->trophy_games, out, cap) : 0;
@@ -1500,14 +1530,13 @@ static int ha_games(const config* c, trophy_game* out, int cap)
 	pthread_mutex_lock(&g_playtime_lock);
 	totals = g_totals;
 	pthread_mutex_unlock(&g_playtime_lock);
-	const long long since = (long long)time(NULL) - TROPHY_RECENT_S;
 	for (int i = 0; i < totals.count; i++) {
 		const playtotal* p = &totals.t[i];
 		int at = -1;
 		for (int k = 0; k < n && at < 0; k++)
 			if (strcmp(out[k].title_id, p->id) == 0) at = k;
 		if (at < 0) {
-			if (p->last < since || n >= cap) continue;
+			if (!chosen_set(c->trophy_games, p->id) || !is_game(p->id) || n >= cap) continue;
 			at = n++;
 			memset(&out[at], 0, sizeof(out[at]));
 			snprintf(out[at].title_id, sizeof(out[at].title_id), "%s", p->id);

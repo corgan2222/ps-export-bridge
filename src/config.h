@@ -34,7 +34,7 @@ typedef struct {
 	bool power_actions;
 	bool trophies;     /* "trophies" (default true): trophy data goes to Home Assistant */
 	bool extended;    /* "detail": "extended" */
-	char trophy_games[1024]; /* trophy sets sent besides those of the last six months, "NPWR..,NPWR.." */
+	char trophy_games[1024]; /* ticked games: trophy sets besides those of the last six months, and played titles, "NPWR..,PPSA.." */
 	unsigned measure; /* which measurements run (measure.h), default MEASURE_SAFE; "measure": "info,fan,..." */
 } config;
 
