@@ -18,6 +18,7 @@
 #include "../src/notifications.h"
 #include "../src/playtime.h"
 #include "../src/power.h"
+#include "../src/nanodns.h"
 #include "../src/psn_proto.h"
 #include "../src/trophies.h"
 #include "../src/sources.h"
@@ -1345,8 +1346,31 @@ static void test_psn(void)
 	                                   psn_number("{\"a\": 7}", "a", -1) == 7 && psn_number("{}", "a", -1) == -1 && psn_number(NULL, "a", -1) == -1);
 }
 
+static void test_nanodns(void)
+{
+	/* The overrides and exceptions nanoDNS ships with, and its three upstream servers. */
+	const char ini[] = "# NanoDNS configuration\n[general]\nbind=127.0.0.1\n\n[upstream]\nserver=77.88.8.8\nserver = 8.8.8.8\nserver=1.1.1.1\n"
+	                   "timeout_ms=1500\n\n[overrides]\n*.playstation.com=0.0.0.0\nplaystation.com=0.0.0.0\n*.playstation.net=0.0.0.0\n"
+	                   "# *.example.com=192.168.0.10\nlocal.test = 10.0.0.42\r\n\n[exceptions]\nfeature.api.playstation.com\n"
+	                   "*.stun.playstation.net\n# auth.api.playstation.net\n";
+	char rule[96];
+	ok("nanodns: a name an override blocks, with the rule", nanodns_override(ini, "m.np.playstation.com", rule, sizeof(rule)) &&
+	                                                            strcmp(rule, "*.playstation.com=0.0.0.0") == 0);
+	ok("nanodns: a name no rule names", !nanodns_override(ini, "ca.account.sony.com", rule, sizeof(rule)) && rule[0] == 0);
+	ok("nanodns: an exception frees a name", !nanodns_override(ini, "feature.api.playstation.com", rule, sizeof(rule)) &&
+	                                             !nanodns_override(ini, "a.stun.playstation.net", rule, sizeof(rule)));
+	ok("nanodns: a commented line is no rule, case does not count, spaces around = are fine",
+	   nanodns_override(ini, "auth.api.playstation.net", rule, sizeof(rule)) && !nanodns_override(ini, "x.example.com", rule, sizeof(rule)) &&
+	       nanodns_override(ini, "M.NP.PlayStation.com", NULL, 0) && nanodns_override(ini, "local.test", rule, sizeof(rule)) &&
+	       strcmp(rule, "local.test=10.0.0.42") == 0);
+	ok("nanodns: the first upstream that answers DNS over HTTPS", strcmp(nanodns_doh(ini), "https://8.8.8.8/dns-query") == 0);
+	ok("nanodns: no file, no list", nanodns_doh("") == NULL && nanodns_doh(NULL) == NULL && nanodns_doh("[upstream]\nserver=77.88.8.8\n") == NULL &&
+	                                    !nanodns_override("", "m.np.playstation.com", rule, sizeof(rule)) && !nanodns_override(NULL, "x", rule, sizeof(rule)));
+}
+
 int main(void)
 {
+	test_nanodns();
 	test_psn();
 	test_mqtt();
 	test_sources();
