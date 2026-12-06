@@ -1,3 +1,7 @@
+## ps5-ha 0.47.2
+
+- Web page: the folding boxes come back open or closed as left on the last visit (kept in the browser).
+
 ## ps5-ha 0.47.1
 
 - Web page: "Connect to Home Assistant" and "What Home Assistant gets" fold like the trophy box; the comparison
