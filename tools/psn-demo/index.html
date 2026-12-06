@@ -110,7 +110,7 @@ function render() {
   var rows = shown.filter(function (g) { return filter === "all" || g.status === filter; });
   $("games").innerHTML = '<tr><th>Game</th><th>Console</th><th>Network</th><th></th><th class="r">Played · console</th><th class="r">Played · account</th><th class="r">Last change</th></tr>' + rows.map(function (g) {
     var icon = g.icon || (data.ps5 ? data.ps5 + "/api/game-icon/" + encodeURIComponent(g.title_id || g.set) : "");
-    var tr = '<tr class="game" data-set="' + g.set + '" data-service="' + (g.psn ? g.psn.service : "") + '"><td><div class="gc"><img loading="lazy" src="' + esc(icon) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(g.name) +
+    var tr = '<tr class="game" data-set="' + esc(g.set) + '" data-service="' + esc(g.psn ? g.psn.service : "") + '"><td><div class="gc"><img loading="lazy" src="' + esc(icon) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(g.name) +
       '</b><small class="mono">' + esc(g.set) + (g.title_id ? " · " + esc(g.title_id) : "") + (g.platform ? " · " + esc(g.platform) : "") + "</small></div></div></td><td>" + bar("c", g.console) + "</td><td>" + bar("p", g.psn) +
       '</td><td><span class="tag ' + g.status.replace(" ", "-") + '">' + g.status + '</span></td><td class="r num">' + (g.console_play ? dur(g.console_play.seconds) : "") + '</td><td class="r num">' + (g.psn_play ? dur(g.psn_play.seconds) : "") +
       '</td><td class="r num">' + day((g.psn && g.psn.updated) || (g.console && g.console.last_earned)) + "</td></tr>";
@@ -126,7 +126,8 @@ function render() {
 function trophies(set, service) {
   if (open[set]) { delete open[set]; return render(); }
   open[set] = "Loading…"; render();
-  fetch("api/title?set=" + set + "&service=" + service).then(function (r) { return r.json(); }).then(function (d) {
+  fetch("api/title?set=" + encodeURIComponent(set) + "&service=" + encodeURIComponent(service)).then(function (r) { return r.json(); }).then(function (d) {
+    if (open[set] !== "Loading…") return; /* the row was closed while this loaded */
     /* Each trophy says where it is earned: on the console, on the network, or on both. */
     var side = function (label, o) { return o ? label + " " + (o.earned ? "✓ " + day(o.earned_at) : "–") : ""; };
     var note = { console: '<span class="tag console-ahead">not synced</span>', psn: '<span class="tag psn-ahead">network only</span>' };
@@ -137,6 +138,9 @@ function trophies(set, service) {
         return '<div class="t' + (t.earned ? "" : " no") + '"><img loading="lazy" src="' + esc(t.icon || "") + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><div class="n"><i class="g" style="background:' + (GRADE[t.grade] || "#888") + '"></i>' + esc(t.name || "Trophy " + t.id) + (t.hidden ? " · hidden" : "") + " " + (note[t.where] || "") +
           '</div><div class="d">' + esc(t.detail || "") + '</div><div class="m">' + [side("Console", t.console), side("PSN", t.psn), t.rate != null ? t.rate + "% of players" : "", "ID " + t.id].filter(Boolean).join(" · ") + "</div></div></div>"; }).join("");
     render();
+  }).catch(function (e) {
+    if (open[set] !== "Loading…") return;
+    open[set] = '<div class="err">' + esc(e.message || "no answer") + "</div>"; render();
   });
 }
 $("tools").addEventListener("click", function (e) {
@@ -149,7 +153,7 @@ $("games").addEventListener("click", function (e) { var tr = e.target.closest("t
 fetch("api/all").then(function (r) { return r.json(); }).then(function (d) {
   if (d.error) { $("cBox").innerHTML = $("pBox").innerHTML = '<div class="err">' + esc(d.error) + "</div>"; return; }
   data = d; sources(); render();
-});
+}).catch(function (e) { $("cBox").innerHTML = $("pBox").innerHTML = '<div class="err">' + esc(e.message || "no answer") + "</div>"; });
 </script>
 </body>
 </html>
