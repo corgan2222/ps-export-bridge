@@ -1,3 +1,7 @@
+## 0.48.1
+
+- Texts on the web page, in the READMEs, in notifications and in error messages say PS5 instead of console.
+
 ## 0.48.0
 
 - ps5-ha is now called PS Export Bridge. The payload file is `ps5-export-bridge.elf`: replace `ps5-ha.elf` with it in
@@ -39,7 +43,6 @@
 - PSN: after a failed sign-in ps5-ha waits an hour before it tries again by itself, and the error stays on the page.
 - PSN: a friend list that answered only in part no longer reports every friend as "came online" next time.
 - PSN: an https relay is checked against the bundled certificate roots.
-- Texts say PS5 instead of console.
 
 ## cards 0.9.1 · integration ha_ps5 0.6.1
 

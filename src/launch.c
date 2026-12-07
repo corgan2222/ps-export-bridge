@@ -115,7 +115,7 @@ int launch_title(const char* title_id, int* code, char* error, size_t error_size
 	memset(&context, 0, sizeof(context));
 	int rc = foreground_user(&context.user_id);
 	if (rc != 0) {
-		snprintf(error, error_size, "no user in front of the console (0x%08x)", (unsigned)rc);
+		snprintf(error, error_size, "no user signed in on the PS5 (0x%08x)", (unsigned)rc);
 		return -1;
 	}
 	char* argv[] = { NULL };

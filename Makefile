@@ -6,7 +6,7 @@
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-export-bridge
-VERSION := 0.48.0
+VERSION := 0.48.1
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
