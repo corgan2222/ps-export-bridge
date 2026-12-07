@@ -14,6 +14,7 @@
 - Web page: the settings and the measurements follow the console's state until you change them; before, they showed the state of the first load.
 - Web page: a hidden tab stops asking the console, and a slow answer is no longer followed by more requests; the console serves the page on one thread.
 - Web page: the language choice no longer blanks the page when the browser blocks local storage.
+- Web page: the Home Assistant, PlayStation Network and trophy texts are translated into all 19 languages; before, about 150 of them stayed English. `make test` checks that every language has the same keys.
 - Web page: a second click on a game while its trophies load no longer opens the row again; Connect no longer reads the PlayStation account twice; the progress bar keeps one timer.
 - Web page, demo mode: the pairing step shows the placeholder address, the last error and events are blank, and a chosen way to Home Assistant stays.
 - Monitoring stack: Prometheus and Grafana listen on 127.0.0.1 only; the Grafana admin password comes from `GRAFANA_ADMIN_PASSWORD`.
