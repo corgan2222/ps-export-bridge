@@ -1451,7 +1451,7 @@ static int publish_chain_discovery(mqtt* m, const readings* r)
 static int publish_chain_state(mqtt* m)
 {
 	int count = procs_names(g_processes, PROCS_MAX);
-	int running[CHAIN_MAX];
+	int running[CHAIN_MAX] = {0};
 	for (int i = 0; i < g_chain_count; i++) running[i] = chain_running(&g_chain[i], (const char(*)[20])g_processes, count);
 	static char storage[1024];
 	Buf b;
@@ -1819,7 +1819,7 @@ static void read_trophy_games(void)
 			if (!data) data = malloc(1 << 20);
 			const size_t data_cap = data ? (size_t)(1 << 20) : 0;
 			FILE* f = fopen(path, "rb");
-			size_t n = f ? fread(data, 1, data_cap, f) : 0;
+			size_t n = f && data ? fread(data, 1, data_cap, f) : 0; /* no buffer when malloc failed */
 			if (f) fclose(f);
 			if (!trophies_summary(data, n, &g.s)) continue;
 			found[at >= 0 ? at : count++] = g;
@@ -2943,7 +2943,7 @@ static const char* notify_image(const char* url, bool cover)
 	static unsigned char* data;
 	if (!data) data = malloc(NOTIFY_IMAGE_MAX);
 	const size_t data_cap = data ? (size_t)(NOTIFY_IMAGE_MAX) : 0;
-	size_t len = f ? fread(data, 1, data_cap, f) : 0;
+	size_t len = f && data ? fread(data, 1, data_cap, f) : 0; /* no buffer when malloc failed */
 	if (f) fclose(f);
 	unlink(file);
 	int png_len = 0;
