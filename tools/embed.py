@@ -11,7 +11,8 @@ data = open(src, 'rb').read()
 lines = []
 for i in range(0, len(data), 96):
     chunk = data[i:i + 96]
-    lines.append('"' + ''.join('\\%03o' % b if (b < 32 or b > 126 or b in (34, 92, 63)) else chr(b) for b in chunk) + '"')
+    escaped = ''.join('\\%03o' % b if (b < 32 or b > 126 or b in (34, 92, 63)) else chr(b) for b in chunk)
+    lines.append('"' + escaped + '"')
 with open(dst, 'w', newline='\n') as f:
     f.write('/* Generated from %s by tools/embed.py; do not edit. */\n#ifndef %s_H\n#define %s_H\n'
             'static const char %s[] =\n' % (src, name, name, name) + '\n'.join(lines) + ';\n#endif\n')
