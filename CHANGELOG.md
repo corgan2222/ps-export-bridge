@@ -6,13 +6,13 @@
   or from `/data/ps5-homeassistant` when that is all there is; the old folder stays as it is.
 - The Home Assistant integration is now `ps_export_bridge` (repository `ha-ps-export-bridge`): remove `ha_ps5` and add
   PS Export Bridge. MQTT topics and the MQTT entities keep their names.
-- The console announces itself as `_ps-bridge._tcp` (mDNS), and the web API's headers are `X-PS-Export-Bridge` and
+- The PS5 announces itself as `_ps-bridge._tcp` (mDNS), and the web API's headers are `X-PS-Export-Bridge` and
   `X-PS-Export-Bridge-Token`.
 - The Grafana dashboard's uid is `ps-export-bridge`, the monitoring stack's compose project `ps-export-bridge-monitoring`.
 - The process shows as `ps5-export-bridge.e` in the process list and in `/metrics` (process names keep 19 characters).
 - Web page: the web page password has its own Save button and works with the ha_ps5 way chosen; before, it could only be saved with the MQTT form.
-- Web page: the settings and the measurements follow the console's state until you change them; before, they showed the state of the first load.
-- Web page: a hidden tab stops asking the console, and a slow answer is no longer followed by more requests; the console serves the page on one thread.
+- Web page: the settings and the measurements follow the PS5's state until you change them; before, they showed the state of the first load.
+- Web page: a hidden tab stops asking the PS5, and a slow answer is no longer followed by more requests; the PS5 serves the page on one thread.
 - Web page: the language choice no longer blanks the page when the browser blocks local storage.
 - Web page: the Home Assistant, PlayStation Network and trophy texts are translated into all 19 languages; before, about 150 of them stayed English. `make test` checks that every language has the same keys.
 - Web page: a second click on a game while its trophies load no longer opens the row again; Connect no longer reads the PlayStation account twice; the progress bar keeps one timer.
@@ -39,6 +39,7 @@
 - PSN: after a failed sign-in ps5-ha waits an hour before it tries again by itself, and the error stays on the page.
 - PSN: a friend list that answered only in part no longer reports every friend as "came online" next time.
 - PSN: an https relay is checked against the bundled certificate roots.
+- Texts say PS5 instead of console.
 
 ## cards 0.9.1 · integration ha_ps5 0.6.1
 

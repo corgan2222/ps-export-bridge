@@ -1,6 +1,6 @@
 # Local API
 
-`http://127.0.0.1:9160`, on the console only (the development build also on the network). Bodies and answers are
+`http://127.0.0.1:9160`, on the PS5 only (the development build also on the network). Bodies and answers are
 JSON.
 
 | Request | Body | Answer |
@@ -41,7 +41,7 @@ A `PUT` is saved to `/data/ps-export-bridge/config.json` (0600) and the payload 
 ```
 
 `name` and `description` are in German where the set has German texts, `name_en` and `description_en` in English;
-either pair is left out when the set lacks it. `404` for a set the console has no trophy data for.
+either pair is left out when the set lacks it. `404` for a set the PS5 has no trophy data for.
 `/api/trophy-games` and `/api/playtime` carry `platform` per game: `PS5`, `PS4`, or empty when unknown.
 
 ## The PlayStation Network account (experimental, web port 9161)
@@ -59,7 +59,7 @@ or a token. Each call asks Sony when it is made and holds the web server until S
 
 ## Reaching the PlayStation Network (experimental)
 
-`GET /api/psn/reach` asks Sony's sign-in server and the trophy server (each with the console's name lookup and with PS Export Bridge's own, `lookup`) and GitHub once over HTTPS and answers per
+`GET /api/psn/reach` asks Sony's sign-in server and the trophy server (each with the PS5's name lookup and with PS Export Bridge's own, `lookup`) and GitHub once over HTTPS and answers per
 request `curl` (curl's result, 0 for none), `error`, the HTTP `status`, the `ip` the name resolved to and the
 `seconds` taken. `GET /api/psn/reach/<IPv4>` adds a request to the trophy server at that address. `rule` is the line of nanoDNS'
 configuration that catches the name, when one does; `nanodns` and `lookup` at the top say whether that configuration

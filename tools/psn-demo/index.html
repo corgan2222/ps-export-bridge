@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>PSN and console, side by side</title>
+<title>PSN and PS5, side by side</title>
 <style>
 :root{--line:rgba(148,163,255,.12);--muted:#8e9bc4;--faint:#5c6890;--cyan:#38e1ff;--violet:#8b5cf6;--green:#34d399;--amber:#fbbf24;--red:#f87171}
 *{box-sizing:border-box}
@@ -55,16 +55,16 @@ tr.game{cursor:pointer}tr.game:hover td{background:rgba(255,255,255,.03)}
 </head>
 <body>
 <div class="wrap">
-  <h1>PSN and console, side by side</h1>
-  <p class="lead">What the PlayStation Network knows about the account (through psn-api) next to what PS Export Bridge reads on the console. Both name a game by its trophy set, <span class="mono">NPWR…_00</span>, so the rows join by themselves.</p>
+  <h1>PSN and PS5, side by side</h1>
+  <p class="lead">What the PlayStation Network knows about the account (through psn-api) next to what PS Export Bridge reads on the PS5. Both name a game by its trophy set, <span class="mono">NPWR…_00</span>, so the rows join by themselves.</p>
   <div class="src">
-    <div class="card"><h2><span class="dot" id="cDot"></span>Console · PS Export Bridge</h2><div id="cBox">Loading…</div></div>
+    <div class="card"><h2><span class="dot" id="cDot"></span>PS5 · PS Export Bridge</h2><div id="cBox">Loading…</div></div>
     <div class="card"><h2><span class="dot" id="pDot"></span>PlayStation Network · psn-api</h2><div id="pBox">Loading…</div></div>
   </div>
   <div class="card">
     <div class="tools" id="tools"></div>
     <div class="scroll"><table id="games"></table></div>
-    <p class="legend">Cyan: the console. Gold: the network. A click on a game loads its trophies from the network, with rarity and the day earned. "Console ahead" means trophies earned on this console that have not been synced yet.</p>
+    <p class="legend">Cyan: the PS5. Gold: the network. A click on a game loads its trophies from the network, with rarity and the day earned. "PS5 ahead" means trophies earned on this PS5 that have not been synced yet.</p>
   </div>
   <div class="card" style="margin-top:16px" id="extraCard" hidden>
     <h2>Played on the account, without a trophy set on either side</h2>
@@ -102,24 +102,24 @@ function render() {
   var shown = data.games.filter(onPlat), counts = {}, plats = {};
   shown.forEach(function (g) { counts[g.status] = (counts[g.status] || 0) + 1; });
   data.games.forEach(function (g) { String(g.platform || "?").split(",").forEach(function (p) { plats[p] = (plats[p] || 0) + 1; }); });
-  $("tools").innerHTML = [["all", "All"], ["same", "Same"], ["console ahead", "Console ahead"], ["psn ahead", "PSN ahead"], ["console only", "Console only"], ["psn only", "PSN only"]].map(function (f) {
+  $("tools").innerHTML = [["all", "All"], ["same", "Same"], ["console ahead", "PS5 ahead"], ["psn ahead", "PSN ahead"], ["console only", "PS5 only"], ["psn only", "PSN only"]].map(function (f) {
     var n = f[0] === "all" ? shown.length : counts[f[0]] || 0;
     return '<button data-f="' + f[0] + '" class="' + (filter === f[0] ? "on" : "") + '">' + f[1] + " " + n + "</button>"; }).join("") +
     '<span style="color:var(--faint);margin-left:10px">Platform</span>' + ["all"].concat(Object.keys(plats).sort().reverse()).map(function (p) {
       return '<button data-p="' + esc(p) + '" class="' + (plat === p ? "on" : "") + '">' + (p === "all" ? "All" : esc(p) + " " + plats[p]) + "</button>"; }).join("");
   var rows = shown.filter(function (g) { return filter === "all" || g.status === filter; });
-  $("games").innerHTML = '<tr><th>Game</th><th>Console</th><th>Network</th><th></th><th class="r">Played · console</th><th class="r">Played · account</th><th class="r">Last change</th></tr>' + rows.map(function (g) {
+  $("games").innerHTML = '<tr><th>Game</th><th>PS5</th><th>Network</th><th></th><th class="r">Played · PS5</th><th class="r">Played · account</th><th class="r">Last change</th></tr>' + rows.map(function (g) {
     var icon = g.icon || (data.ps5 ? data.ps5 + "/api/game-icon/" + encodeURIComponent(g.title_id || g.set) : "");
     var tr = '<tr class="game" data-set="' + esc(g.set) + '" data-service="' + esc(g.psn ? g.psn.service : "") + '"><td><div class="gc"><img loading="lazy" src="' + esc(icon) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(g.name) +
       '</b><small class="mono">' + esc(g.set) + (g.title_id ? " · " + esc(g.title_id) : "") + (g.platform ? " · " + esc(g.platform) : "") + "</small></div></div></td><td>" + bar("c", g.console) + "</td><td>" + bar("p", g.psn) +
-      '</td><td><span class="tag ' + g.status.replace(" ", "-") + '">' + g.status + '</span></td><td class="r num">' + (g.console_play ? dur(g.console_play.seconds) : "") + '</td><td class="r num">' + (g.psn_play ? dur(g.psn_play.seconds) : "") +
+      '</td><td><span class="tag ' + g.status.replace(" ", "-") + '">' + g.status.replace("console", "PS5") + '</span></td><td class="r num">' + (g.console_play ? dur(g.console_play.seconds) : "") + '</td><td class="r num">' + (g.psn_play ? dur(g.psn_play.seconds) : "") +
       '</td><td class="r num">' + day((g.psn && g.psn.updated) || (g.console && g.console.last_earned)) + "</td></tr>";
     if (open[g.set]) tr += '<tr><td colspan="7"><div class="list">' + open[g.set] + "</div></td></tr>";
     return tr;
   }).join("");
   var x = data.played_without_trophies || [];
   $("extraCard").hidden = !x.length;
-  $("extra").innerHTML = '<tr><th>Game</th><th class="r">Played · console</th><th class="r">Played · account</th><th class="r">Starts</th><th class="r">First played</th><th class="r">Last played</th></tr>' + x.map(function (g) {
+  $("extra").innerHTML = '<tr><th>Game</th><th class="r">Played · PS5</th><th class="r">Played · account</th><th class="r">Starts</th><th class="r">First played</th><th class="r">Last played</th></tr>' + x.map(function (g) {
     return '<tr><td><div class="gc"><img loading="lazy" src="' + esc(g.icon || "") + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(g.name) + '</b><small class="mono">' + esc(g.title_id) + "</small></div></div></td><td class=\"r num\">" +
       (g.console_play ? dur(g.console_play.seconds) : "") + '</td><td class="r num">' + dur(g.psn_play.seconds) + '</td><td class="r num">' + (g.psn_play.sessions || "") + '</td><td class="r num">' + day(g.psn_play.first) + '</td><td class="r num">' + day(g.psn_play.last) + "</td></tr>"; }).join("");
 }
@@ -132,11 +132,11 @@ function trophies(set, service) {
     var side = function (label, o) { return o ? label + " " + (o.earned ? "✓ " + day(o.earned_at) : "–") : ""; };
     var note = { console: '<span class="tag console-ahead">not synced</span>', psn: '<span class="tag psn-ahead">network only</span>' };
     open[set] = d.error ? '<div class="err">' + esc(d.error) + "</div>" :
-      (d.console_error ? '<div class="m" style="grid-column:1/-1;color:var(--faint)">Console: ' + esc(d.console_error) + "</div>" : "") +
+      (d.console_error ? '<div class="m" style="grid-column:1/-1;color:var(--faint)">PS5: ' + esc(d.console_error) + "</div>" : "") +
       (d.psn_error ? '<div class="m" style="grid-column:1/-1;color:var(--faint)">Network: ' + esc(d.psn_error) + " (a set the account never synced is unknown there)</div>" : "") +
       d.trophies.map(function (t) {
         return '<div class="t' + (t.earned ? "" : " no") + '"><img loading="lazy" src="' + esc(t.icon || "") + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><div class="n"><i class="g" style="background:' + (GRADE[t.grade] || "#888") + '"></i>' + esc(t.name || "Trophy " + t.id) + (t.hidden ? " · hidden" : "") + " " + (note[t.where] || "") +
-          '</div><div class="d">' + esc(t.detail || "") + '</div><div class="m">' + [side("Console", t.console), side("PSN", t.psn), t.rate != null ? t.rate + "% of players" : "", "ID " + t.id].filter(Boolean).join(" · ") + "</div></div></div>"; }).join("");
+          '</div><div class="d">' + esc(t.detail || "") + '</div><div class="m">' + [side("PS5", t.console), side("PSN", t.psn), t.rate != null ? t.rate + "% of players" : "", "ID " + t.id].filter(Boolean).join(" · ") + "</div></div></div>"; }).join("");
     render();
   }).catch(function (e) {
     if (open[set] !== "Loading…") return;
