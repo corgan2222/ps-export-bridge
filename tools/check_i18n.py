@@ -19,7 +19,7 @@ TEMPLATE = re.compile(r'\["([^"]*\{\w+\}[^"]*)", /')
 
 
 def problems(page: str) -> list:
-    line = next((l for l in page.split("\n") if l.startswith(PREFIX)), None)
+    line = next((row for row in page.split("\n") if row.startswith(PREFIX)), None)
     if line is None:
         return ["no line starting with " + PREFIX]
     table = json.loads(line[len(PREFIX):].rstrip().rstrip(";"))
