@@ -549,7 +549,7 @@ static void handle_web(const char* method, const char* path, const char* head, c
 		out->code = 403;
 		out->type = "application/json";
 		out->data = scratch;
-		snprintf(scratch, cap, "{\"error\":\"open the page by the console's address or a local name\"}");
+		snprintf(scratch, cap, "{\"error\":\"open the page by the PS5's address or a local name\"}");
 		return;
 	}
 	/* With a password set, every request needs it (HTTP Basic; the browser asks, the user name is ignored). */
@@ -2909,7 +2909,7 @@ static void power_action(const command* c, mqtt* m, const config* conf)
 	if (rc != 0) {
 		printf("PS Export Bridge: %s failed: 0x%08x\n", rest ? "rest mode" : "power off", (unsigned)rc);
 		if (m) publish_text(m, will, "online", 1);
-		notify(rest ? "PS Export Bridge: rest mode did not start" : "PS Export Bridge: the console did not turn off");
+		notify(rest ? "PS Export Bridge: rest mode did not start" : "PS Export Bridge: the PS5 did not turn off");
 	}
 }
 

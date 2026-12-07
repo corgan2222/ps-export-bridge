@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">PS Export Bridge</h1>
 
-<p align="center"><b>Your jailbroken PS5 as a device in Home Assistant, measured from inside the console.</b><br>
+<p align="center"><b>Your jailbroken PS5 as a device in Home Assistant, measured from inside it.</b><br>
 Temperatures, power, frame rate, games, trophies, play time, screenshots and videos.<br>
 One payload, a web page of its own, and two ways into Home Assistant.</p>
 
@@ -19,20 +19,20 @@ One payload, a web page of its own, and two ways into Home Assistant.</p>
 
 ## ✨ What it is
 
-PS Export Bridge is a payload (`ps5-export-bridge.elf`) that runs on the console. It reads what only the console itself knows and hands it
+PS Export Bridge is a payload (`ps5-export-bridge.elf`) that runs on the PS5. It reads what only the PS5 itself knows and hands it
 to [Home Assistant](https://www.home-assistant.io/):
 
 - 🌡️ **Live values**: temperatures, power, fan, CPU load, GPU clock and the frame rate of the running game.
 - 🎮 **Games**: what runs, for how long, play time per game, and a button to start a game.
 - 🏆 **Trophies**: progress per game, the latest trophy with its icon, a history, and your PlayStation Network
-  account combined with what is on the console.
-- 📸 **Screenshots and videos** of the console in Home Assistant's media browser.
+  account combined with what is on the PS5.
+- 📸 **Screenshots and videos** of the PS5 in Home Assistant's media browser.
 - 🔔 **Notifications on the TV**, rest mode, power off, starting payloads.
 - 📈 **Prometheus metrics** on `/metrics`, with a Grafana dashboard to go with them.
-- 🖥️ **A web page** on `http://<console-ip>:9161` with every value live, and all settings.
+- 🖥️ **A web page** on `http://<ps5-ip>:9161` with every value live, and all settings.
 
-Integrations that run on a PC and ask the PlayStation Network know whether the console is on and what it plays.
-PS Export Bridge runs on the console, so it also knows how hot it is, how many frames it draws and what trophy you earned ten
+Integrations that run on a PC and ask the PlayStation Network know whether the PS5 is on and what it plays.
+PS Export Bridge runs on the PS5 itself, so it also knows how hot it is, how many frames it draws and what trophy you earned ten
 seconds ago, with or without an internet connection.
 
 ## 🧭 Two ways into Home Assistant
@@ -72,9 +72,9 @@ makes every entity twice.
 The classic way. PS Export Bridge publishes everything to your MQTT broker with Home Assistant's discovery, and a "PS5" device
 appears by itself.
 
-1. In Home Assistant, install the **Mosquitto broker** add-on and create a user for the console, for example `ps5`.
-2. Load `ps5-export-bridge.elf` on the console (see [Installing](#-installing)).
-3. Open `http://<console-ip>:9161`, choose **MQTT** and enter the broker's address, user and password.
+1. In Home Assistant, install the **Mosquitto broker** add-on and create a user for the PS5, for example `ps5`.
+2. Load `ps5-export-bridge.elf` on the PS5 (see [Installing](#-installing)).
+3. Open `http://<ps5-ip>:9161`, choose **MQTT** and enter the broker's address, user and password.
 4. The device shows up under *Settings → Devices & services → MQTT* as "PS5".
 
 <p align="center"><img src="./docs/screenshots/connect-mqtt.png" width="800" alt="The MQTT way on PS Export Bridge's web page" /></p>
@@ -83,10 +83,10 @@ appears by itself.
 
 No broker. The [PS Export Bridge integration](https://github.com/corgan2222/ha-ps-export-bridge) asks PS Export Bridge itself.
 
-1. Load `ps5-export-bridge.elf` on the console (see [Installing](#-installing)).
+1. Load `ps5-export-bridge.elf` on the PS5 (see [Installing](#-installing)).
 2. Install the **PS Export Bridge** integration in Home Assistant, from HACS or by copying its folder, and restart Home Assistant.
 3. Home Assistant finds the PS5 by itself (*Settings → Devices & services*, "Discovered"). Click **Add**.
-4. Open `http://<console-ip>:9161`, choose **PS Export Bridge integration**, press **Show a code** and type the six digits into Home
+4. Open `http://<ps5-ip>:9161`, choose **PS Export Bridge integration**, press **Show a code** and type the six digits into Home
    Assistant. The code works once and for five minutes; no token to copy.
 
 <p align="center"><img src="./docs/screenshots/connect-integration.png" width="800" alt="The integration way on PS Export Bridge's web page, with the pairing code" /></p>
@@ -102,7 +102,7 @@ Either way the PS5 becomes one device with its sensors, buttons and events:
   </tr>
 </table>
 
-With the PS Export Bridge integration the console's screenshots and videos sit in the media browser, sorted by game:
+With the PS Export Bridge integration the PS5's screenshots and videos sit in the media browser, sorted by game:
 
 <table>
   <tr>
@@ -113,23 +113,23 @@ With the PS Export Bridge integration the console's screenshots and videos sit i
 
 ## 🏆 Trophies from the PS5 and from PlayStation Network
 
-The console knows the trophies earned on it, also those not yet synced. Your PlayStation Network account knows every
-console you own, how rare each trophy is and the play time everywhere. PS Export Bridge puts both together, one row per game,
+The PS5 knows the trophies earned on it, also those not yet synced. Your PlayStation Network account knows every
+PS5 you own, how rare each trophy is and the play time everywhere. PS Export Bridge puts both together, one row per game,
 and Home Assistant gets the result, whichever way you chose.
 
-<p align="center"><img src="./docs/screenshots/trophies-psn.png" width="800" alt="Trophies from the console and the account" /></p>
+<p align="center"><img src="./docs/screenshots/trophies-psn.png" width="800" alt="Trophies from the PS5 and the account" /></p>
 
-- **Safe to use.** PS Export Bridge only reads, the way the PlayStation App does. Nothing about the console goes to Sony, and
-  the console's own block of the PlayStation Network stays as it is.
+- **Safe to use.** PS Export Bridge only reads, the way the PlayStation App does. Nothing about the PS5 goes to Sony, and
+  its own block of the PlayStation Network stays as it is.
 - **Signing in** takes an NPSSO, the sign-in cookie of your account. With the PS Export Bridge integration and Home Assistant's
   own PlayStation Network integration, the sign-in is taken over by itself.
-- **A console that cannot reach Sony** (normal with PlayStation Network blocked) lets Home Assistant ask: the PS Export Bridge
-  integration relays the payload's requests. The combining stays on the console.
+- **A PS5 that cannot reach Sony** (normal with PlayStation Network blocked) lets Home Assistant ask: the PS Export Bridge
+  integration relays the payload's requests. The combining stays on the PS5.
 - You tick the games that go to Home Assistant on the web page. That one list holds for both ways.
 
 ## 🖥️ The web page
 
-`http://<console-ip>:9161` shows everything live and holds every setting: the way to Home Assistant, what is sent,
+`http://<ps5-ip>:9161` shows everything live and holds every setting: the way to Home Assistant, what is sent,
 which measurements run, the trophy account and the games. It follows the browser's language (19 languages).
 
 **[▶ Try the live demo](https://corgan2222.github.io/ps-export-bridge/demo/)**: the real page with saved values, running in
@@ -152,7 +152,7 @@ Below it, the temperatures with every sensor and the CPU with its cores and powe
 
 <p align="center"><img src="./docs/screenshots/temperatures-cpu.png" width="900" alt="Temperatures and CPU" /></p>
 
-The trophies of every game the console knows:
+The trophies of every game the PS5 knows:
 
 <p align="center"><img src="./docs/screenshots/trophies.png" width="900" alt="Trophies per game" /></p>
 
@@ -166,12 +166,12 @@ The settings sit on the same page: what Home Assistant gets, and which measureme
 </details>
 
 `node tools/preview.mjs` shows the page with made-up values, without a
-console; `node tools/make-demo.mjs` builds the demo under `docs/demo`.
+PS5; `node tools/make-demo.mjs` builds the demo under `docs/demo`.
 
 ## 📈 Prometheus and Grafana
 
 Home Assistant is one way to use the measurements. The other needs no Home Assistant at all: PS Export Bridge serves
-everything it measures at `http://<console-ip>:9161/metrics`, in the text format Prometheus reads.
+everything it measures at `http://<ps5-ip>:9161/metrics`, in the text format Prometheus reads.
 
 ```
 ps5_temperature_celsius{sensor="cpu"} 63
@@ -189,15 +189,15 @@ systems, memory, every process, play time per game, and the trophies with the da
 
 `tools/monitoring/` holds Prometheus and Grafana for Docker, with a PS5 dashboard set up.
 
-1. Copy `tools/monitoring/prometheus/targets.example.json` to `targets.json` next to it and put the console's
+1. Copy `tools/monitoring/prometheus/targets.example.json` to `targets.json` next to it and put the PS5's
    address in it.
 2. With a password set for the web page, uncomment `basic_auth` in `prometheus/prometheus.yml` and enter it.
 3. In `tools/monitoring` run `docker compose up -d`.
 4. Open `http://localhost:3000`. The dashboard "PS5" is the home page.
 
-Prometheus scrapes the console and keeps 90 days. A console that is off shows as a gap.
+Prometheus scrapes the PS5 and keeps 90 days. A PS5 that is off shows as a gap.
 
-<p align="center"><img src="./docs/screenshots/grafana-console.png" width="900" alt="Grafana: the console's measurements" /></p>
+<p align="center"><img src="./docs/screenshots/grafana-console.png" width="900" alt="Grafana: the PS5's measurements" /></p>
 
 Play time per game, with sessions and the last day played:
 
@@ -207,7 +207,7 @@ Trophies: progress per game, the grades and every earned trophy with its date:
 
 <p align="center"><img src="./docs/screenshots/grafana-trophies.png" width="900" alt="Grafana: trophies" /></p>
 
-**Your own Grafana:** add the console to your Prometheus as a target (`<console-ip>:9161`, path `/metrics`) and
+**Your own Grafana:** add the PS5 to your Prometheus as a target (`<ps5-ip>:9161`, path `/metrics`) and
 import `tools/monitoring/grafana/dashboards/ps5.json` under *Dashboards → New → Import*. The dashboard has a choice of
 the data source at the top.
 
@@ -227,8 +227,8 @@ the data source at the top.
 | Notification on the TV | notify |
 | Trophy, Download, Game started or stopped, Storage job, PlayStation Network | event |
 
-With **Extended values** on: also a sensor per SoC temperature sensor, CPU core and power rail. A value the console
-does not report shows as *Unknown*, never as 0. While the console rests, the device is unavailable and comes back
+With **Extended values** on: also a sensor per SoC temperature sensor, CPU core and power rail. A value the PS5
+does not report shows as *Unknown*, never as 0. While the PS5 rests, the device is unavailable and comes back
 after waking.
 
 <details>
@@ -258,19 +258,19 @@ For a title or a picture of your own over MQTT, publish JSON to `ps5/<id>/comman
 | Storage job | `completed`, `failed`, `cancelled` | `operation`, `title_id`, `destination`, `error` |
 | PlayStation Network | `friend_online`, `message` | `online_id`, `game`, or `chat` |
 
-Trophies and downloads come from the console's own notification list, read from a copy every 2 seconds; the payload
-never writes or locks it. Nothing fires for what happened before the payload started, or while the console rests.
+Trophies and downloads come from the PS5's own notification list, read from a copy every 2 seconds; the payload
+never writes or locks it. Nothing fires for what happened before the payload started, or while the PS5 rests.
 </details>
 
 <details>
 <summary><b>🌙 Rest mode, power off and waking</b></summary>
 
-- **Rest mode** puts the console in rest mode, as its power menu does.
-- **Power off** turns the console off. **This ends the jailbreak** until you start the exploit again.
+- **Rest mode** puts the PS5 in rest mode, as its power menu does.
+- **Power off** turns the PS5 off. **This ends the jailbreak** until you start the exploit again.
 - Both show a notification first and run at most once per 10 seconds. Switch them off on the web page if you do not
   want them in Home Assistant.
-- **Waking** needs the PS Export Bridge integration: it pairs with the console as a Remote Play device (a PIN from the
-  console's settings) and wakes it over the network. PS Export Bridge itself sleeps in rest mode, like every payload.
+- **Waking** needs the PS Export Bridge integration: it pairs with the PS5 as a Remote Play device (a PIN from the
+  PS5's settings) and wakes it over the network. PS Export Bridge itself sleeps in rest mode, like every payload.
 </details>
 
 <details>
@@ -278,7 +278,7 @@ never writes or locks it. Nothing fires for what happened before the payload sta
 
 PS Export Bridge reads the boot chain of ps5-autoloader and shows for each payload whether it runs. **Start &lt;payload&gt;**
 sends its ELF to the ELF loader on port 9021, only when it does not run. etaHEN and kstuff get no button: sending
-them again can hang the console.
+them again can hang the PS5.
 
 **Starting a game**: choose a title in **Game to start** and press **Start game**. The list is ShadowMountPlus'
 titles, homebrew included. While a game runs nothing starts, so no unsaved progress is lost.
@@ -288,10 +288,10 @@ titles, homebrew included. While a game runs nothing starts, so no unsaved progr
 
 1. Load `ps5-export-bridge.elf` with your ELF loader or [Payload Manager NG](https://github.com/corgan2222/ps5-payload-manager),
    or put it in your autoloader's list.
-2. Open `http://<console-ip>:9161` and choose your way into Home Assistant.
+2. Open `http://<ps5-ip>:9161` and choose your way into Home Assistant.
 
-The settings live in `/data/ps-export-bridge/` on the console. PS Export Bridge uses port 9161 (web page), 9162 (screenshots and videos,
-with a token) and 9160 (a local API, on the console only).
+The settings live in `/data/ps-export-bridge/` on the PS5. PS Export Bridge uses port 9161 (web page), 9162 (screenshots and videos,
+with a token) and 9160 (a local API, on the PS5 only).
 
 ## 🔒 Security
 
@@ -301,7 +301,7 @@ with a token) and 9160 (a local API, on the console only).
   change its settings.
 - **Pairing** hands the integration a token with a six-digit code that works once, for five minutes, and closes after
   three wrong guesses. Screenshots and videos are served with that token only.
-- **Passwords and the NPSSO** stay on the console (`/data/ps-export-bridge/`, readable by its owner only). No request returns
+- **Passwords and the NPSSO** stay on the PS5 (`/data/ps-export-bridge/`, readable by its owner only). No request returns
   them.
 - **Commands** are checked (length, UTF-8), take only what a button sends, and are rate limited.
 
@@ -310,7 +310,7 @@ with a token) and 9160 (a local API, on the console only).
 <details>
 <summary><b>MQTT topics</b></summary>
 
-For a console with id `<id>` (its MAC address without colons):
+For a PS5 with id `<id>` (its MAC address without colons):
 
 | Topic | |
 |---|---|
@@ -351,8 +351,8 @@ CI runs on every push and pull request: the host tests (`make test HOST_CC=clang
 public image carries. Build the `.elf` locally; releases are drafted from the merged pull requests and the `.elf` is
 attached by hand.
 
-`node tools/readme-shots.mjs http://<console-ip>:9161 docs/screenshots page` takes the screenshots of this page in
-demo mode. `tools/psn-demo/` is a test page that puts the PlayStation Network's data next to the console's.
+`node tools/readme-shots.mjs http://<ps5-ip>:9161 docs/screenshots page` takes the screenshots of this page in
+demo mode. `tools/psn-demo/` is a test page that puts the PlayStation Network's data next to the PS5's.
 
 ## 🧪 Tested
 
@@ -363,7 +363,7 @@ add-on and with the PS Export Bridge integration. Other firmware: likely, not ve
 
 | Project | What it is |
 |---|---|
-| **PS Export Bridge** (this one) | The payload on the console, with its web page |
+| **PS Export Bridge** (this one) | The payload on the PS5, with its web page |
 | [ha-ps-export-bridge](https://github.com/corgan2222/ha-ps-export-bridge) | The Home Assistant integration: no broker, media browser, media player, waking |
 | [lovelace-ps-export-bridge-card](https://github.com/corgan2222/lovelace-ps-export-bridge-card) | The dashboard cards for both ways |
 

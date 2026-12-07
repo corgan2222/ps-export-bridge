@@ -96,9 +96,9 @@ export function merge(consoleTrophies, consolePlay, psnTitles, psnPlayed) {
 }
 
 async function fromConsole(path) {
-  if (!PS5) throw new Error('No console address: set "ps5" in config.json.');
+  if (!PS5) throw new Error('No PS5 address: set "ps5" in config.json.');
   const r = await fetch(PS5 + path, { signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error("The console answered " + r.status + " for " + path);
+  if (!r.ok) throw new Error("The PS5 answered " + r.status + " for " + path);
   return r.json();
 }
 const settled = async (work) => { try { return { ok: true, value: await work() }; } catch (e) { return { ok: false, error: String(e.message || e) }; } };
@@ -163,7 +163,7 @@ export function mergeTrophies(set, fromConsole, fromPsn, ps5) {
 
 async function title(set, service) {
   const [c, p] = await Promise.all([settled(() => fromConsole("/api/trophies/" + set)), settled(() => psnTrophies(set, service))]);
-  if (!c.ok && !p.ok) throw new Error("Console: " + c.error + " · Network: " + p.error);
+  if (!c.ok && !p.ok) throw new Error("PS5: " + c.error + " · Network: " + p.error);
   return { set, console_error: c.ok ? null : c.error, psn_error: p.ok ? null : p.error,
     trophies: mergeTrophies(set, c.ok ? c.value.trophies : null, p.ok ? p.value : null, PS5) };
 }
@@ -183,5 +183,5 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "
     } catch (e) {
       send(res, 502, JSON.stringify({ error: String(e.message || e) }));
     }
-  }).listen(PORT, "127.0.0.1", () => console.log(`psn-demo: http://127.0.0.1:${PORT}  console: ${PS5 || "not set"}`));
+  }).listen(PORT, "127.0.0.1", () => console.log(`psn-demo: http://127.0.0.1:${PORT}  PS5: ${PS5 || "not set"}`));
 }
