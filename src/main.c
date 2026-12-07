@@ -21,6 +21,7 @@
 #include <net/if_dl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 
 #include "art.h"
 #include "buf.h"
@@ -3159,9 +3160,49 @@ static int session(const config* c)
    (pldmgr, PayLoader) show instead. At most 19 characters, ending in ".elf" so they count it as a payload. */
 int sceKernelSetProcessName(const char* name);
 
+/* Connects to the local API port; -1 when nothing listens there. */
+static int connect_local_api(void)
+{
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) return -1;
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	addr.sin_port = htons((uint16_t)API_PORT);
+	if (connect(fd, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+/* A copy loaded while an older one runs (an update from a payload loader) takes over: it asks the older one to
+   quit and waits up to 15 s for its port. Two copies would share one MQTT client ID and push each other off the
+   broker. */
+static void stop_older_copy(void)
+{
+	int fd = connect_local_api();
+	if (fd < 0) return;
+	struct timeval wait = { .tv_sec = 2, .tv_usec = 0 }; /* an answer that never ends must not hold up the start */
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof(wait));
+	static const char quit[] = "POST /quit HTTP/1.0\r\nContent-Length: 0\r\n\r\n";
+	(void)!write(fd, quit, sizeof(quit) - 1);
+	char sink[256];
+	while (read(fd, sink, sizeof(sink)) > 0) {}
+	close(fd);
+	for (int i = 0; i < 30; i++) {
+		usleep(500 * 1000);
+		fd = connect_local_api();
+		if (fd < 0) return;
+		close(fd);
+	}
+}
+
 int main(void)
 {
 	sceKernelSetProcessName("ps5-export-bridge.elf");
+	stop_older_copy();
 	signal(SIGPIPE, SIG_IGN);
 	console_id();
 	events_init(&g_events);

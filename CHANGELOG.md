@@ -1,3 +1,7 @@
+## 0.48.2
+
+- A copy of the payload loaded while an older one runs stops the older one first. Two copies shared one MQTT client and pushed each other off the broker.
+
 ## 0.48.1
 
 - Texts on the web page, in the READMEs, in notifications and in error messages say PS5 instead of console.
