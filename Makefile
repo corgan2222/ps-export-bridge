@@ -76,6 +76,7 @@ $(TITLE)-dev.elf: require-sdk $(SRCS) $(HDRS) build/sqlite3.o build/stb.o
 	$(PYTHON) tools/check_static.py $@ || (rm -f $@; false)
 
 test: build/host/sqlite3.o build/host/stb.o
+	$(PYTHON) tools/check_i18n.py web/index.html
 	@mkdir -p build/config
 	@$(HOST_CC) $(HOST_FLAGS) -DCONFIG_DIRECTORY='"build/config"' -o build/test_homeassistant \
 		tests/test_homeassistant.c src/mqtt.c src/config.c src/json.c src/buf.c src/http.c src/sources.c src/discovery.c \
