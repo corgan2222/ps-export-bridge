@@ -85,6 +85,8 @@ static void add_row(const trophy_game* c, const psn_set* s, const psn_played* pl
 	const char* by_title = c ? discovery_platform(c->title_id) : "";
 	/* The network knows the platform of every set; without it a set on the console is a PS5 set. */
 	const char* platform = s && s->platform[0] ? s->platform : by_title[0] ? by_title : "PS5";
+	/* Both callers pass a console set, a network set or both, so s is set wherever c is NULL. */
+	/* cppcheck-suppress nullPointerRedundantCheck */
 	const int p = played_for(c ? c->set : s->set, c ? c->title_id : "", name, played, played_count, taken);
 	if (p >= 0) taken[p] = true; /* also when the row is left out: it is not a game without trophies */
 	if (!on_platform(platform, platforms)) return;
@@ -92,6 +94,7 @@ static void add_row(const trophy_game* c, const psn_set* s, const psn_played* pl
 	buf_addf(out, "%s{\"status\":\"%s\"", *first ? "" : ",", !s ? "console only" : !c ? "psn only" : c->s.earned == s->earned ? "same" :
 	                                                      c->s.earned > s->earned ? "console ahead" : "psn ahead");
 	*first = false;
+	/* cppcheck-suppress nullPointerRedundantCheck */
 	add_field(out, "set", c ? c->set : s->set);
 	add_field(out, "title_id", title_id);
 	add_field(out, "platform", platform);
