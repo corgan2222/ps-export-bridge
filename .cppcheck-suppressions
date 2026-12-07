@@ -1,0 +1,10 @@
+# cppcheck suppressions, one per line: id[:file[:line]]. Lines starting with # are comments.
+
+# Generated headers (tools/embed.py): one long string literal each, nothing to check.
+*:src/web_index.h
+*:src/cacert_pem.h
+
+# The PS5 payload SDK headers (ps5/*.h, curl/curl.h, the FreeBSD system headers) are not available
+# outside the SDK; cppcheck checks the code without them.
+missingIncludeSystem
+missingInclude

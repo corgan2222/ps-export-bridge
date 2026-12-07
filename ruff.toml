@@ -1,0 +1,5 @@
+line-length = 120
+extend-exclude = ["third_party"]
+
+[lint]
+select = ["E", "F", "W", "I", "B"]

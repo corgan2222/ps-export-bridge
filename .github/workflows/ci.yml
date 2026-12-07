@@ -1,0 +1,59 @@
+name: CI
+
+# The PS5 build needs the PS5 payload SDK, which is not available here; CI runs the host tests and the linters.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install clang, make and python3
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang make python3
+      - name: Host tests (AddressSanitizer, UBSan)
+        run: make test HOST_CC=clang
+
+  cppcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install cppcheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
+      - name: cppcheck src/
+        run: >-
+          cppcheck --enable=warning,portability,performance --inline-suppr --error-exitcode=1 --std=c11
+          -D_DEFAULT_SOURCE -I src --suppressions-list=.cppcheck-suppressions -q -j"$(nproc)" src
+
+  web-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check of the web page's script
+        run: node .github/scripts/check-web-script.mjs web/index.html
+
+  ruff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install ruff
+      - run: ruff check tools/
+
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: actionlint
+        uses: docker://rhysd/actionlint:latest
+        with:
+          args: -color
