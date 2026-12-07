@@ -336,6 +336,21 @@ make           # ps5-export-bridge.elf
 make test      # host tests with AddressSanitizer and UBSan (no SDK needed)
 ```
 
+Linters, as CI runs them:
+
+```sh
+cppcheck --enable=warning,portability,performance --inline-suppr --error-exitcode=1 --std=c11 \
+  -D_DEFAULT_SOURCE -I src --suppressions-list=.cppcheck-suppressions -q src
+ruff check tools/
+node .github/scripts/check-web-script.mjs web/index.html   # node --check on the page's inline script
+actionlint                                                 # the workflows under .github/workflows
+```
+
+CI runs on every push and pull request: the host tests (`make test HOST_CC=clang`), cppcheck on `src/`, ruff on
+`tools/`, the script check and actionlint. The PS5 build itself is not in CI: it needs the PS5 payload SDK, which no
+public image carries. Build the `.elf` locally; releases are drafted from the merged pull requests and the `.elf` is
+attached by hand.
+
 `node tools/readme-shots.mjs http://<console-ip>:9161 docs/screenshots page` takes the screenshots of this page in
 demo mode. `tools/psn-demo/` is a test page that puts the PlayStation Network's data next to the console's.
 
