@@ -1,5 +1,6 @@
 #include "gta6_stats.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "../measure.h"
@@ -208,9 +209,40 @@ bool gta6_summary(const gta6_raw* raw, unsigned groups, gta6_values* out)
 	return true;
 }
 
+/* A header that changes with the struct, so a file from another build is ignored instead of misread. */
+#define SAVED_MAGIC 0x47364b31u /* "G6K1" */
+
+bool gta6_save(const gta6_values* v, const char* path)
+{
+	char tmp[256];
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	FILE* f = fopen(tmp, "wb");
+	if (!f) return false;
+	const uint32_t head[2] = { SAVED_MAGIC, (uint32_t)sizeof(*v) };
+	const bool written = fwrite(head, sizeof(head), 1, f) == 1 && fwrite(v, sizeof(*v), 1, f) == 1;
+	if (fclose(f) != 0 || !written) {
+		remove(tmp);
+		return false;
+	}
+	return rename(tmp, path) == 0;
+}
+
+bool gta6_load(gta6_values* v, const char* path)
+{
+	FILE* f = fopen(path, "rb");
+	if (!f) return false;
+	uint32_t head[2];
+	gta6_values read;
+	const bool ok = fread(head, sizeof(head), 1, f) == 1 && head[0] == SAVED_MAGIC && head[1] == sizeof(read) &&
+	                fread(&read, sizeof(read), 1, f) == 1;
+	fclose(f);
+	if (ok) *v = read;
+	return ok;
+}
+
 void gta6_metrics(Buf* b, const char* state, const gta6_values* v)
 {
-	buf_addf(b, "# HELP ps5_gta6_state Reading GTA VI's completion from the game's stat table (while it runs).\n"
+	buf_addf(b, "# HELP ps5_gta6_state Reading GTA VI's completion from the game's stat table; saved: the last values, the game does not run.\n"
 	            "# TYPE ps5_gta6_state gauge\nps5_gta6_state{state=\"%s\"} 1\n", state);
 	if (!v) return;
 	buf_addf(b, "# HELP ps5_gta6_completion_percent GTA VI's completion, overall and per part of the checklist.\n"

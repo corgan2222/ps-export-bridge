@@ -16,6 +16,7 @@
 
 #include <ps5/mdbg.h>
 
+#include "config.h"
 #include "gta6_stats.h"
 #include "measure.h"
 #include "metrics.h"
@@ -46,19 +47,27 @@ static const struct {
 	{ 0x730fc50, GTA6_U16 }, { 0x730fa30, GTA6_U8 },  { 0x730cc30, GTA6_F32 },
 };
 
+/* The last values, kept on disk: Home Assistant keeps showing them while GTA VI is closed and after a restart. */
+#define SAVED_PATH CONFIG_DIRECTORY "/gta6_last.bin"
+
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-static const char* g_state; /* NULL while GTA VI does not run or the measurement is off */
-static bool g_have;
+static const char* g_state; /* NULL while the measurement is off, or GTA VI does not run and nothing was read yet */
+static bool g_have;         /* g_values holds the last values read, from this run or the file */
 static gta6_values g_values;
 static bool g_installed;
 
+/* Without v the last values stay: only a pass that reads the table replaces them. */
 static void publish(const char* state, const gta6_values* v)
 {
 	pthread_mutex_lock(&g_lock);
+	const bool changed = v && (!g_have || memcmp(&g_values, v, sizeof(*v)) != 0);
 	g_state = state;
-	g_have = v != NULL;
-	if (v) g_values = *v;
+	if (v) {
+		g_values = *v;
+		g_have = true;
+	}
 	pthread_mutex_unlock(&g_lock);
+	if (changed) gta6_save(v, SAVED_PATH);
 }
 
 static int read_memory(pid_t pid, uint64_t address, void* out, size_t length)
@@ -150,9 +159,10 @@ static void* run(void* unused)
 			pthread_mutex_unlock(&g_lock);
 			last_look = time(NULL);
 		}
-		const pid_t pid = measure_on(M_GTA6) && g_installed ? gta6_pid() : -1;
+		const bool on = measure_on(M_GTA6);
+		const pid_t pid = on && g_installed ? gta6_pid() : -1;
 		if (pid <= 0) {
-			publish(NULL, NULL);
+			publish(on && g_have ? "saved" : NULL, NULL);
 			last_pid = -1;
 			sleep(LOOK_EVERY_S);
 			continue;
@@ -162,7 +172,7 @@ static void* run(void* unused)
 			sleep(LOOK_EVERY_S);
 			continue;
 		}
-		if (pid != last_pid) publish("loading", NULL); /* a new start: the last game's figures do not count */
+		if (pid != last_pid) publish("loading", NULL); /* a new start: the last values stay until the table is read */
 		last_pid = pid;
 		last_pass = now;
 		gta6_values v;
@@ -177,6 +187,7 @@ static void* run(void* unused)
 
 void gta6_start(void)
 {
+	g_have = gta6_load(&g_values, SAVED_PATH);
 	pthread_t thread;
 	if (pthread_create(&thread, NULL, run, NULL) == 0) pthread_detach(thread);
 }

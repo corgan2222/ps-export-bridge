@@ -74,8 +74,14 @@ typedef struct {
    still loads). */
 bool gta6_summary(const gta6_raw* raw, unsigned groups, gta6_values* out);
 
+/* The last values on disk, so they outlast GTA VI closing and the payload restarting. Load is false for a missing
+   file or one written by a build with another layout. */
+bool gta6_save(const gta6_values* v, const char* path);
+bool gta6_load(gta6_values* v, const char* path);
+
 /* The Prometheus text for the values (sources.c reads it back); without values only the state line. state is "ok",
-   "loading" or "unsupported_version". */
+   "saved" (the last values, GTA VI does not run), "loading" or "unsupported_version"; the last two carry the last
+   values too where there are any. */
 void gta6_metrics(Buf* b, const char* state, const gta6_values* v);
 
 #endif

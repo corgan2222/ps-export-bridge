@@ -37,13 +37,14 @@ these members in `readings`, and MQTT sends them on `ps5/<id>/state`. Without th
 
 | Member | Value |
 | --- | --- |
-| `gta6_state` | `ok`, `loading` (the game's table is not there yet), `unsupported_version`; `null` while GTA VI does not run |
+| `gta6_state` | `ok` (read in the last minute), `saved` (the last values, GTA VI does not run), `loading` (the game's table is not there yet), `unsupported_version`; `null` while nothing was ever read |
 | `gta6_overall`, `gta6_story`, `gta6_robberies`, `gta6_activities`, `gta6_discovery` | percent, two decimals |
 | `gta6_optional_tasks`, `gta6_gang_operations`, `gta6_vehicles`, `gta6_weapons`, `gta6_animals` | counts, capped at 100, 39, 200, 50 and 100 |
 | `gta6_play_time` | hours, one decimal; `null` while the game's own count reads 0 |
 | `gta6_money_earned` | dollars |
 
-Every value is `null` unless `gta6_state` is `ok`. `/metrics` has the same as `ps5_gta6_state{state}`,
+The values are the last ones read: they stay while GTA VI is closed, and the payload keeps them in
+`gta6_last.bin` in its config folder, so a restart does not lose them. Every value is `null` until the first read. `/metrics` has the same as `ps5_gta6_state{state}`,
 `ps5_gta6_completion_percent{part}`, `ps5_gta6_done{part,total}`, `ps5_gta6_play_time_hours` and
 `ps5_gta6_money_earned_dollars`. The values come from one read of the game's stat table a minute, while GTA VI
 `PPSA38500` 01.002.001 runs.
@@ -58,7 +59,7 @@ Five more measurements, each off by default and only with `gta6` on, add a group
 `gta6_lines_story`, `gta6_lines_tasks`, `gta6_lines_exploration`, `gta6_lines_activities`, `gta6_lines_discovery`.
 The story and discovery lines are basic members already, so those two switches only show the group on the web page.
 The other three add these members, each a sensor `sensor.ps5_gta6_<line>` in Home Assistant, removed again with the
-switch. A count or a sum of dollars is capped at the line's total; a member is `null` unless `gta6_state` is `ok`.
+switch. A count or a sum of dollars is capped at the line's total; a member is `null` until the group was read once.
 
 | Switch | Member | Value |
 | --- | --- | --- |
