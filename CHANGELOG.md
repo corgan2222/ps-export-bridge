@@ -1,3 +1,16 @@
+## 0.50.0
+
+- GTA VI line by line: five new measurements, `gta6_lines_story`, `gta6_lines_tasks`, `gta6_lines_exploration`,
+  `gta6_lines_activities` and `gta6_lines_discovery`, each off by default and only with `gta6` on. Each shows its group
+  of the checklist in the GTA VI box on the web page: every line with its figure, a bar and the points it gives to
+  the overall figure. Tasks, exploration and activities also send their 29 lines to Home Assistant as sensors
+  `sensor.ps5_gta6_<line>` and as `gta6_<line>` in `/api/state` and on MQTT; switched off, the sensors are removed.
+- The GTA VI box and each of its groups fold; the page remembers it in the browser.
+- Without GTA VI on the PS5 the web page shows neither the GTA VI box nor its switches. `/api/state` and MQTT carry
+  `gta6_installed`.
+- The GTA VI sensors are named "GTA VI - <Name>", for example "GTA VI - Completion" and "GTA VI - Vehicles (of 200)".
+  The twelve sensors of 0.49.0 change their names; their entity ids stay as they are.
+
 ## 0.49.0
 
 - GTA VI completion: a new measurement `gta6`, off by default. While GTA VI (`PPSA38500` 01.002.001) runs, the payload

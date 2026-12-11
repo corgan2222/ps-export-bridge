@@ -5,7 +5,8 @@
 
 const char* const measure_names[M_COUNT] = { "info", "temperatures", "cpu_frequency", "uptime", "direct_memory",
 	"memory", "filesystems", "network", "shadowmount", "page_tables", "processes", "fan", "power", "clocks",
-	"device_power", "lifetime", "cpu_load", "fps", "gta6" };
+	"device_power", "lifetime", "cpu_load", "fps", "gta6", "gta6_lines_story", "gta6_lines_tasks", "gta6_lines_exploration",
+	"gta6_lines_activities", "gta6_lines_discovery" };
 
 static volatile unsigned g_mask = MEASURE_SAFE;
 

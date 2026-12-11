@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "collect/gta6_stats.h"
+
 #define EXPORTER_PORT 9100
 
 /* A value with have = false is published as null (HA shows it as unknown), never as 0. */
@@ -46,6 +48,8 @@ typedef struct {
 	reading gta6_optional_tasks, gta6_gang_operations, gta6_vehicles, gta6_weapons, gta6_animals; /* counts */
 	reading gta6_play_time; /* hours */
 	reading gta6_money;     /* dollars earned in all */
+	reading gta6_detail[GTA6_DETAILS]; /* each line of the groups switched on, as GTA6_DETAIL lists them */
+	bool gta6_installed;    /* GTA VI is installed on the PS5 (checked every few minutes) */
 	bool game_running;
 	char game_id[16];       /* title ID, "" when none */
 	char game_name[128];    /* from ShadowMountPlus' list, "" when unknown */

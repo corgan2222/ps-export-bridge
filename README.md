@@ -244,7 +244,18 @@ while the game's own count reads 0) and money earned ($). The web page shows the
 
 Only GTA VI `PPSA38500` version 01.002.001 is known. Another version shows *This version of GTA VI is not supported*
 and sends no values; while the game loads, or while it does not run, the sensors are *Unknown*. With the measurement
-off, the sensors are removed from Home Assistant.
+off, the sensors are removed from Home Assistant. Without GTA VI on the PS5 the web page shows neither the box nor
+its switches.
+
+<p align="center"><img src="./docs/screenshots/gta6-lines.png" width="900" alt="GTA VI completion line by line, in five groups" /></p>
+
+Line by line, as an option: five more measurements, **gta6_lines_story**, **gta6_lines_tasks**,
+**gta6_lines_exploration**, **gta6_lines_activities** and **gta6_lines_discovery**, each off by default and only with
+**gta6** on. Each shows its group of the checklist in the box, every line with its figure, a bar and the points it
+gives to the overall figure; the box and each group fold. Tasks, exploration and activities also send their 29 lines
+to Home Assistant, one sensor each (`sensor.ps5_gta6_bank_jobs`, `sensor.ps5_gta6_narcotics_fenced` and so on):
+counts capped at the line's total, the fenced lines in dollars, the two lines without a total in percent. Story and
+discovery are among the twelve sensors already, so their switches only show the group.
 </details>
 
 <details>

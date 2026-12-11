@@ -56,9 +56,16 @@ function state() {
     readings: { temperature: v(/ps5_temperature_celsius\{sensor="apu_hotspot"\} (\S+)/), power: v(/ps5_power_watts (\S+)/), gpu_power: v(/ps5_power_rail_watts\{rail="0",name="gpu_core"\} (\S+)/), fan: v(/ps5_fan_duty_ratio (\S+)/) * 100,
       cpu_load: wobble(55, 10), gpu_clock: 2180, fps: v(/ps5_fps (\S+)/), uptime: v(/ps5_uptime_seconds (\S+)/), free_space: 299, free_ext: 357, free_usb: 74,
       game: 'Hollow Knight: Silksong', game_id: 'PPSA12544', ip_address: '192.0.2.165', game_running: true, exporter: true,
-      // GTA VI's box shows once "gta6" is ticked under Measurements
+      // GTA VI's box shows once "gta6" is ticked under Measurements, each group of lines once its gta6_lines_* is too.
+      // GTA6=absent node tools/preview.mjs: GTA VI is not installed, so neither the box nor its switches show.
+      gta6_installed: process.env.GTA6 !== 'absent',
       gta6_state: 'ok', gta6_overall: 12.12, gta6_story: 15.84, gta6_optional_tasks: 25, gta6_gang_operations: 1, gta6_robberies: 0.07,
-      gta6_activities: 10.94, gta6_discovery: 14.5, gta6_vehicles: 17, gta6_weapons: 14, gta6_animals: 7, gta6_play_time: 41.3, gta6_money_earned: 12779 }
+      gta6_activities: 10.94, gta6_discovery: 14.5, gta6_vehicles: 17, gta6_weapons: 14, gta6_animals: 7, gta6_play_time: 41.3, gta6_money_earned: 12779,
+      gta6_bank_jobs: 0, gta6_payday_loans: 0, gta6_smash_n_grabs: 0, gta6_stick_ups: 0, gta6_narcotics_fenced: 600, gta6_jewelry_fenced: 0,
+      gta6_marked_bills_fenced: 0, gta6_vaults: 0, gta6_vehicles_fenced: 0, gta6_kenton_sets: 5, gta6_card_sets: 0, gta6_waink: 1, gta6_underwater: 6,
+      gta6_magazines: 4, gta6_meditation: 1, gta6_flamingos_or_playlists_1: 0, gta6_flamingos_or_playlists_2: 0, gta6_styles: 0, gta6_races: 0,
+      gta6_race_challenges: 0, gta6_shooting_ranges: 0, gta6_video_games: 3, gta6_pool: 0, gta6_mini_golf: 0, gta6_hoops: 1, gta6_drone_trials: 0,
+      gta6_stunts: 2, gta6_challenges: 2, gta6_bret_decks: 0 }
   }
 }
 

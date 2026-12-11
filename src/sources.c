@@ -94,6 +94,14 @@ static bool parse_series(const char* line, const char* next, series* s)
 	return true;
 }
 
+/* A line of GTA VI's checklist published one by one, by its part label; NULL for any other part. */
+static reading* gta6_line(readings* out, const char* part)
+{
+	for (int i = 0; i < GTA6_DETAILS; i++)
+		if (strcmp(part, GTA6_DETAIL[i].name) == 0) return &out->gta6_detail[i];
+	return NULL;
+}
+
 void sources_parse_metrics(const char* text, size_t length, readings* out)
 {
 	double cpu_sum = 0.0, soc_sum = 0.0;
@@ -149,15 +157,17 @@ void sources_parse_metrics(const char* text, size_t length, readings* out)
 						             : strcmp(tmp, "robberies") == 0  ? &out->gta6_robberies
 						             : strcmp(tmp, "activities") == 0 ? &out->gta6_activities
 						             : strcmp(tmp, "discovery") == 0  ? &out->gta6_discovery
-						                                              : NULL;
+						                                              : gta6_line(out, tmp);
 						if (r) set(r, v);
+					} else if (is(line, name_len, "ps5_gta6_installed")) {
+						out->gta6_installed = v > 0.5;
 					} else if (is(line, name_len, "ps5_gta6_done") && label(labels, labels_len, "part", tmp, sizeof(tmp))) {
 						reading* r = strcmp(tmp, "optional_tasks") == 0    ? &out->gta6_optional_tasks
 						             : strcmp(tmp, "gang_operations") == 0 ? &out->gta6_gang_operations
 						             : strcmp(tmp, "vehicles") == 0        ? &out->gta6_vehicles
 						             : strcmp(tmp, "weapons") == 0         ? &out->gta6_weapons
 						             : strcmp(tmp, "animals") == 0         ? &out->gta6_animals
-						                                                   : NULL;
+						                                                   : gta6_line(out, tmp);
 						if (r) set(r, v);
 					} else if (is(line, name_len, "ps5_gta6_play_time_hours")) {
 						set(&out->gta6_play_time, v);

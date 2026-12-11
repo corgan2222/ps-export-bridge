@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "collect/gta6_stats.h"
 #include "json.h"
 #include "measure.h"
 #include <string.h>
@@ -76,30 +77,66 @@ static const entity ENTITIES[] = {
 	{ "binary_sensor", "exporter", "Metrics",
 	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("exporter"), false, false },
 	/* GTA VI's completion (collect/gta6.c): only while the measurement "gta6" is on, else removed. */
-	{ "sensor", "gta6_overall", "GTA VI completion",
+	{ "sensor", "gta6_overall", "GTA VI - Completion",
 	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:progress-check\"," VALUE("gta6_overall"), false, false },
-	{ "sensor", "gta6_story", "GTA VI story",
+	{ "sensor", "gta6_story", "GTA VI - Story",
 	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:book-open-variant\"," VALUE("gta6_story"), false, false },
-	{ "sensor", "gta6_optional_tasks", "GTA VI optional tasks (of 100)",
+	{ "sensor", "gta6_optional_tasks", "GTA VI - Optional tasks (of 100)",
 	  "\"state_class\":\"measurement\",\"icon\":\"mdi:checkbox-marked-outline\"," VALUE("gta6_optional_tasks"), false, false },
-	{ "sensor", "gta6_gang_operations", "GTA VI gang operations (of 39)",
+	{ "sensor", "gta6_gang_operations", "GTA VI - Gang operations (of 39)",
 	  "\"state_class\":\"measurement\",\"icon\":\"mdi:account-group\"," VALUE("gta6_gang_operations"), false, false },
-	{ "sensor", "gta6_robberies", "GTA VI robberies and fencing",
+	{ "sensor", "gta6_robberies", "GTA VI - Robberies and fencing",
 	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:safe\"," VALUE("gta6_robberies"), false, false },
-	{ "sensor", "gta6_activities", "GTA VI activities and collecting",
+	{ "sensor", "gta6_activities", "GTA VI - Activities and collecting",
 	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:map-marker-star\"," VALUE("gta6_activities"), false, false },
-	{ "sensor", "gta6_discovery", "GTA VI discovery",
+	{ "sensor", "gta6_discovery", "GTA VI - Discovery",
 	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:compass\"," VALUE("gta6_discovery"), false, false },
-	{ "sensor", "gta6_vehicles", "GTA VI vehicles (of 200)",
+	{ "sensor", "gta6_vehicles", "GTA VI - Vehicles (of 200)",
 	  "\"state_class\":\"measurement\",\"icon\":\"mdi:car-sports\"," VALUE("gta6_vehicles"), false, false },
-	{ "sensor", "gta6_weapons", "GTA VI weapons (of 50)",
+	{ "sensor", "gta6_weapons", "GTA VI - Weapons (of 50)",
 	  "\"state_class\":\"measurement\",\"icon\":\"mdi:pistol\"," VALUE("gta6_weapons"), false, false },
-	{ "sensor", "gta6_animals", "GTA VI animals (of 100)",
+	{ "sensor", "gta6_animals", "GTA VI - Animals (of 100)",
 	  "\"state_class\":\"measurement\",\"icon\":\"mdi:paw\"," VALUE("gta6_animals"), false, false },
-	{ "sensor", "gta6_play_time", "GTA VI play time",
+	{ "sensor", "gta6_play_time", "GTA VI - Play time",
 	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"h\",\"suggested_display_precision\":1,\"state_class\":\"total_increasing\",\"icon\":\"mdi:timer-outline\"," VALUE("gta6_play_time"), false, false },
-	{ "sensor", "gta6_money_earned", "GTA VI money earned",
+	{ "sensor", "gta6_money_earned", "GTA VI - Money earned",
 	  "\"unit_of_measurement\":\"$\",\"state_class\":\"total_increasing\",\"icon\":\"mdi:cash\"," VALUE("gta6_money_earned"), false, false },
+	/* GTA VI's checklist line by line (GTA6_DETAIL): only while the line's group is switched on too. */
+#define GTA6_COUNT(object, name, icon) { "sensor", "gta6_" object, "GTA VI - " name, \
+	"\"state_class\":\"measurement\",\"icon\":\"mdi:" icon "\"," VALUE("gta6_" object), false, false }
+#define GTA6_UNIT(object, name, unit, icon) { "sensor", "gta6_" object, "GTA VI - " name, \
+	"\"unit_of_measurement\":\"" unit "\",\"state_class\":\"measurement\",\"icon\":\"mdi:" icon "\"," VALUE("gta6_" object), false, false }
+	GTA6_COUNT("bank_jobs", "Bank jobs (of 22)", "bank"),
+	GTA6_COUNT("payday_loans", "Payday loan jobs (of 7)", "cash-clock"),
+	GTA6_COUNT("smash_n_grabs", "Smash 'n' grabs (of 34)", "diamond-stone"),
+	GTA6_COUNT("stick_ups", "Stick ups (of 50)", "store-alert"),
+	GTA6_UNIT("narcotics_fenced", "Narcotics fenced", "$", "cash-multiple"),
+	GTA6_UNIT("jewelry_fenced", "Jewelry fenced", "$", "cash-multiple"),
+	GTA6_UNIT("marked_bills_fenced", "Marked bills fenced", "$", "cash-multiple"),
+	GTA6_COUNT("vaults", "Vaults hit (of 8)", "safe-square"),
+	GTA6_UNIT("vehicles_fenced", "Vehicles fenced", "$", "cash-multiple"),
+	GTA6_COUNT("kenton_sets", "Kenton sets (of 5)", "cards-outline"),
+	GTA6_COUNT("card_sets", "Collectible card sets (of 15)", "cards"),
+	GTA6_COUNT("waink", "WAiNK locations (of 100)", "map-marker-radius"),
+	GTA6_COUNT("underwater", "Underwater discoveries (of 33)", "diving-scuba"),
+	GTA6_COUNT("magazines", "Magazines, books and comics (of 30)", "book-open-page-variant"),
+	GTA6_COUNT("meditation", "Meditation spots (of 15)", "meditation"),
+	GTA6_UNIT("flamingos_or_playlists_1", "Cocaine flamingos or unique playlists (1)", "%", "bird"),
+	GTA6_UNIT("flamingos_or_playlists_2", "Cocaine flamingos or unique playlists (2)", "%", "playlist-music"),
+	GTA6_COUNT("styles", "Discovered styles (of 70)", "tshirt-crew"),
+	GTA6_COUNT("races", "Unique races won (of 30)", "flag-checkered"),
+	GTA6_COUNT("race_challenges", "Race challenge gold medals (of 10)", "medal"),
+	GTA6_COUNT("shooting_ranges", "Shooting range gold medals (of 42)", "target"),
+	GTA6_COUNT("video_games", "Video games played (of 4)", "gamepad-variant-outline"),
+	GTA6_COUNT("pool", "Pool opponents defeated (of 5)", "billiards"),
+	GTA6_COUNT("mini_golf", "Mini golf locations played (of 2)", "golf"),
+	GTA6_COUNT("hoops", "Basketball hoops (of 90)", "basketball"),
+	GTA6_COUNT("drone_trials", "Drone time trials (of 42)", "quadcopter"),
+	GTA6_COUNT("stunts", "Stunts (of 300)", "motorbike"),
+	GTA6_COUNT("challenges", "Challenges (of 70)", "trophy-variant-outline"),
+	GTA6_COUNT("bret_decks", "Bret's target decks (of 15)", "cards-playing-outline"),
+#undef GTA6_COUNT
+#undef GTA6_UNIT
 	{ "notify", "notify", "Notification",
 	  /* The message as plain text: an MQTT notify template only gets the message (value), no title. A title comes
 	     with JSON on ps5/<id>/command/notify (discovery_command). */
@@ -165,6 +202,15 @@ static bool trophy_entity(const char* object)
 	return false;
 }
 
+/* A GTA VI entity is published while "gta6" is on; a line of the checklist (GTA6_DETAIL) only while its group is too. */
+static bool gta6_entity_on(const char* name)
+{
+	if (!measure_on(M_GTA6)) return false;
+	for (int i = 0; i < GTA6_DETAILS; i++)
+		if (strcmp(name, GTA6_DETAIL[i].name) == 0) return (gta6_groups() & GTA6_DETAIL[i].group) != 0;
+	return true;
+}
+
 void discovery_set_device_name(const char* name)
 {
 	snprintf(g_device_name, sizeof(g_device_name), "%s", name && name[0] ? name : "PS5");
@@ -194,7 +240,7 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/%s/ps5_%s/%s/config", e->component, id, e->object);
 	if (e->power && !power_actions) return true; /* an empty retained config removes the entity */
 	if (!g_trophies && trophy_entity(e->object)) return true;
-	if (strncmp(e->object, "gta6_", 5) == 0 && !measure_on(M_GTA6)) return true;
+	if (strncmp(e->object, "gta6_", 5) == 0 && !gta6_entity_on(e->object + 5)) return true;
 	/* default_entity_id: object_id is ignored since Home Assistant 2026.4. */
 	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"%s.ps5_%s\",", e->name, id, e->object,
 	         e->component, e->object);
@@ -863,7 +909,16 @@ void discovery_state(const readings* r, Buf* b)
 			     { "gta6_weapons", &r->gta6_weapons, 0 },         { "gta6_animals", &r->gta6_animals, 0 },
 			     { "gta6_play_time", &r->gta6_play_time, 1 },     { "gta6_money_earned", &r->gta6_money, 0 } };
 		for (size_t i = 0; i < sizeof(gta6) / sizeof(gta6[0]); i++) add_reading(b, gta6[i].key, gta6[i].value, gta6[i].decimals);
+		const unsigned groups = gta6_groups();
+		for (int i = 0; i < GTA6_DETAILS; i++) {
+			if (!(GTA6_DETAIL[i].group & groups)) continue;
+			char key[48];
+			snprintf(key, sizeof(key), "gta6_%s", GTA6_DETAIL[i].name);
+			add_reading(b, key, &r->gta6_detail[i], GTA6_DETAIL[i].total ? 0 : 2);
+		}
 	}
+	/* Whether GTA VI is installed, whatever is switched on: the page shows its measurements only then. */
+	buf_addf(b, "\"gta6_installed\":%s,", r->gta6_installed ? "true" : "false");
 	if (r->address[0]) buf_addf(b, "\"ip_address\":\"%s\",", r->address);
 	else buf_addf(b, "\"ip_address\":null,");
 	buf_addf(b, "\"game_running\":%s,\"exporter\":%s}", r->game_running ? "true" : "false",

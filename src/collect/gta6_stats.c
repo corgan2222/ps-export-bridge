@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "../measure.h"
+
 #define PERCENT 0xd3526971u /* joaat("totalprogressmade"), the low half of every cached percentage */
 #define LINES 36            /* the overall figure (line 0) and the 35 lines of the checklist */
 
@@ -61,6 +63,47 @@ static const struct {
 	{ 0x00000000d5188146ull, 0 },
 };
 
+#define O GTA6_OWNER
+const gta6_detail GTA6_DETAIL[GTA6_DETAILS] = {
+	{ "bank_jobs", 4, GTA6_TASKS, 22, 0xff8e60ab85209c63ull, O },
+	{ "payday_loans", 5, GTA6_TASKS, 7, 0x394a10cc85209c63ull, O },
+	{ "smash_n_grabs", 6, GTA6_TASKS, 34, 0x03db1ca385209c63ull, O },
+	{ "stick_ups", 7, GTA6_TASKS, 50, 0x9fd5c77f85209c63ull, O },
+	{ "narcotics_fenced", 8, GTA6_TASKS, 100000, 0x986f9d9bd5188146ull, O },
+	{ "jewelry_fenced", 9, GTA6_TASKS, 100000, 0x830d57d1d5188146ull, O },
+	{ "marked_bills_fenced", 10, GTA6_TASKS, 250000, 0xf2100f6ed5188146ull, O },
+	{ "vaults", 11, GTA6_TASKS, 8, 0x0000000006907d0cull, O },
+	{ "vehicles_fenced", 12, GTA6_TASKS, 200000, 0x45d2d4c4d5188146ull, O },
+	{ "kenton_sets", 13, GTA6_EXPLORATION, 5, 0xdc34099e845acae3ull, O },
+	{ "card_sets", 14, GTA6_EXPLORATION, 15, 0, 0 },
+	{ "waink", 15, GTA6_EXPLORATION, 100, 0, 0 },
+	{ "underwater", 16, GTA6_EXPLORATION, 33, 0, 0 },
+	{ "magazines", 17, GTA6_EXPLORATION, 30, 0, 0 },
+	{ "meditation", 18, GTA6_EXPLORATION, 15, 0x00000000e07dddc2ull, O },
+	{ "flamingos_or_playlists_1", 19, GTA6_EXPLORATION, 0, 0, 0 },
+	{ "flamingos_or_playlists_2", 20, GTA6_EXPLORATION, 0, 0, 0 },
+	{ "styles", 21, GTA6_EXPLORATION, 70, 0, 0 },
+	{ "races", 22, GTA6_ACTIVITIES, 30, 0x00000000d70bb3fcull, O },
+	{ "race_challenges", 23, GTA6_ACTIVITIES, 10, 0x785b43aa523f038cull, O },
+	{ "shooting_ranges", 24, GTA6_ACTIVITIES, 42, 0x000000003568f5feull, O },
+	{ "video_games", 25, GTA6_ACTIVITIES, 4, 0x0000000040af8ecaull, 0xe92206e3u },
+	{ "pool", 26, GTA6_ACTIVITIES, 5, 0xda956babe63546fdull, O },
+	{ "mini_golf", 27, GTA6_ACTIVITIES, 2, 0x00000000ef2d00a2ull, O },
+	{ "hoops", 28, GTA6_ACTIVITIES, 90, 0x57682bab41f14d28ull, O },
+	{ "drone_trials", 29, GTA6_ACTIVITIES, 42, 0x00000000ed95c41dull, O },
+	{ "stunts", 30, GTA6_ACTIVITIES, 300, 0x0a1a8fe744c9b543ull, O },
+	{ "challenges", 31, GTA6_ACTIVITIES, 70, 0x00000000a1a4b648ull, O },
+	{ "bret_decks", 32, GTA6_ACTIVITIES, 15, 0x00000000a49f352bull, O },
+};
+#undef O
+
+unsigned gta6_groups(void)
+{
+	if (!measure_on(M_GTA6)) return 0;
+	return (measure_on(M_GTA6_LINES_TASKS) ? GTA6_TASKS : 0) | (measure_on(M_GTA6_LINES_EXPLORATION) ? GTA6_EXPLORATION : 0) |
+	       (measure_on(M_GTA6_LINES_ACTIVITIES) ? GTA6_ACTIVITIES : 0);
+}
+
 uint64_t gta6_decode(int type, uint64_t stored, uint64_t object)
 {
 	const uint64_t v = stored ^ (object + 0x18);
@@ -72,20 +115,32 @@ uint64_t gta6_decode(int type, uint64_t stored, uint64_t object)
 	}
 }
 
-int gta6_wanted(uint64_t key, uint32_t owner)
+int gta6_wanted(uint64_t key, uint32_t owner, unsigned groups)
 {
-	if (owner != GTA6_OWNER) return -1;
-	if ((uint32_t)key == PERCENT)
-		for (int i = 0; i < LINES; i++)
-			if (LINE[i].qualifier == (uint32_t)(key >> 32)) return i;
-	for (int i = 0; i < GTA6_WANTED - LINES; i++)
-		if (COUNTER[i].key == key) return LINES + i;
+	if (owner == GTA6_OWNER) {
+		if ((uint32_t)key == PERCENT)
+			for (int i = 0; i < LINES; i++)
+				if (LINE[i].qualifier == (uint32_t)(key >> 32)) return i;
+		for (int i = 0; i < GTA6_WANTED - LINES; i++)
+			if (COUNTER[i].key == key) return LINES + i;
+	}
+	for (int i = 0; i < GTA6_DETAILS; i++)
+		if ((GTA6_DETAIL[i].group & groups) && GTA6_DETAIL[i].counter && GTA6_DETAIL[i].counter == key &&
+		    GTA6_DETAIL[i].owner == owner)
+			return GTA6_WANTED + i;
 	return -1;
+}
+
+int gta6_wanted_count(unsigned groups)
+{
+	int n = GTA6_WANTED;
+	for (int i = 0; i < GTA6_DETAILS; i++) n += (GTA6_DETAIL[i].group & groups) && GTA6_DETAIL[i].counter;
+	return n;
 }
 
 void gta6_take(gta6_raw* raw, int index, int type, uint64_t value)
 {
-	if (index < 0 || index >= GTA6_WANTED || type == GTA6_SKIP) return;
+	if (index < 0 || index >= GTA6_WANTED + GTA6_DETAILS || type == GTA6_SKIP) return;
 	double v;
 	if (type == GTA6_F32) {
 		uint32_t bits = (uint32_t)value;
@@ -108,7 +163,7 @@ static int capped(const gta6_raw* raw, int index)
 	return v < 0 ? 0 : v > total ? total : (int)v;
 }
 
-bool gta6_summary(const gta6_raw* raw, gta6_values* out)
+bool gta6_summary(const gta6_raw* raw, unsigned groups, gta6_values* out)
 {
 	memset(out, 0, sizeof(*out));
 	for (int i = 0; i < PLAY_TIME; i++)
@@ -134,6 +189,22 @@ bool gta6_summary(const gta6_raw* raw, gta6_values* out)
 	out->play_hours = raw->value[PLAY_TIME] / 3.6e6;
 	out->have_money = raw->have[MONEY];
 	out->money = raw->value[MONEY];
+	out->groups = groups;
+	for (int i = 0; i < GTA6_DETAILS; i++) {
+		const gta6_detail* d = &GTA6_DETAIL[i];
+		const double percent = raw->value[d->line];
+		if (!(d->group & groups)) continue;
+		if (!d->total) {
+			out->detail[i] = percent;
+			continue;
+		}
+		/* The larger of the counter and the percentage as a count: a cached percentage has read 0 beside a
+		   counter that was right, and the video games' counter has read 0 beside 75 %. */
+		double v = percent * d->total / 100;
+		v = v <= 0 ? 0 : (double)(long long)(v + 0.5);
+		if (raw->have[GTA6_WANTED + i] && raw->value[GTA6_WANTED + i] > v) v = raw->value[GTA6_WANTED + i];
+		out->detail[i] = v > d->total ? d->total : v;
+	}
 	return true;
 }
 
@@ -151,7 +222,14 @@ void gta6_metrics(Buf* b, const char* state, const gta6_values* v)
 		        { "activities", v->activities }, { "discovery", v->discovery } };
 	for (size_t i = 0; i < sizeof(percent) / sizeof(percent[0]); i++)
 		buf_addf(b, "ps5_gta6_completion_percent{part=\"%s\"} %.4f\n", percent[i].part, percent[i].value);
-	buf_addf(b, "# HELP ps5_gta6_done How many of a checklist line are done, capped at its total.\n# TYPE ps5_gta6_done gauge\n");
+	for (int i = 0; i < GTA6_DETAILS; i++)
+		if ((GTA6_DETAIL[i].group & v->groups) && !GTA6_DETAIL[i].total)
+			buf_addf(b, "ps5_gta6_completion_percent{part=\"%s\"} %.4f\n", GTA6_DETAIL[i].name, v->detail[i]);
+	buf_addf(b, "# HELP ps5_gta6_done How many of a checklist line are done (dollars for the fenced lines), capped at its total.\n"
+	            "# TYPE ps5_gta6_done gauge\n");
+	for (int i = 0; i < GTA6_DETAILS; i++)
+		if ((GTA6_DETAIL[i].group & v->groups) && GTA6_DETAIL[i].total)
+			buf_addf(b, "ps5_gta6_done{part=\"%s\",total=\"%d\"} %.0f\n", GTA6_DETAIL[i].name, GTA6_DETAIL[i].total, v->detail[i]);
 	const struct {
 		const char* part;
 		int value, total;

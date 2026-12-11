@@ -10,6 +10,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -25,6 +26,7 @@
 #define GROUP 0x190
 #define PASS_EVERY_S 60
 #define LOOK_EVERY_S 5
+#define INSTALLED_EVERY_S 300
 
 /* Code bytes that pin the version: the stat lookup and the u64 getter. */
 static const struct {
@@ -48,6 +50,7 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static const char* g_state; /* NULL while GTA VI does not run or the measurement is off */
 static bool g_have;
 static gta6_values g_values;
+static bool g_installed;
 
 static void publish(const char* state, const gta6_values* v)
 {
@@ -93,8 +96,9 @@ static int type_of(pid_t pid, uint64_t vtable)
 	return GTA6_SKIP;
 }
 
-/* One walk over the table, picking the wanted entries. False when the table is not there (yet). */
-static bool walk(pid_t pid, gta6_raw* raw)
+/* One walk over the table, picking the wanted entries and the counters of the checklist groups in lines. False when
+   the table is not there (yet). */
+static bool walk(pid_t pid, unsigned lines, gta6_raw* raw)
 {
 	memset(raw, 0, sizeof(*raw));
 	uint64_t manager = 0;
@@ -109,7 +113,8 @@ static bool walk(pid_t pid, gta6_raw* raw)
 	if (!base || !groups || groups > (1u << 14) || (groups & (groups - 1)) || count > groups * 16u) return false;
 	static unsigned char group[GROUP];
 	int found = 0;
-	for (uint32_t g = 0; g < groups && found < GTA6_WANTED; g++) {
+	const int want = gta6_wanted_count(lines);
+	for (uint32_t g = 0; g < groups && found < want; g++) {
 		if (read_memory(pid, base + (uint64_t)g * GROUP, group, GROUP) != 0) continue;
 		for (int i = 0; i < 16; i++) {
 			if (group[i] >= 0x80) continue;
@@ -119,7 +124,7 @@ static bool walk(pid_t pid, gta6_raw* raw)
 			memcpy(&key, slot, 8);
 			memcpy(&owner, slot + 8, 4);
 			memcpy(&object, slot + 16, 8);
-			const int index = gta6_wanted(key, owner);
+			const int index = gta6_wanted(key, owner, lines);
 			if (index < 0 || raw->have[index] || read_memory(pid, object, o, sizeof(o)) != 0) continue;
 			const int type = type_of(pid, o[0]);
 			gta6_take(raw, index, type, gta6_decode(type, o[3], object));
@@ -134,9 +139,18 @@ static void* run(void* unused)
 	(void)unused;
 	static gta6_raw raw;
 	pid_t last_pid = -1;
-	time_t last_pass = 0;
+	time_t last_pass = 0, last_look = 0;
 	for (;;) {
-		const pid_t pid = measure_on(M_GTA6) ? gta6_pid() : -1;
+		/* Installed titles have their metadata folder; a stat every few minutes, so a new install shows within them. */
+		if (!last_look || time(NULL) - last_look >= INSTALLED_EVERY_S) {
+			struct stat st;
+			const bool installed = stat("/system_data/priv/appmeta/" GTA6_TITLE_ID, &st) == 0;
+			pthread_mutex_lock(&g_lock);
+			g_installed = installed;
+			pthread_mutex_unlock(&g_lock);
+			last_look = time(NULL);
+		}
+		const pid_t pid = measure_on(M_GTA6) && g_installed ? gta6_pid() : -1;
 		if (pid <= 0) {
 			publish(NULL, NULL);
 			last_pid = -1;
@@ -152,8 +166,9 @@ static void* run(void* unused)
 		last_pid = pid;
 		last_pass = now;
 		gta6_values v;
+		const unsigned lines = gta6_groups();
 		if (!known_version(pid)) publish("unsupported_version", NULL);
-		else if (walk(pid, &raw) && gta6_summary(&raw, &v)) publish("ok", &v);
+		else if (walk(pid, lines, &raw) && gta6_summary(&raw, lines, &v)) publish("ok", &v);
 		else publish("loading", NULL);
 		sleep(LOOK_EVERY_S);
 	}
@@ -172,7 +187,10 @@ void metrics_gta6(Buf* b)
 	const char* state = g_state;
 	const bool have = g_have;
 	const gta6_values v = g_values;
+	const bool installed = g_installed;
 	pthread_mutex_unlock(&g_lock);
+	buf_addf(b, "# HELP ps5_gta6_installed Whether GTA VI is installed on this PS5.\n# TYPE ps5_gta6_installed gauge\n"
+	            "ps5_gta6_installed %d\n", installed);
 	if (state) gta6_metrics(b, state, have ? &v : NULL);
 	metrics_note_collector("gta6", have);
 }
