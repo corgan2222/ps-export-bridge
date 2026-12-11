@@ -26,6 +26,7 @@ to [Home Assistant](https://www.home-assistant.io/):
 - 🎮 **Games**: what runs, for how long, play time per game, and a button to start a game.
 - 🏆 **Trophies**: progress per game, the latest trophy with its icon, a history, and your PlayStation Network
   account combined with what is on the PS5.
+- 🗺️ **GTA VI completion**: the game's own 100 % checklist, live while GTA VI runs, down to every line.
 - 📸 **Screenshots and videos** of the PS5 in Home Assistant's media browser.
 - 🔔 **Notifications on the TV**, rest mode, power off, starting payloads.
 - 📈 **Prometheus metrics** on `/metrics`, with a Grafana dashboard to go with them.
@@ -168,6 +169,25 @@ The settings sit on the same page: what Home Assistant gets, and which measureme
 `node tools/preview.mjs` shows the page with made-up values, without a
 PS5; `node tools/make-demo.mjs` builds the demo under `docs/demo`.
 
+## 🗺️ GTA VI completion
+
+While GTA VI runs, PS Export Bridge reads the game's own 100 % checklist and sends it along: overall completion,
+story, robberies and fencing, activities and collecting, discovery (percent), optional tasks (of 100), gang
+operations (of 39), vehicles (of 200), weapons (of 50), animals (of 100), play time (hours) and money earned ($).
+
+1. On the web page, switch on the measurement **gta6** under *Measurements*. It is off by default.
+2. For every line of the checklist (bank jobs, stunts, basketball hoops and so on, 29 more sensors), switch on the
+   groups you want under **Games** as well: story, tasks, exploration, activities, discovery.
+3. With the [integration](https://github.com/corgan2222/ha-ps-export-bridge) (0.9.0 or newer), reload it once after
+   switching, so it adds the sensors. Over MQTT the sensors come by themselves.
+
+While the game does not run or still loads the sensors are *Unknown*. Only GTA VI `PPSA38500` version 01.002.001 is
+known. Every value and switch: [What Home Assistant gets](#-what-home-assistant-gets).
+
+<p align="center"><img src="./docs/screenshots/gta6-completion.png" width="900" alt="GTA VI completion on PS Export Bridge's web page" /></p>
+
+<p align="center"><img src="./docs/screenshots/gta6-lines.png" width="900" alt="GTA VI completion line by line, in five groups" /></p>
+
 ## 📈 Prometheus and Grafana
 
 Home Assistant is one way to use the measurements. The other needs no Home Assistant at all: PS Export Bridge serves
@@ -232,9 +252,7 @@ does not report shows as *Unknown*, never as 0. While the PS5 rests, the device 
 after waking.
 
 <details>
-<summary><b>🗺️ GTA VI completion</b></summary>
-
-<p align="center"><img src="./docs/screenshots/gta6-completion.png" width="900" alt="GTA VI completion on PS Export Bridge's web page" /></p>
+<summary><b>🗺️ GTA VI completion: every value and switch</b></summary>
 
 Off by default: switch on the measurement **gta6** under *Measurements* on the web page. While GTA VI runs, PS Export
 Bridge reads the game's own 100 % checklist from its stat table once a minute, only reading, and sends twelve
@@ -246,8 +264,6 @@ Only GTA VI `PPSA38500` version 01.002.001 is known. Another version shows *This
 and sends no values; while the game loads, or while it does not run, the sensors are *Unknown*. With the measurement
 off, the sensors are removed from Home Assistant. Without GTA VI on the PS5 the web page shows neither the box nor
 its switches.
-
-<p align="center"><img src="./docs/screenshots/gta6-lines.png" width="900" alt="GTA VI completion line by line, in five groups" /></p>
 
 Line by line, as an option: five more measurements, **gta6_lines_story**, **gta6_lines_tasks**,
 **gta6_lines_exploration**, **gta6_lines_activities** and **gta6_lines_discovery**, each off by default and only with
