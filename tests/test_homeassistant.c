@@ -27,6 +27,8 @@
 #include "../src/psn_proto.h"
 #include "../src/trophies.h"
 #include "../src/sources.h"
+#include "../src/collect/gta6_stats.h"
+#include "gta6_fixture.h"
 #include "../third_party/sqlite/sqlite3.h"
 #include "../third_party/stb/stb_image_write.h"
 
@@ -220,6 +222,7 @@ static int valid_json(const char* text)
 
 static void test_discovery(void)
 {
+	measure_set(MEASURE_SAFE | 1u << M_GTA6); /* every entity sends a config */
 	readings r;
 	memset(&r, 0, sizeof(r));
 	sources_parse_metrics(METRICS, strlen(METRICS), &r);
@@ -402,6 +405,7 @@ static void test_discovery(void)
 	discovery_state(&r, &b);
 	ok("state: no readings, all null", strstr(storage, "\"power\":null") && strstr(storage, "\"game\":null") &&
 	                                       strstr(storage, "\"ip_address\":null"));
+	measure_set(MEASURE_SAFE);
 }
 
 /* -------------------------------------------------------------- commands */
@@ -1839,6 +1843,85 @@ static void test_nanodns(void)
 	                                    !nanodns_override("", "m.np.playstation.com", rule, sizeof(rule)) && !nanodns_override(NULL, "x", rule, sizeof(rule)));
 }
 
+/* ------------------------------------------------------------------ GTA VI */
+
+static void test_gta6(void)
+{
+	ok("gta6: decode XORs with the field's address", gta6_decode(GTA6_U64, 0x1234 ^ 0x1018, 0x1000) == 0x1234 &&
+	                                                     gta6_decode(GTA6_U16, 0xabcd0042ull ^ 0x1018, 0x1000) == 0x0042 &&
+	                                                     gta6_decode(GTA6_F32, 0xffffffff41420000ull ^ 0x1018, 0x1000) == 0x41420000);
+	ok("gta6: only wanted keys of the owner", gta6_wanted(0x00000000d3526971ull, GTA6_OWNER) == 0 &&
+	                                             gta6_wanted(0x00000000d3526971ull, 0x25350e5cu) < 0 &&
+	                                             gta6_wanted(0xa54f2e443cc7fbb1ull, GTA6_OWNER) < 0);
+	static gta6_raw raw;
+	memset(&raw, 0, sizeof(raw));
+	int wanted = 0;
+	for (size_t i = 0; i < sizeof(GTA6_FIXTURE) / sizeof(GTA6_FIXTURE[0]); i++) {
+		const int index = gta6_wanted(GTA6_FIXTURE[i].key, GTA6_FIXTURE[i].owner);
+		wanted += index >= 0;
+		gta6_take(&raw, index, GTA6_FIXTURE[i].type, GTA6_FIXTURE[i].value);
+	}
+	gta6_values v;
+	ok("gta6: the fixture holds each wanted entry once", wanted == GTA6_WANTED);
+	ok("gta6: a full table gives values", gta6_summary(&raw, &v));
+	ok("gta6: overall is the game's own figure", v.overall > 12.1171 - 1e-3 && v.overall < 12.1171 + 1e-3);
+	ok("gta6: story", v.story > 15.84 - 1e-3 && v.story < 15.84 + 1e-3);
+	ok("gta6: counts", v.optional_tasks == 25 && v.gang_operations == 1 && v.vehicles == 17 && v.weapons == 14 && v.animals == 7);
+	ok("gta6: robberies, activities, discovery", v.robberies > 0.0666 && v.robberies < 0.0667 && v.activities > 10.940 &&
+	                                                v.activities < 10.941 && v.discovery > 14.499 && v.discovery < 14.501);
+	ok("gta6: money earned; a play time of 0 is left out", v.have_money && v.money == 12779 && !v.have_play_time);
+	gta6_raw more = raw;
+	more.value[38] = 250; /* vehicles */
+	gta6_values capped;
+	ok("gta6: a count stops at the line's total", gta6_summary(&more, &capped) && capped.vehicles == 200);
+	more.have[20] = false;
+	ok("gta6: a missing line means not ready", !gta6_summary(&more, &capped));
+
+	/* The way to Home Assistant: Prometheus text, readings, the state. */
+	static char text[4096];
+	Buf b;
+	buf_init(&b, text, sizeof(text));
+	buf_addf(&b, "%s", METRICS);
+	v.have_play_time = true;
+	v.play_hours = 41.25;
+	gta6_metrics(&b, "ok", &v);
+	readings r;
+	memset(&r, 0, sizeof(r));
+	sources_parse_metrics(text, strlen(text), &r);
+	ok("gta6: read back from the metrics", strcmp(r.gta6_state, "ok") == 0 && r.gta6_overall.have && r.gta6_vehicles.value == 17 &&
+	                                         r.gta6_discovery.have && r.gta6_play_time.value == 41.25 && r.gta6_money.value == 12779);
+	static char state[2048];
+	measure_set(MEASURE_SAFE | 1u << M_GTA6);
+	buf_init(&b, state, sizeof(state));
+	discovery_state(&r, &b);
+	ok("gta6: the state fits MQTT's buffer and holds the values", !b.truncated &&
+	                                                                  strstr(state, "\"gta6_state\":\"ok\"") &&
+	                                                                  strstr(state, "\"gta6_overall\":12.12") &&
+	                                                                  strstr(state, "\"gta6_animals\":7") &&
+	                                                                  strstr(state, "\"gta6_play_time\":41.2") &&
+	                                                                  strstr(state, "\"gta6_money_earned\":12779"));
+	memset(&r, 0, sizeof(r));
+	buf_init(&b, state, sizeof(state));
+	discovery_state(&r, &b);
+	ok("gta6: without GTA VI the values are null", strstr(state, "\"gta6_state\":null") && strstr(state, "\"gta6_overall\":null"));
+	buf_init(&b, text, sizeof(text));
+	gta6_metrics(&b, "unsupported_version", NULL);
+	sources_parse_metrics(text, strlen(text), &r);
+	ok("gta6: an unknown version gives the state, no values", strcmp(r.gta6_state, "unsupported_version") == 0 && !r.gta6_overall.have);
+	measure_set(MEASURE_SAFE);
+	buf_init(&b, state, sizeof(state));
+	discovery_state(&r, &b);
+	ok("gta6: switched off, the state has no GTA VI keys", strstr(state, "gta6") == NULL);
+	int removed = 0, entities = 0;
+	char topic[192];
+	for (int i = 0; i < discovery_count(); i++) {
+		buf_init(&b, state, sizeof(state));
+		discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+		if (strstr(topic, "/gta6_")) entities++, removed += state[0] == 0;
+	}
+	ok("gta6: switched off, its twelve entities are removed", entities == 12 && removed == 12);
+}
+
 int main(void)
 {
 	test_nanodns();
@@ -1860,6 +1943,7 @@ int main(void)
 	test_art();
 	test_playtime();
 	test_trophies();
+	test_gta6();
 	printf("\n%s (%d failure%s)\n", g_failures ? "FAIL" : "PASS", g_failures, g_failures == 1 ? "" : "s");
 	return g_failures != 0;
 }

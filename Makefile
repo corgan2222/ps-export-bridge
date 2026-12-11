@@ -6,7 +6,7 @@
 
 .DEFAULT_GOAL := all
 TITLE   := ps5-export-bridge
-VERSION := 0.48.2
+VERSION := 0.49.0
 
 ifdef PS5_PAYLOAD_SDK
     include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
@@ -15,7 +15,8 @@ endif
 CFLAGS := -Wall -Wextra -O2 -std=c11 -D_DEFAULT_SOURCE -DHA_VERSION='"$(VERSION)"' -Isrc
 LDLIBS := -lkernel_sys -lSceSystemService -lpthread
 SRCS   := src/main.c src/mqtt.c src/config.c src/json.c src/buf.c src/http.c src/sources.c src/discovery.c src/power.c \
-          src/events.c src/notifications.c src/chain.c src/procs.c src/launch.c src/collect.c src/measure.c src/collect/metrics.c src/collect/sensors.c src/collect/cpuload.c src/collect/fps.c src/collect/optional.c           src/collect/shadowmount.c src/collect/http_post.c src/art.c src/playtime.c src/trophies.c src/psn_proto.c src/psn_merge.c src/nanodns.c src/captures.c src/mediasrv.c src/pair.c src/mdns.c
+          src/events.c src/notifications.c src/chain.c src/procs.c src/launch.c src/collect.c src/measure.c src/collect/metrics.c src/collect/sensors.c src/collect/cpuload.c src/collect/fps.c src/collect/gta6.c src/collect/gta6_stats.c src/collect/optional.c \
+          src/collect/shadowmount.c src/collect/http_post.c src/art.c src/playtime.c src/trophies.c src/psn_proto.c src/psn_merge.c src/nanodns.c src/captures.c src/mediasrv.c src/pair.c src/mdns.c
 HDRS   := $(wildcard src/*.h src/collect/*.h) src/web_index.h src/cacert_pem.h
 # HTTPS for the console's build only: curl with mbedTLS from the SDK, checked against third_party/cacert.
 PSN_SRCS := src/psn.c
@@ -80,7 +81,7 @@ test: build/host/sqlite3.o build/host/stb.o
 	@mkdir -p build/config
 	@$(HOST_CC) $(HOST_FLAGS) -DCONFIG_DIRECTORY='"build/config"' -o build/test_homeassistant \
 		tests/test_homeassistant.c src/mqtt.c src/config.c src/json.c src/buf.c src/http.c src/sources.c src/discovery.c \
-		src/events.c src/notifications.c src/chain.c src/measure.c src/art.c src/playtime.c src/trophies.c src/psn_proto.c src/psn_merge.c src/nanodns.c src/captures.c src/mediasrv.c src/pair.c src/mdns.c tests/collect_stub.c build/host/sqlite3.o build/host/stb.o -lm -lpthread
+		src/events.c src/notifications.c src/chain.c src/measure.c src/art.c src/playtime.c src/trophies.c src/psn_proto.c src/psn_merge.c src/nanodns.c src/captures.c src/mediasrv.c src/pair.c src/mdns.c src/collect/gta6_stats.c tests/collect_stub.c build/host/sqlite3.o build/host/stb.o -lm -lpthread
 	@./build/test_homeassistant
 
 clean:

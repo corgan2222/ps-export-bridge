@@ -78,3 +78,18 @@ long long procs_started(const char* name)
 	pthread_mutex_unlock(&g_table_lock);
 	return started;
 }
+
+int procs_pid(const char* name)
+{
+	pthread_mutex_lock(&g_table_lock);
+	const size_t size = read_table();
+	int pid = -1;
+	size_t stride = size ? (size_t)((const struct kinfo_proc*)g_table)->ki_structsize : 0;
+	if (stride >= offsetof(struct kinfo_proc, ki_comm) + COMMLEN + 1 && stride <= size)
+		for (size_t at = 0; at + stride <= size && pid < 0; at += stride) {
+			const struct kinfo_proc* k = (const struct kinfo_proc*)(g_table + at);
+			if (strncmp(k->ki_comm, name, COMMLEN) == 0) pid = k->ki_pid;
+		}
+	pthread_mutex_unlock(&g_table_lock);
+	return pid;
+}

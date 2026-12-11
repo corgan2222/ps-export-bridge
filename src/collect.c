@@ -8,6 +8,7 @@
 #include "buf.h"
 #include "collect/cpuload.h"
 #include "collect/fps.h"
+#include "collect/gta6.h"
 #include "collect/metrics.h"
 #include "collect/sensors.h"
 #include "collect/shadowmount.h"
@@ -32,6 +33,7 @@ void collect_start(void)
 {
 	cpuload_start();
 	fps_start();
+	gta6_start();
 }
 
 /* One measurement, as ps5-exporter's /metrics does it: every group, then the timing and self metrics. */
@@ -42,12 +44,13 @@ static void shadowmount(Buf* b)
 
 static int measure(void)
 {
-	static const char* const groups[] = { "system", "sensors", "cpu_load", "fps", "shadowmount" };
-	void (*const collect[])(Buf*) = { metrics_system, metrics_sensors, metrics_cpuload, metrics_fps, shadowmount };
+	static const char* const groups[] = { "system", "sensors", "cpu_load", "fps", "shadowmount", "gta6" };
+	void (*const collect[])(Buf*) = { metrics_system, metrics_sensors, metrics_cpuload, metrics_fps, shadowmount, metrics_gta6 };
+	enum { GROUPS = sizeof(groups) / sizeof(groups[0]) };
 	Buf b;
 	buf_init(&b, g_text, sizeof(g_text));
-	double took[5], total = 0.0;
-	for (int g = 0; g < 5; g++) {
+	double took[GROUPS], total = 0.0;
+	for (int g = 0; g < GROUPS; g++) {
 		long long started = now_ms();
 		collect[g](&b);
 		took[g] = (now_ms() - started) / 1000.0;
@@ -56,7 +59,7 @@ static int measure(void)
 	buf_addf(&b, "# HELP ps5_exporter_scrape_seconds Time this measurement took.\n# TYPE ps5_exporter_scrape_seconds gauge\n"
 	             "ps5_exporter_scrape_seconds %.4f\n", total);
 	buf_addf(&b, "# HELP ps5_exporter_collect_seconds Time per group of collectors.\n# TYPE ps5_exporter_collect_seconds gauge\n");
-	for (int g = 0; g < 5; g++) buf_addf(&b, "ps5_exporter_collect_seconds{group=\"%s\"} %.4f\n", groups[g], took[g]);
+	for (int g = 0; g < GROUPS; g++) buf_addf(&b, "ps5_exporter_collect_seconds{group=\"%s\"} %.4f\n", groups[g], took[g]);
 	metrics_self(&b, ++g_scrapes, "PS Export Bridge " HA_VERSION);
 	if (b.truncated) {
 		g_length = 0;

@@ -5,7 +5,7 @@
 
 #include <stddef.h>
 
-/* Starts the sampling threads (CPU load, frame rate). Call once. */
+/* Starts the sampling threads (CPU load, frame rate, GTA VI). Call once. */
 void collect_start(void);
 /* Copies the current Prometheus text into out (NUL-terminated); measured again when the last one is older than
    max_age_ms. Returns the length, or -1 when it did not fit or nothing could be measured. Thread-safe. */

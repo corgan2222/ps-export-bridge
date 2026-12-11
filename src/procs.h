@@ -8,5 +8,7 @@
 int procs_names(char (*names)[20], int cap);
 /* When the first process with this name started, in seconds since the epoch; -1 when none runs. */
 long long procs_started(const char* name);
+/* The pid of the first process with this name; -1 when none runs. */
+int procs_pid(const char* name);
 
 #endif
