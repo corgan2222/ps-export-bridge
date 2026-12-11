@@ -247,6 +247,8 @@ and sends no values; while the game loads, or while it does not run, the sensors
 off, the sensors are removed from Home Assistant. Without GTA VI on the PS5 the web page shows neither the box nor
 its switches.
 
+<p align="center"><img src="./docs/screenshots/gta6-lines.png" width="900" alt="GTA VI completion line by line, in five groups" /></p>
+
 Line by line, as an option: five more measurements, **gta6_lines_story**, **gta6_lines_tasks**,
 **gta6_lines_exploration**, **gta6_lines_activities** and **gta6_lines_discovery**, each off by default and only with
 **gta6** on. Each shows its group of the checklist in the box, every line with its figure, a bar and the points it
