@@ -174,6 +174,7 @@ PS5; `node tools/make-demo.mjs` builds the demo under `docs/demo`.
 While GTA VI runs, PS Export Bridge reads the game's own 100 % checklist and sends it along: overall completion,
 story, robberies and fencing, activities and collecting, discovery (percent), optional tasks (of 100), gang
 operations (of 39), vehicles (of 200), weapons (of 50), animals (of 100), play time (hours) and money earned ($).
+When you close the game, the sensors keep the last values, also across a restart of the PS5.
 
 1. On the web page, switch on the measurement **gta6** under *Measurements*. It is off by default.
 2. For every line of the checklist (bank jobs, stunts, basketball hoops and so on, 29 more sensors), switch on the
@@ -258,7 +259,8 @@ Off by default: switch on the measurement **gta6** under *Measurements* on the w
 Bridge reads the game's own 100 % checklist from its stat table once a minute, only reading, and sends twelve
 sensors: completion, story, robberies and fencing, activities and collecting, discovery (percent, the mean of vehicles, weapons and animals), optional tasks
 (of 100), gang operations (of 39), vehicles (of 200), weapons (of 50), animals (of 100), play time (hours; *Unknown*
-while the game's own count reads 0) and money earned ($). The web page shows them in a box of their own.
+while the game's own count reads 0) and money earned ($). The web page shows them in a box of their own. With the game
+closed, the last values stay (`gta6_state` `saved`); the payload keeps them on the PS5 for the next start.
 
 Only GTA VI `PPSA38500` version 01.002.001 is known. Another version shows *This version of GTA VI is not supported*
 and sends no values; while the game loads, or while it does not run, the sensors are *Unknown*. With the measurement

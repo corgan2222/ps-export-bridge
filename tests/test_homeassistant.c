@@ -1971,6 +1971,24 @@ static void test_gta6(void)
 	gta6_metrics(&b, "unsupported_version", NULL);
 	sources_parse_metrics(text, strlen(text), &r);
 	ok("gta6: an unknown version gives the state, no values", strcmp(r.gta6_state, "unsupported_version") == 0 && !r.gta6_overall.have);
+	/* GTA VI closed: the last values stay, from memory and after a restart from the file. */
+	static gta6_values kept;
+	ok("gta6: the last values survive a restart", gta6_save(&v, "build/config/gta6_last.bin") && gta6_load(&kept, "build/config/gta6_last.bin") &&
+	                                                memcmp(&kept, &v, sizeof(v)) == 0);
+	FILE* other = fopen("build/config/gta6_last.bin", "r+b");
+	if (other) fputc('X', other), fclose(other);
+	ok("gta6: a file of another layout is ignored", !gta6_load(&kept, "build/config/gta6_last.bin"));
+	remove("build/config/gta6_last.bin");
+	ok("gta6: no file, no values", !gta6_load(&kept, "build/config/gta6_last.bin"));
+	memset(&r, 0, sizeof(r));
+	buf_init(&b, text, sizeof(text));
+	gta6_metrics(&b, "saved", &v);
+	sources_parse_metrics(text, strlen(text), &r);
+	buf_init(&b, state, sizeof(state));
+	discovery_state(&r, &b);
+	ok("gta6: closed, the state keeps the last values", strstr(state, "\"gta6_state\":\"saved\"") && strstr(state, "\"gta6_overall\":12.12") &&
+	                                                      strstr(state, "\"gta6_vehicles\":17"));
+	memset(&r, 0, sizeof(r));
 	measure_set(MEASURE_SAFE);
 	buf_init(&b, state, sizeof(state));
 	discovery_state(&r, &b);

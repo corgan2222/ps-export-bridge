@@ -1,3 +1,9 @@
+## 0.50.1
+
+- GTA VI: the values stay when the game closes. Home Assistant and the web page keep the last values read, with
+  `gta6_state` `saved`, instead of going empty; while the game loads they stay as well. The payload keeps them on the
+  PS5 (`gta6_last.bin`), so a restart of the payload or the PS5 does not lose them either.
+
 ## 0.50.0
 
 - GTA VI line by line: five new measurements, `gta6_lines_story`, `gta6_lines_tasks`, `gta6_lines_exploration`,

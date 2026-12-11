@@ -890,7 +890,8 @@ void discovery_state(const readings* r, Buf* b)
 		buf_addf(b, "\"game\":null,\"game_id\":null,");
 	}
 	if (measure_on(M_GTA6)) {
-		/* GTA VI's completion: the state says why the values are null (not running, loading, unknown version). */
+		/* GTA VI's completion: the last values read, and the state says how fresh they are (ok, saved, loading,
+		   unknown version); null until the first read. */
 		if (r->gta6_state[0]) {
 			buf_addf(b, "\"gta6_state\":\"");
 			add_text(b, r->gta6_state, true);

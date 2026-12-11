@@ -717,10 +717,11 @@ function renderGta6(r) {
   var card = $("gta6Card");
   card.hidden = !state || !state.config || off("gta6") || !r.gta6_installed;
   if (card.hidden) return;
-  var st = r.gta6_state;
-  $("gta6Sub").textContent = st === "ok" ? "read from the game once a minute" : "";
-  $("gta6Lines").innerHTML = st === "ok" ? gta6Lines(r) : "";
-  if (st !== "ok") {
+  var st = r.gta6_state, have = r.gta6_overall != null;
+  $("gta6Sub").textContent = st === "ok" ? "read from the game once a minute" : !have ? "" : st === "loading" ? "last values · waiting for the game to load" :
+    st === "unsupported_version" ? "last values · this version of GTA VI is not supported" : "last values · GTA VI is not running";
+  $("gta6Lines").innerHTML = have ? gta6Lines(r) : "";
+  if (!have) {
     $("gta6Sum").innerHTML = "";
     $("gta6Bars").innerHTML = '<div class="empty">' + (st === "loading" ? "Waiting for the game to load…" : st === "unsupported_version" ? "This version of GTA VI is not supported" : "GTA VI is not running") + "</div>";
     return;
