@@ -234,6 +234,8 @@ after waking.
 <details>
 <summary><b>🗺️ GTA VI completion</b></summary>
 
+<p align="center"><img src="./docs/screenshots/gta6-completion.png" width="900" alt="GTA VI completion on PS Export Bridge's web page" /></p>
+
 Off by default: switch on the measurement **gta6** under *Measurements* on the web page. While GTA VI runs, PS Export
 Bridge reads the game's own 100 % checklist from its stat table once a minute, only reading, and sends twelve
 sensors: completion, story, robberies and fencing, activities and collecting, discovery (percent, the mean of vehicles, weapons and animals), optional tasks
