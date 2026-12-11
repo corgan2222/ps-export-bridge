@@ -1868,7 +1868,7 @@ static void test_gta6(void)
 	ok("gta6: story", v.story > 15.84 - 1e-3 && v.story < 15.84 + 1e-3);
 	ok("gta6: counts", v.optional_tasks == 25 && v.gang_operations == 1 && v.vehicles == 17 && v.weapons == 14 && v.animals == 7);
 	ok("gta6: robberies, activities, discovery", v.robberies > 0.0666 && v.robberies < 0.0667 && v.activities > 10.940 &&
-	                                                v.activities < 10.941 && v.discovery > 11.666 && v.discovery < 11.667);
+	                                                v.activities < 10.941 && v.discovery > 14.499 && v.discovery < 14.501);
 	ok("gta6: money earned; a play time of 0 is left out", v.have_money && v.money == 12779 && !v.have_play_time);
 	gta6_raw more = raw;
 	more.value[38] = 250; /* vehicles */

@@ -236,7 +236,7 @@ after waking.
 
 Off by default: switch on the measurement **gta6** under *Measurements* on the web page. While GTA VI runs, PS Export
 Bridge reads the game's own 100 % checklist from its stat table once a minute, only reading, and sends twelve
-sensors: completion, story, robberies and fencing, activities and collecting, discovery (percent), optional tasks
+sensors: completion, story, robberies and fencing, activities and collecting, discovery (percent, the mean of vehicles, weapons and animals), optional tasks
 (of 100), gang operations (of 39), vehicles (of 200), weapons (of 50), animals (of 100), play time (hours; *Unknown*
 while the game's own count reads 0) and money earned ($). The web page shows them in a box of their own.
 

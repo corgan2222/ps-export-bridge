@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define PERCENT 0xd3526971u /* joaat("percent"), the low half of every cached percentage */
+#define PERCENT 0xd3526971u /* joaat("totalprogressmade"), the low half of every cached percentage */
 #define LINES 36            /* the overall figure (line 0) and the 35 lines of the checklist */
 
 /* The checklist as the game shows it: the high half of each line's percentage key, its weight in the overall figure
@@ -122,13 +122,14 @@ bool gta6_summary(const gta6_raw* raw, gta6_values* out)
 	out->story = sum[STORY] / weight[STORY];
 	out->robberies = sum[ROBBERIES] / weight[ROBBERIES];
 	out->activities = sum[ACTIVITIES] / weight[ACTIVITIES];
-	out->discovery = sum[DISCOVERY] / weight[DISCOVERY];
 	out->optional_tasks = capped(raw, C_OPTIONAL);
 	out->gang_operations = capped(raw, C_GANG);
 	out->vehicles = capped(raw, C_VEHICLES);
 	out->weapons = capped(raw, C_WEAPONS);
 	out->animals = capped(raw, C_ANIMALS);
-	/* ponytail: 0 is taken as "not kept here"; a game with progress has been played for more than no time. */
+	/* From the counters: a cached percentage of these three lines has read 0 beside a counter of 17. */
+	out->discovery = (out->vehicles / 2.0 + out->weapons * 2.0 + out->animals) / 3;
+	/* 0 is taken as "not kept here"; a game with progress has been played for more than no time. */
 	out->have_play_time = raw->have[PLAY_TIME] && raw->value[PLAY_TIME] > 0;
 	out->play_hours = raw->value[PLAY_TIME] / 3.6e6;
 	out->have_money = raw->have[MONEY];
