@@ -58,7 +58,7 @@ function state() {
       game: 'Hollow Knight: Silksong', game_id: 'PPSA12544', ip_address: '192.0.2.165', game_running: true, exporter: true,
       // GTA VI's box shows once "gta6" is ticked under Measurements
       gta6_state: 'ok', gta6_overall: 12.12, gta6_story: 15.84, gta6_optional_tasks: 25, gta6_gang_operations: 1, gta6_robberies: 0.07,
-      gta6_activities: 10.94, gta6_discovery: 11.67, gta6_vehicles: 17, gta6_weapons: 14, gta6_animals: 7, gta6_play_time: 41.3, gta6_money_earned: 12779 }
+      gta6_activities: 10.94, gta6_discovery: 14.5, gta6_vehicles: 17, gta6_weapons: 14, gta6_animals: 7, gta6_play_time: 41.3, gta6_money_earned: 12779 }
   }
 }
 
