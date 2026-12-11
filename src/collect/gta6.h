@@ -8,7 +8,7 @@
 /* Starts the reading thread. */
 void gta6_start(void);
 
-/* Appends the last pass's values while GTA VI runs; nothing while it does not. */
+/* Appends whether GTA VI is installed, and the last pass's values while it runs. */
 void metrics_gta6(Buf* b);
 
 #endif

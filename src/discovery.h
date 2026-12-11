@@ -39,7 +39,8 @@ int discovery_count(void);
    buttons get an empty payload while power_actions is off: retained, that removes them from Home Assistant. */
 bool discovery_message(int index, const char* id, const readings* r, bool power_actions, const char* version, char* topic,
                        size_t topic_cap, Buf* payload);
-/* The state message. */
+/* The state message; it fits DISCOVERY_STATE_MAX bytes with every value present. */
+#define DISCOVERY_STATE_MAX 4096
 void discovery_state(const readings* r, Buf* payload);
 
 /* The boot chain's payloads (decision log D14): a status binary_sensor each on ps5/<id>/payloads, and a start

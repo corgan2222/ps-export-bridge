@@ -1164,7 +1164,7 @@ static int publish_discovery(mqtt* m, const readings* r, bool power_actions)
 
 static int publish_state(mqtt* m, const readings* r)
 {
-	static char storage[2048];
+	static char storage[DISCOVERY_STATE_MAX];
 	Buf b;
 	buf_init(&b, storage, sizeof(storage));
 	discovery_state(r, &b);

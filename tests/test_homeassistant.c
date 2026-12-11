@@ -222,7 +222,8 @@ static int valid_json(const char* text)
 
 static void test_discovery(void)
 {
-	measure_set(MEASURE_SAFE | 1u << M_GTA6); /* every entity sends a config */
+	measure_set(MEASURE_SAFE | 1u << M_GTA6 | 1u << M_GTA6_LINES_TASKS | 1u << M_GTA6_LINES_EXPLORATION |
+	            1u << M_GTA6_LINES_ACTIVITIES); /* every entity sends a config */
 	readings r;
 	memset(&r, 0, sizeof(r));
 	sources_parse_metrics(METRICS, strlen(METRICS), &r);
@@ -1850,20 +1851,36 @@ static void test_gta6(void)
 	ok("gta6: decode XORs with the field's address", gta6_decode(GTA6_U64, 0x1234 ^ 0x1018, 0x1000) == 0x1234 &&
 	                                                     gta6_decode(GTA6_U16, 0xabcd0042ull ^ 0x1018, 0x1000) == 0x0042 &&
 	                                                     gta6_decode(GTA6_F32, 0xffffffff41420000ull ^ 0x1018, 0x1000) == 0x41420000);
-	ok("gta6: only wanted keys of the owner", gta6_wanted(0x00000000d3526971ull, GTA6_OWNER) == 0 &&
-	                                             gta6_wanted(0x00000000d3526971ull, 0x25350e5cu) < 0 &&
-	                                             gta6_wanted(0xa54f2e443cc7fbb1ull, GTA6_OWNER) < 0);
+	ok("gta6: only wanted keys of the owner", gta6_wanted(0x00000000d3526971ull, GTA6_OWNER, 0) == 0 &&
+	                                             gta6_wanted(0x00000000d3526971ull, 0x25350e5cu, 0) < 0 &&
+	                                             gta6_wanted(0xa54f2e443cc7fbb1ull, GTA6_OWNER, 0) < 0);
+	const unsigned all = GTA6_TASKS | GTA6_EXPLORATION | GTA6_ACTIVITIES;
+	ok("gta6: a line's counter only with its group, under its own owner",
+	   gta6_wanted(0x986f9d9bd5188146ull, GTA6_OWNER, 0) < 0 && gta6_wanted(0x986f9d9bd5188146ull, GTA6_OWNER, GTA6_TASKS) >= GTA6_WANTED &&
+	   gta6_wanted(0x986f9d9bd5188146ull, 0x25350e5cu, GTA6_TASKS) < 0 && gta6_wanted(0x0000000040af8ecaull, 0xe92206e3u, GTA6_ACTIVITIES) >= GTA6_WANTED &&
+	   gta6_wanted(0x0000000040af8ecaull, GTA6_OWNER, GTA6_ACTIVITIES) < 0 && gta6_wanted_count(0) == GTA6_WANTED && gta6_wanted_count(all) == 65);
 	static gta6_raw raw;
 	memset(&raw, 0, sizeof(raw));
-	int wanted = 0;
+	int wanted = 0, basic = 0;
 	for (size_t i = 0; i < sizeof(GTA6_FIXTURE) / sizeof(GTA6_FIXTURE[0]); i++) {
-		const int index = gta6_wanted(GTA6_FIXTURE[i].key, GTA6_FIXTURE[i].owner);
+		const int index = gta6_wanted(GTA6_FIXTURE[i].key, GTA6_FIXTURE[i].owner, all);
 		wanted += index >= 0;
+		basic += gta6_wanted(GTA6_FIXTURE[i].key, GTA6_FIXTURE[i].owner, 0) >= 0;
 		gta6_take(&raw, index, GTA6_FIXTURE[i].type, GTA6_FIXTURE[i].value);
 	}
 	gta6_values v;
-	ok("gta6: the fixture holds each wanted entry once", wanted == GTA6_WANTED);
-	ok("gta6: a full table gives values", gta6_summary(&raw, &v));
+	ok("gta6: the fixture holds each wanted entry once", wanted == gta6_wanted_count(all) && basic == GTA6_WANTED);
+	ok("gta6: a full table gives values", gta6_summary(&raw, all, &v));
+	/* Each line's figure in the dump: the counter where one is kept, else the percentage as a count; the larger
+	   of the two where both are (video games: counter 0, 75 % of 4). */
+	static const double LINES[GTA6_DETAILS] = { 0, 0, 0, 0, 600, 0, 0, 0, 0, /* tasks */
+		                                    5, 0, 1, 6, 4, 1, 0, 0, 0,    /* exploration (kenton: counter 6, capped) */
+		                                    0, 0, 0, 3, 0, 0, 1, 0, 2, 2, 0 /* activities */ };
+	int right = 0;
+	for (int i = 0; i < GTA6_DETAILS; i++) right += v.detail[i] > LINES[i] - 1e-6 && v.detail[i] < LINES[i] + 1e-6;
+	ok("gta6: all 29 lines as the dump has them", right == GTA6_DETAILS);
+	gta6_values none;
+	ok("gta6: no group, no lines", gta6_summary(&raw, 0, &none) && none.groups == 0);
 	ok("gta6: overall is the game's own figure", v.overall > 12.1171 - 1e-3 && v.overall < 12.1171 + 1e-3);
 	ok("gta6: story", v.story > 15.84 - 1e-3 && v.story < 15.84 + 1e-3);
 	ok("gta6: counts", v.optional_tasks == 25 && v.gang_operations == 1 && v.vehicles == 17 && v.weapons == 14 && v.animals == 7);
@@ -1873,25 +1890,30 @@ static void test_gta6(void)
 	gta6_raw more = raw;
 	more.value[38] = 250; /* vehicles */
 	gta6_values capped;
-	ok("gta6: a count stops at the line's total", gta6_summary(&more, &capped) && capped.vehicles == 200);
+	ok("gta6: a count stops at the line's total", gta6_summary(&more, 0, &capped) && capped.vehicles == 200);
 	more.have[20] = false;
-	ok("gta6: a missing line means not ready", !gta6_summary(&more, &capped));
+	ok("gta6: a missing line means not ready", !gta6_summary(&more, 0, &capped));
 
 	/* The way to Home Assistant: Prometheus text, readings, the state. */
-	static char text[4096];
+	static char text[8192];
 	Buf b;
 	buf_init(&b, text, sizeof(text));
-	buf_addf(&b, "%s", METRICS);
+	buf_addf(&b, "%sps5_gta6_installed 1\n", METRICS);
 	v.have_play_time = true;
 	v.play_hours = 41.25;
 	gta6_metrics(&b, "ok", &v);
 	readings r;
 	memset(&r, 0, sizeof(r));
 	sources_parse_metrics(text, strlen(text), &r);
-	ok("gta6: read back from the metrics", strcmp(r.gta6_state, "ok") == 0 && r.gta6_overall.have && r.gta6_vehicles.value == 17 &&
-	                                         r.gta6_discovery.have && r.gta6_play_time.value == 41.25 && r.gta6_money.value == 12779);
-	static char state[2048];
-	measure_set(MEASURE_SAFE | 1u << M_GTA6);
+	ok("gta6: read back from the metrics", !b.truncated && strcmp(r.gta6_state, "ok") == 0 && r.gta6_overall.have && r.gta6_vehicles.value == 17 &&
+	                                         r.gta6_discovery.have && r.gta6_play_time.value == 41.25 && r.gta6_money.value == 12779 && r.gta6_installed);
+	right = 0;
+	for (int i = 0; i < GTA6_DETAILS; i++) right += r.gta6_detail[i].have && r.gta6_detail[i].value == LINES[i];
+	ok("gta6: the 29 lines read back from the metrics", right == GTA6_DETAILS);
+	static char state[DISCOVERY_STATE_MAX];
+	const unsigned lines = 1u << M_GTA6_LINES_STORY | 1u << M_GTA6_LINES_TASKS | 1u << M_GTA6_LINES_EXPLORATION |
+	                       1u << M_GTA6_LINES_ACTIVITIES | 1u << M_GTA6_LINES_DISCOVERY;
+	measure_set(MEASURE_SAFE | 1u << M_GTA6 | lines);
 	buf_init(&b, state, sizeof(state));
 	discovery_state(&r, &b);
 	ok("gta6: the state fits MQTT's buffer and holds the values", !b.truncated &&
@@ -1899,7 +1921,48 @@ static void test_gta6(void)
 	                                                                  strstr(state, "\"gta6_overall\":12.12") &&
 	                                                                  strstr(state, "\"gta6_animals\":7") &&
 	                                                                  strstr(state, "\"gta6_play_time\":41.2") &&
-	                                                                  strstr(state, "\"gta6_money_earned\":12779"));
+	                                                                  strstr(state, "\"gta6_money_earned\":12779") &&
+	                                                                  strstr(state, "\"gta6_narcotics_fenced\":600,") &&
+	                                                                  strstr(state, "\"gta6_video_games\":3,") &&
+	                                                                  strstr(state, "\"gta6_flamingos_or_playlists_2\":0.00,") &&
+	                                                                  strstr(state, "\"gta6_installed\":true"));
+	/* Each group's switch: its lines in the state and in discovery, the other groups' not. */
+	const struct {
+		int measure;
+		unsigned group;
+		int lines;
+	} group[] = { { M_GTA6_LINES_STORY, 0, 0 }, { M_GTA6_LINES_TASKS, GTA6_TASKS, 9 }, { M_GTA6_LINES_EXPLORATION, GTA6_EXPLORATION, 9 },
+		      { M_GTA6_LINES_ACTIVITIES, GTA6_ACTIVITIES, 11 }, { M_GTA6_LINES_DISCOVERY, 0, 0 } };
+	char topic[192];
+	for (size_t g = 0; g < sizeof(group) / sizeof(group[0]); g++) {
+		for (int gta6 = 0; gta6 < 2; gta6++) {
+			measure_set(MEASURE_SAFE | (unsigned)gta6 << M_GTA6 | 1u << group[g].measure);
+			buf_init(&b, state, sizeof(state));
+			discovery_state(&r, &b);
+			int fields = 0, sent = 0, wrong = 0;
+			for (int i = 0; i < GTA6_DETAILS; i++) {
+				char key[48];
+				snprintf(key, sizeof(key), "\"gta6_%s\":", GTA6_DETAIL[i].name);
+				const bool in = strstr(state, key) != NULL;
+				fields += in;
+				wrong += in != (gta6 && GTA6_DETAIL[i].group == group[g].group);
+			}
+			for (int i = 0; i < discovery_count(); i++) {
+				buf_init(&b, text, sizeof(text));
+				discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+				for (int k = 0; k < GTA6_DETAILS; k++) {
+					char object[48];
+					snprintf(object, sizeof(object), "/gta6_%s/", GTA6_DETAIL[k].name);
+					if (strstr(topic, object)) sent += text[0] != 0;
+				}
+			}
+			char name[96];
+			snprintf(name, sizeof(name), "gta6: %s %s gta6: its lines in the state and discovery", measure_names[group[g].measure],
+			         gta6 ? "with" : "without");
+			ok(name, wrong == 0 && fields == (gta6 ? group[g].lines : 0) && sent == fields);
+		}
+	}
+	measure_set(MEASURE_SAFE | 1u << M_GTA6);
 	memset(&r, 0, sizeof(r));
 	buf_init(&b, state, sizeof(state));
 	discovery_state(&r, &b);
@@ -1911,15 +1974,23 @@ static void test_gta6(void)
 	measure_set(MEASURE_SAFE);
 	buf_init(&b, state, sizeof(state));
 	discovery_state(&r, &b);
-	ok("gta6: switched off, the state has no GTA VI keys", strstr(state, "gta6") == NULL);
+	ok("gta6: switched off, the state has no GTA VI values", strstr(state, "gta6_state") == NULL && strstr(state, "gta6_overall") == NULL &&
+	                                                            strstr(state, "\"gta6_installed\":false"));
 	int removed = 0, entities = 0;
-	char topic[192];
 	for (int i = 0; i < discovery_count(); i++) {
 		buf_init(&b, state, sizeof(state));
 		discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
 		if (strstr(topic, "/gta6_")) entities++, removed += state[0] == 0;
 	}
-	ok("gta6: switched off, its twelve entities are removed", entities == 12 && removed == 12);
+	ok("gta6: switched off, its 41 entities are removed", entities == 41 && removed == 41);
+	measure_set(MEASURE_SAFE | 1u << M_GTA6);
+	for (int i = 0; i < discovery_count(); i++) {
+		buf_init(&b, state, sizeof(state));
+		discovery_message(i, "aabbccddeeff", &r, true, "0.1.0", topic, sizeof(topic), &b);
+		if (strstr(topic, "/gta6_overall/")) break;
+	}
+	ok("gta6: entity names start with \"GTA VI - \"", strstr(state, "\"name\":\"GTA VI - Completion\"") != NULL);
+	measure_set(MEASURE_SAFE);
 }
 
 int main(void)
