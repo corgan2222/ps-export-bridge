@@ -141,6 +141,28 @@ void sources_parse_metrics(const char* text, size_t length, readings* out)
 						set(&out->gpu_clock, v / 1e6);
 					} else if (is(line, name_len, "ps5_fps")) {
 						set(&out->fps, v);
+					} else if (is(line, name_len, "ps5_gta6_state")) {
+						label(labels, labels_len, "state", out->gta6_state, sizeof(out->gta6_state));
+					} else if (is(line, name_len, "ps5_gta6_completion_percent") && label(labels, labels_len, "part", tmp, sizeof(tmp))) {
+						reading* r = strcmp(tmp, "overall") == 0      ? &out->gta6_overall
+						             : strcmp(tmp, "story") == 0      ? &out->gta6_story
+						             : strcmp(tmp, "robberies") == 0  ? &out->gta6_robberies
+						             : strcmp(tmp, "activities") == 0 ? &out->gta6_activities
+						             : strcmp(tmp, "discovery") == 0  ? &out->gta6_discovery
+						                                              : NULL;
+						if (r) set(r, v);
+					} else if (is(line, name_len, "ps5_gta6_done") && label(labels, labels_len, "part", tmp, sizeof(tmp))) {
+						reading* r = strcmp(tmp, "optional_tasks") == 0    ? &out->gta6_optional_tasks
+						             : strcmp(tmp, "gang_operations") == 0 ? &out->gta6_gang_operations
+						             : strcmp(tmp, "vehicles") == 0        ? &out->gta6_vehicles
+						             : strcmp(tmp, "weapons") == 0         ? &out->gta6_weapons
+						             : strcmp(tmp, "animals") == 0         ? &out->gta6_animals
+						                                                   : NULL;
+						if (r) set(r, v);
+					} else if (is(line, name_len, "ps5_gta6_play_time_hours")) {
+						set(&out->gta6_play_time, v);
+					} else if (is(line, name_len, "ps5_gta6_money_earned_dollars")) {
+						set(&out->gta6_money, v);
 					} else if (is(line, name_len, "ps5_uptime_seconds")) {
 						set(&out->uptime, v);
 					} else if (is(line, name_len, "ps5_filesystem_avail_bytes") &&

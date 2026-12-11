@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "json.h"
+#include "measure.h"
 #include <string.h>
 #include <time.h>
 
@@ -74,6 +75,31 @@ static const entity ENTITIES[] = {
 	  "\"icon\":\"mdi:controller\",\"payload_on\":true,\"payload_off\":false," VALUE("game_running"), false, false },
 	{ "binary_sensor", "exporter", "Metrics",
 	  "\"device_class\":\"connectivity\",\"entity_category\":\"diagnostic\",\"payload_on\":true,\"payload_off\":false," VALUE("exporter"), false, false },
+	/* GTA VI's completion (collect/gta6.c): only while the measurement "gta6" is on, else removed. */
+	{ "sensor", "gta6_overall", "GTA VI completion",
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:progress-check\"," VALUE("gta6_overall"), false, false },
+	{ "sensor", "gta6_story", "GTA VI story",
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:book-open-variant\"," VALUE("gta6_story"), false, false },
+	{ "sensor", "gta6_optional_tasks", "GTA VI optional tasks (of 100)",
+	  "\"state_class\":\"measurement\",\"icon\":\"mdi:checkbox-marked-outline\"," VALUE("gta6_optional_tasks"), false, false },
+	{ "sensor", "gta6_gang_operations", "GTA VI gang operations (of 39)",
+	  "\"state_class\":\"measurement\",\"icon\":\"mdi:account-group\"," VALUE("gta6_gang_operations"), false, false },
+	{ "sensor", "gta6_robberies", "GTA VI robberies and fencing",
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:safe\"," VALUE("gta6_robberies"), false, false },
+	{ "sensor", "gta6_activities", "GTA VI activities and collecting",
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:map-marker-star\"," VALUE("gta6_activities"), false, false },
+	{ "sensor", "gta6_discovery", "GTA VI discovery",
+	  "\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"suggested_display_precision\":1,\"icon\":\"mdi:compass\"," VALUE("gta6_discovery"), false, false },
+	{ "sensor", "gta6_vehicles", "GTA VI vehicles (of 200)",
+	  "\"state_class\":\"measurement\",\"icon\":\"mdi:car-sports\"," VALUE("gta6_vehicles"), false, false },
+	{ "sensor", "gta6_weapons", "GTA VI weapons (of 50)",
+	  "\"state_class\":\"measurement\",\"icon\":\"mdi:pistol\"," VALUE("gta6_weapons"), false, false },
+	{ "sensor", "gta6_animals", "GTA VI animals (of 100)",
+	  "\"state_class\":\"measurement\",\"icon\":\"mdi:paw\"," VALUE("gta6_animals"), false, false },
+	{ "sensor", "gta6_play_time", "GTA VI play time",
+	  "\"device_class\":\"duration\",\"unit_of_measurement\":\"h\",\"suggested_display_precision\":1,\"state_class\":\"total_increasing\",\"icon\":\"mdi:timer-outline\"," VALUE("gta6_play_time"), false, false },
+	{ "sensor", "gta6_money_earned", "GTA VI money earned",
+	  "\"unit_of_measurement\":\"$\",\"state_class\":\"total_increasing\",\"icon\":\"mdi:cash\"," VALUE("gta6_money_earned"), false, false },
 	{ "notify", "notify", "Notification",
 	  /* The message as plain text: an MQTT notify template only gets the message (value), no title. A title comes
 	     with JSON on ps5/<id>/command/notify (discovery_command). */
@@ -168,6 +194,7 @@ bool discovery_message(int index, const char* id, const readings* r, bool power_
 	snprintf(topic, topic_cap, DISCOVERY_PREFIX "/%s/ps5_%s/%s/config", e->component, id, e->object);
 	if (e->power && !power_actions) return true; /* an empty retained config removes the entity */
 	if (!g_trophies && trophy_entity(e->object)) return true;
+	if (strncmp(e->object, "gta6_", 5) == 0 && !measure_on(M_GTA6)) return true;
 	/* default_entity_id: object_id is ignored since Home Assistant 2026.4. */
 	buf_addf(b, "{\"name\":\"%s\",\"unique_id\":\"ps5_%s_%s\",\"default_entity_id\":\"%s.ps5_%s\",", e->name, id, e->object,
 	         e->component, e->object);
@@ -815,6 +842,27 @@ void discovery_state(const readings* r, Buf* b)
 		buf_addf(b, "\",");
 	} else {
 		buf_addf(b, "\"game\":null,\"game_id\":null,");
+	}
+	if (measure_on(M_GTA6)) {
+		/* GTA VI's completion: the state says why the values are null (not running, loading, unknown version). */
+		if (r->gta6_state[0]) {
+			buf_addf(b, "\"gta6_state\":\"");
+			add_text(b, r->gta6_state, true);
+			buf_addf(b, "\",");
+		} else {
+			buf_addf(b, "\"gta6_state\":null,");
+		}
+		const struct {
+			const char* key;
+			const reading* value;
+			int decimals;
+		} gta6[] = { { "gta6_overall", &r->gta6_overall, 2 },        { "gta6_story", &r->gta6_story, 2 },
+			     { "gta6_optional_tasks", &r->gta6_optional_tasks, 0 }, { "gta6_gang_operations", &r->gta6_gang_operations, 0 },
+			     { "gta6_robberies", &r->gta6_robberies, 2 },     { "gta6_activities", &r->gta6_activities, 2 },
+			     { "gta6_discovery", &r->gta6_discovery, 2 },     { "gta6_vehicles", &r->gta6_vehicles, 0 },
+			     { "gta6_weapons", &r->gta6_weapons, 0 },         { "gta6_animals", &r->gta6_animals, 0 },
+			     { "gta6_play_time", &r->gta6_play_time, 1 },     { "gta6_money_earned", &r->gta6_money, 0 } };
+		for (size_t i = 0; i < sizeof(gta6) / sizeof(gta6[0]); i++) add_reading(b, gta6[i].key, gta6[i].value, gta6[i].decimals);
 	}
 	if (r->address[0]) buf_addf(b, "\"ip_address\":\"%s\",", r->address);
 	else buf_addf(b, "\"ip_address\":null,");

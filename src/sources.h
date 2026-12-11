@@ -36,6 +36,16 @@ typedef struct {
 	reading size_space;     /* bytes in all on /user */
 	reading size_ext;       /* bytes in all on the extended storage */
 	reading size_usb;       /* bytes in all on the first USB drive */
+	/* GTA VI's completion (collect/gta6.c), while it runs and the measurement "gta6" is on */
+	char gta6_state[24];    /* "ok", "loading", "unsupported_version"; "" when GTA VI does not run */
+	reading gta6_overall;   /* percent, the game's own figure */
+	reading gta6_story;     /* percent */
+	reading gta6_robberies; /* percent: robberies and fencing */
+	reading gta6_activities; /* percent: exploration, activities and collecting */
+	reading gta6_discovery; /* percent */
+	reading gta6_optional_tasks, gta6_gang_operations, gta6_vehicles, gta6_weapons, gta6_animals; /* counts */
+	reading gta6_play_time; /* hours */
+	reading gta6_money;     /* dollars earned in all */
 	bool game_running;
 	char game_id[16];       /* title ID, "" when none */
 	char game_name[128];    /* from ShadowMountPlus' list, "" when unknown */

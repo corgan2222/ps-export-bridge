@@ -26,6 +26,7 @@ enum {
 	M_LIFETIME,      /* power-on time and power cycles (ICC) */
 	M_CPU_LOAD,      /* a thread that reads every thread's run time every 2 seconds */
 	M_FPS,           /* a thread that reads the display's flip counter every second (ioctl on /dev/dce) */
+	M_GTA6,          /* GTA VI's completion, read from the game's memory once a minute while it runs (collect/gta6.c) */
 	M_COUNT
 };
 

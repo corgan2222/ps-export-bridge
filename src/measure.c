@@ -5,7 +5,7 @@
 
 const char* const measure_names[M_COUNT] = { "info", "temperatures", "cpu_frequency", "uptime", "direct_memory",
 	"memory", "filesystems", "network", "shadowmount", "page_tables", "processes", "fan", "power", "clocks",
-	"device_power", "lifetime", "cpu_load", "fps" };
+	"device_power", "lifetime", "cpu_load", "fps", "gta6" };
 
 static volatile unsigned g_mask = MEASURE_SAFE;
 
