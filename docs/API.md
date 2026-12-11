@@ -48,6 +48,53 @@ Every value is `null` unless `gta6_state` is `ok`. `/metrics` has the same as `p
 `ps5_gta6_money_earned_dollars`. The values come from one read of the game's stat table a minute, while GTA VI
 `PPSA38500` 01.002.001 runs.
 
+`gta6_installed` (`true` or `false`, `ps5_gta6_installed` in `/metrics`) is always there, whatever is switched on:
+whether GTA VI has its folder under `/system_data/priv/appmeta`, looked at when the payload starts and every five
+minutes. The web page shows the GTA VI box and its switches only while it is `true`.
+
+### Line by line
+
+Five more measurements, each off by default and only with `gta6` on, add a group of the checklist line by line:
+`gta6_lines_story`, `gta6_lines_tasks`, `gta6_lines_exploration`, `gta6_lines_activities`, `gta6_lines_discovery`.
+The story and discovery lines are basic members already, so those two switches only show the group on the web page.
+The other three add these members, each a sensor `sensor.ps5_gta6_<line>` in Home Assistant, removed again with the
+switch. A count or a sum of dollars is capped at the line's total; a member is `null` unless `gta6_state` is `ok`.
+
+| Switch | Member | Value |
+| --- | --- | --- |
+| `gta6_lines_tasks` | `gta6_bank_jobs` | count of 22 |
+| | `gta6_payday_loans` | count of 7 |
+| | `gta6_smash_n_grabs` | count of 34 |
+| | `gta6_stick_ups` | count of 50 |
+| | `gta6_narcotics_fenced` | dollars of 100000 |
+| | `gta6_jewelry_fenced` | dollars of 100000 |
+| | `gta6_marked_bills_fenced` | dollars of 250000 |
+| | `gta6_vaults` | count of 8 |
+| | `gta6_vehicles_fenced` | dollars of 200000 |
+| `gta6_lines_exploration` | `gta6_kenton_sets` | count of 5 |
+| | `gta6_card_sets` | count of 15 |
+| | `gta6_waink` | count of 100 |
+| | `gta6_underwater` | count of 33 |
+| | `gta6_magazines` | count of 30 |
+| | `gta6_meditation` | count of 15 |
+| | `gta6_flamingos_or_playlists_1`, `gta6_flamingos_or_playlists_2` | percent, two decimals (the game names both lines "cocaine flamingos destroyed or unique playlists completed") |
+| | `gta6_styles` | count of 70 |
+| `gta6_lines_activities` | `gta6_races` | count of 30 |
+| | `gta6_race_challenges` | count of 10 |
+| | `gta6_shooting_ranges` | count of 42 |
+| | `gta6_video_games` | count of 4 |
+| | `gta6_pool` | count of 5 |
+| | `gta6_mini_golf` | count of 2 |
+| | `gta6_hoops` | count of 90 |
+| | `gta6_drone_trials` | count of 42 |
+| | `gta6_stunts` | count of 300 |
+| | `gta6_challenges` | count of 70 |
+| | `gta6_bret_decks` | count of 15 |
+
+A line's figure is its counter in the stat table where the game keeps one, else its percentage times its total; where
+both are, the larger of the two. `/metrics` has the counts and dollars as `ps5_gta6_done{part,total}` and the two
+percentages as `ps5_gta6_completion_percent{part}`, with the member's name after `gta6_` as `part`.
+
 ## Trophies of a set (web port 9161)
 
 `GET /api/trophies/<set>`, for example `/api/trophies/NPWR21085_00`, answers every trophy of the set, earned or not:
