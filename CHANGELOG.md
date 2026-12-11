@@ -1,3 +1,12 @@
+## 0.49.0
+
+- GTA VI completion: a new measurement `gta6`, off by default. While GTA VI (`PPSA38500` 01.002.001) runs, the payload
+  reads the game's own 100 % checklist from its stat table once a minute, only reading, and sends the completion,
+  story, robberies and fencing, activities and collecting, discovery, optional tasks, gang operations, vehicles,
+  weapons, animals, play time and money earned. Home Assistant gets twelve sensors (`sensor.ps5_gta6_*`), the web
+  page a box of its own, `/api/state` the `gta6_*` members and `/metrics` the `ps5_gta6_*` series. Another version of
+  the game gives no values and says so.
+
 ## 0.48.2
 
 - A copy of the payload loaded while an older one runs stops the older one first. Two copies shared one MQTT client and pushed each other off the broker.

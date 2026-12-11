@@ -30,6 +30,24 @@ grade).
 
 A `PUT` is saved to `/data/ps-export-bridge/config.json` (0600) and the payload connects again with it.
 
+## GTA VI completion (web port 9161)
+
+With the measurement `gta6` on (`"measure":"...,gta6"` in the config, off by default), `GET /api/state` carries
+these members in `readings`, and MQTT sends them on `ps5/<id>/state`. Without the measurement they are left out.
+
+| Member | Value |
+| --- | --- |
+| `gta6_state` | `ok`, `loading` (the game's table is not there yet), `unsupported_version`; `null` while GTA VI does not run |
+| `gta6_overall`, `gta6_story`, `gta6_robberies`, `gta6_activities`, `gta6_discovery` | percent, two decimals |
+| `gta6_optional_tasks`, `gta6_gang_operations`, `gta6_vehicles`, `gta6_weapons`, `gta6_animals` | counts, capped at 100, 39, 200, 50 and 100 |
+| `gta6_play_time` | hours, one decimal; `null` while the game's own count reads 0 |
+| `gta6_money_earned` | dollars |
+
+Every value is `null` unless `gta6_state` is `ok`. `/metrics` has the same as `ps5_gta6_state{state}`,
+`ps5_gta6_completion_percent{part}`, `ps5_gta6_done{part,total}`, `ps5_gta6_play_time_hours` and
+`ps5_gta6_money_earned_dollars`. The values come from one read of the game's stat table a minute, while GTA VI
+`PPSA38500` 01.002.001 runs.
+
 ## Trophies of a set (web port 9161)
 
 `GET /api/trophies/<set>`, for example `/api/trophies/NPWR21085_00`, answers every trophy of the set, earned or not:

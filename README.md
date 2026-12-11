@@ -232,6 +232,20 @@ does not report shows as *Unknown*, never as 0. While the PS5 rests, the device 
 after waking.
 
 <details>
+<summary><b>🗺️ GTA VI completion</b></summary>
+
+Off by default: switch on the measurement **gta6** under *Measurements* on the web page. While GTA VI runs, PS Export
+Bridge reads the game's own 100 % checklist from its stat table once a minute, only reading, and sends twelve
+sensors: completion, story, robberies and fencing, activities and collecting, discovery (percent), optional tasks
+(of 100), gang operations (of 39), vehicles (of 200), weapons (of 50), animals (of 100), play time (hours; *Unknown*
+while the game's own count reads 0) and money earned ($). The web page shows them in a box of their own.
+
+Only GTA VI `PPSA38500` version 01.002.001 is known. Another version shows *This version of GTA VI is not supported*
+and sends no values; while the game loads, or while it does not run, the sensors are *Unknown*. With the measurement
+off, the sensors are removed from Home Assistant.
+</details>
+
+<details>
 <summary><b>🔔 A notification on the TV</b></summary>
 
 ```yaml
